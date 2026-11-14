@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>TributoSV.Api</RootNamespace>
+    <AssemblyName>TributoSV.Api</AssemblyName>
+    <!-- Habilita `dotnet user-secrets` sin ejecutar `dotnet user-secrets init` -->
+    <UserSecretsId>tributo-sv-dte-api</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TributoSV.Application\TributoSV.Application.csproj" />
+    <ProjectReference Include="..\TributoSV.Infrastructure\TributoSV.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.1" />
+    <!-- Corrige NU1903 (CVE-2026-49451) de la dependencia transitiva Microsoft.OpenApi 2.0.0 -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+    <PackageReference Include="FluentValidation" Version="12.0.0" />
+    <!-- Corrige NU1902/NU1903 de la dependencia transitiva 9.0.0 -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

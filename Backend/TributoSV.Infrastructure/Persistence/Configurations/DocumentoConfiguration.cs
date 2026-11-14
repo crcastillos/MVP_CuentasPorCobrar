@@ -1,0 +1,78 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using TributoSV.Domain.Entities;
+using TributoSV.Infrastructure.Identity;
+
+namespace TributoSV.Infrastructure.Persistence.Configurations;
+
+public class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
+{
+    public void Configure(EntityTypeBuilder<Documento> b)
+    {
+        b.ToTable("documentos");
+        b.HasKey(x => x.Id);
+
+        b.Property(x => x.TipoDte).HasMaxLength(2).IsRequired();
+        b.Property(x => x.Ambiente).HasMaxLength(10).IsRequired();
+        b.Property(x => x.NumeroControl).HasMaxLength(50).IsRequired();
+        b.Property(x => x.CodigoGeneracion).HasMaxLength(50).IsRequired();
+        b.Property(x => x.MotivoContin).HasMaxLength(500);
+        b.Property(x => x.TipoMoneda).HasMaxLength(3);
+        b.Property(x => x.TotalLetras).HasMaxLength(1000).IsRequired();
+        b.Property(x => x.NumPagoElectronico).HasMaxLength(100);
+        b.Property(x => x.CodigoRetencionMH).HasMaxLength(50);
+        b.Property(x => x.Observaciones).HasColumnType("text");
+        b.Property(x => x.SelloRecibido).HasColumnType("text");
+        b.Property(x => x.HashSha256).HasMaxLength(64).IsRequired();
+
+        // JSONB (texto JSON en bruto)
+        b.Property(x => x.ExtensionJson).HasColumnType("jsonb");
+        b.Property(x => x.ApendiceJson).HasColumnType("jsonb");
+        b.Property(x => x.OtrosDocumentosJson).HasColumnType("jsonb");
+        b.Property(x => x.VentaTerceroJson).HasColumnType("jsonb");
+        b.Property(x => x.JsonOriginal).HasColumnType("jsonb").IsRequired();
+
+        // Enum → string
+        b.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);
+
+        // Precisión de importes y cantidades
+        b.Property(x => x.TotalNoSuj).HasPrecision(18, 2);
+        b.Property(x => x.TotalExenta).HasPrecision(18, 2);
+        b.Property(x => x.TotalGravada).HasPrecision(18, 2);
+        b.Property(x => x.SubTotalVentas).HasPrecision(18, 2);
+        b.Property(x => x.DescuNoSuj).HasPrecision(18, 2);
+        b.Property(x => x.DescuExenta).HasPrecision(18, 2);
+        b.Property(x => x.DescuGravada).HasPrecision(18, 2);
+        b.Property(x => x.PorcentajeDescuento).HasPrecision(9, 4);
+        b.Property(x => x.TotalDescu).HasPrecision(18, 2);
+        b.Property(x => x.SubTotal).HasPrecision(18, 2);
+        b.Property(x => x.IvaPerci).HasPrecision(18, 2);
+        b.Property(x => x.IvaRete).HasPrecision(18, 2);
+        b.Property(x => x.IvaPerci1).HasPrecision(18, 2);
+        b.Property(x => x.IvaRete1).HasPrecision(18, 2);
+        b.Property(x => x.ReteRenta).HasPrecision(18, 2);
+        b.Property(x => x.TotalIva).HasPrecision(18, 2);
+        b.Property(x => x.MontoTotalOperacion).HasPrecision(18, 2);
+        b.Property(x => x.TotalNoGravado).HasPrecision(18, 2);
+        b.Property(x => x.TotalPagar).HasPrecision(18, 2);
+        b.Property(x => x.SaldoFavor).HasPrecision(18, 2);
+
+        // Relaciones
+        b.HasOne(x => x.Emisor).WithMany(e => e.Documentos)
+            .HasForeignKey(x => x.EmisorId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Receptor).WithMany(r => r.Documentos)
+            .HasForeignKey(x => x.ReceptorId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<ApplicationUser>().WithMany()
+            .HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+
+        // Índices
+        b.HasIndex(x => x.CodigoGeneracion).IsUnique();
+        b.HasIndex(x => x.UsuarioId);
+        b.HasIndex(x => new { x.UsuarioId, x.FechaEmision });
+        b.HasIndex(x => new { x.TipoDte, x.Version });
+        b.HasIndex(x => x.EmisorId);
+        b.HasIndex(x => x.ReceptorId);
+        b.HasIndex(x => x.NumeroControl);
+        b.HasIndex(x => x.HashSha256);
+    }
+}

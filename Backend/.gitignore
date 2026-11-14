@@ -1,0 +1,8 @@
+# Salidas de compilación de .NET
+bin/
+obj/
+*.user
+
+# El .gitignore raíz excluye *.sln (es un repo JS); se re-incluyen las soluciones del backend
+!*.sln
+!*.slnx

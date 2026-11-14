@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>TributoSV.Domain</RootNamespace>
+    <AssemblyName>TributoSV.Domain</AssemblyName>
+  </PropertyGroup>
+
+</Project>

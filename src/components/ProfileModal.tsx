@@ -1,0 +1,350 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Modal } from './ui/Modal'
+import { Button } from './ui/Button'
+import { OtpInput } from './auth/OtpInput'
+import { getMe, type MeResponse } from '../api/auth'
+import {
+  changePassword,
+  getSmtp,
+  requestChangePassword,
+  testSmtp,
+  updateProfile,
+  updateSmtp,
+  type SmtpSettingsDto,
+} from '../api/profile'
+
+const inputClass =
+  'rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink focus:border-navy/40 focus:outline-none'
+
+const EMPTY_SMTP: SmtpSettingsDto = {
+  host: '',
+  port: 587,
+  useSsl: true,
+  username: '',
+  password: '',
+  fromName: 'Tributo SV',
+  fromEmail: '',
+}
+
+type Tab = 'datos' | 'password' | 'smtp'
+
+export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [me, setMe] = useState<MeResponse | null>(null)
+  const [tab, setTab] = useState<Tab>('datos')
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const [nombre, setNombre] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+
+  const [otp, setOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [sentOtp, setSentOtp] = useState(false)
+  const [busyPassword, setBusyPassword] = useState(false)
+  const [seconds, setSeconds] = useState(0)
+
+  const [smtp, setSmtp] = useState<SmtpSettingsDto>(EMPTY_SMTP)
+  const [busySmtp, setBusySmtp] = useState(false)
+
+  const isAdmin = me?.roles.includes('Admin') ?? false
+  const mmss = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+
+  useEffect(() => {
+    if (!open) return
+    setError(null)
+    setNotice(null)
+    setTab('datos')
+    setSentOtp(false)
+    setSeconds(0)
+    setOtp('')
+    setNewPassword('')
+    getMe()
+      .then((user) => {
+        setMe(user)
+        setNombre(user.nombreCompleto ?? '')
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar el perfil.'))
+  }, [open])
+
+  useEffect(() => {
+    if (!open || tab !== 'smtp' || !isAdmin) return
+    getSmtp()
+      .then((settings) => setSmtp({ ...settings, password: '' }))
+      .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar el SMTP.'))
+  }, [open, tab, isAdmin])
+
+  useEffect(() => {
+    if (!sentOtp) return
+    const id = window.setInterval(() => {
+      setSeconds((current) => (current > 0 ? current - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [sentOtp])
+
+  const saveProfile = async () => {
+    setSavingProfile(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await updateProfile(nombre.trim() || null)
+      setMe(updated)
+      setNotice('Perfil actualizado.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar el perfil.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  const requestPasswordChange = async () => {
+    setBusyPassword(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await requestChangePassword()
+      setSentOtp(true)
+      setSeconds(300)
+      setNotice(res.message)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el código.')
+    } finally {
+      setBusyPassword(false)
+    }
+  }
+
+  const confirmPasswordChange = async () => {
+    setBusyPassword(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await changePassword(otp, newPassword)
+      setSentOtp(false)
+      setSeconds(0)
+      setOtp('')
+      setNewPassword('')
+      setNotice('Contraseña actualizada.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.')
+    } finally {
+      setBusyPassword(false)
+    }
+  }
+
+  const saveSmtp = async () => {
+    setBusySmtp(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await updateSmtp({ ...smtp, password: smtp.password || null })
+      setNotice('Configuración SMTP guardada.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar el SMTP.')
+    } finally {
+      setBusySmtp(false)
+    }
+  }
+
+  const sendTest = async () => {
+    setBusySmtp(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const res = await testSmtp({ ...smtp, password: smtp.password || null })
+      setNotice(res.message)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el correo de prueba.')
+    } finally {
+      setBusySmtp(false)
+    }
+  }
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'datos', label: 'Datos' },
+    { id: 'password', label: 'Contraseña' },
+    ...(isAdmin ? [{ id: 'smtp' as Tab, label: 'SMTP' }] : []),
+  ]
+
+  return (
+    <Modal open={open} title="Mi perfil" subtitle="Gestiona tus datos, contraseña y correo saliente." onClose={onClose}>
+      <div className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-mist p-1">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id)
+                setError(null)
+                setNotice(null)
+              }}
+              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                tab === item.id ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'datos' ? (
+          <div className="flex flex-col gap-3">
+            <Field label="Correo electrónico">
+              <input className={inputClass} value={me?.email ?? ''} readOnly />
+            </Field>
+            <Field label="Nombre completo">
+              <input className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            </Field>
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => void saveProfile()} disabled={savingProfile}>
+                {savingProfile ? 'Guardando…' : 'Guardar datos'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {tab === 'password' ? (
+          <div className="flex flex-col gap-3">
+            {!sentOtp ? (
+              <>
+                <p className="text-[12px] leading-relaxed text-slate">
+                  Para cambiar tu contraseña, te enviaremos un código de 8 dígitos a tu correo.
+                </p>
+                <div className="flex justify-end">
+                  <Button size="sm" onClick={() => void requestPasswordChange()} disabled={busyPassword}>
+                    {busyPassword ? 'Enviando…' : 'Enviar código'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <Field label="Código de 8 dígitos">
+                  <OtpInput value={otp} onChange={setOtp} disabled={busyPassword} />
+                </Field>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-slate">
+                    {seconds > 0 ? (
+                      <>
+                        Vence en <span className="font-medium text-navy">{mmss}</span>
+                      </>
+                    ) : (
+                      <span className="text-warn">El código venció.</span>
+                    )}
+                  </span>
+                  {seconds <= 0 ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void requestPasswordChange()}
+                      disabled={busyPassword}
+                    >
+                      {busyPassword ? 'Enviando…' : 'Generar nuevo código'}
+                    </Button>
+                  ) : null}
+                </div>
+                <Field label="Nueva contraseña">
+                  <input
+                    className={inputClass}
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </Field>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSentOtp(false)
+                      setSeconds(0)
+                      setOtp('')
+                      setNewPassword('')
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void confirmPasswordChange()}
+                    disabled={busyPassword || otp.length !== 8 || seconds <= 0}
+                  >
+                    {busyPassword ? 'Cambiando…' : 'Cambiar contraseña'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        ) : null}
+
+        {tab === 'smtp' && isAdmin ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-[12px] leading-relaxed text-slate">
+              Servidor SMTP externo usado para enviar los códigos OTP. La contraseña se guarda cifrada.
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Field label="Host">
+                <input className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
+              </Field>
+              <Field label="Puerto">
+                <input
+                  className={inputClass}
+                  type="number"
+                  value={smtp.port}
+                  onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })}
+                />
+              </Field>
+              <Field label="Usuario">
+                <input className={inputClass} value={smtp.username} onChange={(e) => setSmtp({ ...smtp, username: e.target.value })} />
+              </Field>
+              <Field label="Contraseña (dejar vacío para conservar)">
+                <input
+                  className={inputClass}
+                  type="password"
+                  value={smtp.password ?? ''}
+                  onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
+                />
+              </Field>
+              <Field label="Remitente (nombre)">
+                <input className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
+              </Field>
+              <Field label="Remitente (correo)">
+                <input
+                  className={inputClass}
+                  value={smtp.fromEmail}
+                  onChange={(e) => setSmtp({ ...smtp, fromEmail: e.target.value })}
+                />
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-[12px] text-slate">
+              <input
+                type="checkbox"
+                checked={smtp.useSsl}
+                onChange={(e) => setSmtp({ ...smtp, useSsl: e.target.checked })}
+              />
+              Usar TLS/SSL
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void sendTest()} disabled={busySmtp}>
+                Probar envío
+              </Button>
+              <Button size="sm" onClick={() => void saveSmtp()} disabled={busySmtp}>
+                {busySmtp ? 'Guardando…' : 'Guardar SMTP'}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
+        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-sky">{notice}</p> : null}
+      </div>
+    </Modal>
+  )
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">{label}</span>
+      {children}
+    </div>
+  )
+}

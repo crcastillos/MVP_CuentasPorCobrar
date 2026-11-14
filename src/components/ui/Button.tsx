@@ -1,0 +1,70 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'info'
+type Size = 'sm' | 'md'
+
+const variants: Record<Variant, string> = {
+  primary:
+    'bg-navy text-white shadow-[0_10px_20px_-14px_rgba(15,47,99,0.9)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-slate-soft',
+  secondary:
+    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-[#f8fbff] active:bg-[#eef4fb] disabled:text-slate-soft',
+  ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
+  danger: 'text-danger bg-danger-soft border border-[#fbd9d5] hover:bg-[#fde7e4]',
+  dangerSolid:
+    'bg-danger text-white border border-danger shadow-[0_10px_20px_-14px_rgba(180,35,24,0.9)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-slate-soft disabled:border-slate-soft',
+  info: 'bg-sky-soft text-sky border border-[#c9e4f7] hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
+}
+
+const sizes: Record<Size, string> = {
+  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[12px]',
+  md: 'h-10 gap-2 rounded-xl px-4 text-[13px]',
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className = '',
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; children?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center justify-center font-medium transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function IconButton({
+  label,
+  tone = 'default',
+  className = '',
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string
+  tone?: 'default' | 'teal' | 'sky' | 'danger'
+  children: ReactNode
+}) {
+  const tones = {
+    default: 'text-navy hover:bg-navy/5',
+    teal: 'text-teal hover:bg-teal-soft',
+    sky: 'text-sky hover:bg-sky-soft',
+    danger: 'text-danger hover:bg-danger-soft',
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:text-slate-soft disabled:hover:bg-transparent ${tones[tone]} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}

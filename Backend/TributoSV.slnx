@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="TributoSV.Api/TributoSV.Api.csproj" />
+  <Project Path="TributoSV.Application/TributoSV.Application.csproj" />
+  <Project Path="TributoSV.Domain/TributoSV.Domain.csproj" />
+  <Project Path="TributoSV.Infrastructure/TributoSV.Infrastructure.csproj" />
+</Solution>
