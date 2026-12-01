@@ -118,7 +118,7 @@ export function FiscalDocument({
   }
 
   return (
-    <Document title={`${title} ${identificacion.numeroControl}`} author={emisor.nombre} creator="Tributo SV DTE">
+    <Document title={`${title} ${identificacion.numeroControl}`} author={emisor.nombre} creator="INNOVASAL Finanzas">
       <PageShell
         version={identificacion.version}
         contentTop={139}

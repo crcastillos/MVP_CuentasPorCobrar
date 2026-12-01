@@ -97,3 +97,36 @@
   font-size: 0.8rem;
   margin-top: 0.4rem;
 }
+.swal2-popup.finanzas-alerta {
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+}
+
+.finanzas-alerta .finanzas-alerta-titulo,
+.finanzas-alerta .finanzas-alerta-texto {
+  grid-column: 1;
+  text-align: left;
+}
+
+.finanzas-alerta .finanzas-alerta-titulo { grid-row: 1; }
+.finanzas-alerta .finanzas-alerta-texto { grid-row: 2; }
+.finanzas-alerta .finanzas-alerta-icono {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  margin: 0.75rem 1rem;
+  font-size: 0.7rem;
+}
+
+.finanzas-alerta .swal2-actions,
+.finanzas-alerta .swal2-textarea,
+.finanzas-alerta .swal2-input-label,
+.finanzas-alerta .swal2-validation-message {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 420px) {
+  .finanzas-alerta .finanzas-alerta-icono {
+    margin-inline: 0.5rem;
+    font-size: 0.54rem;
+  }
+}

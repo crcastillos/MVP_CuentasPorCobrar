@@ -1,0 +1,62 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using TributoSV.Application.Common.Interfaces;
+using TributoSV.Application.Documents;
+
+namespace TributoSV.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("api/dte/{id:long}")]
+public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, ICurrentUserService usuario) : ControllerBase
+{
+    private string UsuarioId => usuario.UserId ?? throw new UnauthorizedAccessException("No autenticado.");
+
+    [HttpGet("cobros/resumen")]
+    public Task<ResumenFinancieroDto> Resumen(long id, CancellationToken ct)
+        => service.ResumenAsync(id, UsuarioId, ct);
+
+    [HttpGet("cobros")]
+    public Task<PagedResult<CobroDto>> Cobros(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
+        => service.CobrosAsync(id, UsuarioId, page, pageSize, ct);
+
+    [HttpPost("cobros")]
+    public Task<ResultadoFinancieroDto> CrearCobro(long id, GuardarCobroRequest request, CancellationToken ct)
+        => service.GuardarCobroAsync(id, null, UsuarioId, request, ct);
+
+    [HttpPut("cobros/{cobroId:long}")]
+    public Task<ResultadoFinancieroDto> EditarCobro(long id, long cobroId, GuardarCobroRequest request, CancellationToken ct)
+        => service.GuardarCobroAsync(id, cobroId, UsuarioId, request, ct);
+
+    [HttpPost("cobros/{cobroId:long}/anulacion")]
+    public Task<ResultadoFinancieroDto> AnularCobro(long id, long cobroId, AnularCobroRequest request, CancellationToken ct)
+        => service.AnularCobroAsync(id, cobroId, UsuarioId, request, ct);
+
+    [HttpGet("retencion")]
+    public Task<RetencionConsultaDto> Retencion(long id, CancellationToken ct)
+        => service.RetencionAsync(id, UsuarioId, null, ct);
+
+    [HttpPost("retencion/previsualizacion")]
+    public Task<RetencionConsultaDto> Previsualizar(long id, PrevisualizarRetencionRequest request, CancellationToken ct)
+        => service.RetencionAsync(id, UsuarioId, request.ItemIds, ct);
+
+    [HttpPut("retencion")]
+    public Task<ResultadoFinancieroDto> CorregirRetencion(long id, MutacionRetencionRequest request, CancellationToken ct)
+        => service.CorregirRetencionAsync(id, UsuarioId, request, ct);
+
+    [HttpGet("notas-credito")]
+    public Task<PagedResult<NotaCreditoDto>> Notas(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
+        => service.NotasAsync(id, UsuarioId, page, pageSize, ct);
+
+    [HttpGet("aplicacion")]
+    public Task<NotaCreditoDto> Aplicacion(long id, CancellationToken ct)
+        => service.NotaAsync(id, UsuarioId, ct);
+
+    [HttpPut("aplicacion")]
+    public Task<ResultadoFinancieroDto> CambiarAplicacion(long id, MutacionNotaRequest request, CancellationToken ct)
+        => service.MutarNotaAsync(id, UsuarioId, request, ct);
+
+    [HttpGet("auditoria-financiera")]
+    public Task<PagedResult<AuditoriaFinancieraDto>> Historial(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
+        => service.HistorialAsync(id, UsuarioId, page, pageSize, ct);
+}

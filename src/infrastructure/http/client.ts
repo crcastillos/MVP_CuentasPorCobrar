@@ -47,6 +47,17 @@ function isAuthPath(path: string): boolean {
   return path.startsWith('/api/auth/')
 }
 
+export class ApiError extends Error {
+  readonly status: number
+  readonly codigo?: string
+
+  constructor(message: string, status: number, codigo?: string) {
+    super(message)
+    this.status = status
+    this.codigo = codigo
+  }
+}
+
 function buildHeaders(init: RequestInit): Headers {
   const headers = new Headers(init.headers)
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
@@ -82,7 +93,7 @@ export function refreshAccessToken(): Promise<boolean> {
   return refreshFlight.promise
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
   const sentToken = accessToken
   const sentVersion = sessionVersion
   let res = await fetch(`${BASE_URL}${path}`, {
@@ -112,15 +123,26 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, signal?:
 
   if (!res.ok) {
     let message = `Error ${res.status}`
+    let codigo: string | undefined
     try {
-      const problem = (await res.json()) as { detail?: string; title?: string }
+      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string }
       message = problem.detail ?? problem.title ?? message
+      codigo = problem.codigo ?? undefined
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new Error(message)
+    throw new ApiError(message, res.status, codigo)
   }
 
-  if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  return res
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, signal?: AbortSignal): Promise<T> {
+  const respuesta = await apiRequest(path, init, signal)
+  if (respuesta.status === 204) return undefined as T
+  return (await respuesta.json()) as T
+}
+
+export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  return (await apiRequest(path, {}, signal)).blob()
 }

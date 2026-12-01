@@ -15,6 +15,8 @@ export interface DocumentListItem extends PaymentTermsFields {
   receptorNombre: string
   receptorNit: string | null
   totalPagar: number
+  saldoPendiente?: number | null
+  moneda?: string | null
   montoTotalOperacion: number
   estado: string
   createdAt: string
@@ -41,6 +43,7 @@ export interface DocumentFilters {
 export interface DocumentListQuery extends DocumentFilters {
   page?: number
   pageSize?: number
+  soloVentas?: boolean
 }
 
 export function listDocuments(query: DocumentListQuery = {}, signal?: AbortSignal): Promise<DocumentListResponse> {
@@ -55,12 +58,13 @@ export function listDocuments(query: DocumentListQuery = {}, signal?: AbortSigna
   if (query.vencimientoHasta) params.set('vencimientoHasta', query.vencimientoHasta)
   if (query.page) params.set('page', String(query.page))
   if (query.pageSize) params.set('pageSize', String(query.pageSize))
+  if (query.soloVentas) params.set('soloVentas', 'true')
   const qs = params.toString()
   return apiFetch<DocumentListResponse>(`/api/dte${qs ? `?${qs}` : ''}`, {}, signal)
 }
 
-export function getDocumentJson(id: number): Promise<unknown> {
-  return apiFetch<unknown>(`/api/dte/${id}/json`)
+export function getDocumentJson(id: number, signal?: AbortSignal): Promise<unknown> {
+  return apiFetch<unknown>(`/api/dte/${id}/json`, {}, signal)
 }
 
 export interface DocumentoGuardado {

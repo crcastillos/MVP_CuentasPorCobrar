@@ -24,7 +24,7 @@ const EMPTY_SMTP: SmtpSettingsDto = {
   useSsl: true,
   username: '',
   password: '',
-  fromName: 'Tributo SV',
+  fromName: 'INNOVASAL Finanzas',
   fromEmail: '',
 }
 

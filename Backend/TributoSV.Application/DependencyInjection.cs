@@ -12,6 +12,8 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<ICatalogoService, CatalogoService>();
+        services.AddScoped<CatalogosCobrosService>();
+        services.AddScoped<CuentasPorCobrarService>();
         return services;
     }
 }

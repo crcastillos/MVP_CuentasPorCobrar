@@ -14,6 +14,8 @@ export interface DteCardData {
   identificador: string
   cliente: string
   importe: number | null
+  saldo?: number | null
+  moneda?: string | null
   nota?: string
   fechaEmision?: string
   condicionPago?: PaymentCondition | null
@@ -29,9 +31,10 @@ interface DteCardProps {
   onSave?: () => void
   onSelect: () => void
   onDelete: () => void
+  onSaldo?: () => void
 }
 
-export function DteCard({ item, selected, saving = false, deleting, onSave, onSelect, onDelete }: DteCardProps) {
+export function DteCard({ item, selected, saving = false, deleting, onSave, onSelect, onDelete, onSaldo }: DteCardProps) {
   const [copied, setCopied] = useState(false)
 
   const copiar = async () => {
@@ -59,8 +62,12 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
           : 'border-line bg-white hover:border-line-strong hover:bg-[#fbfdff]'
       }`}
     >
-      <button type="button" onClick={onSelect} aria-pressed={selected} className="min-w-0 flex-1 px-2 py-2 text-left">
-        <div className="flex items-center justify-between gap-2">
+      <div className="relative min-w-0 flex-1 px-2 py-2">
+        <button type="button" onClick={onSelect} aria-pressed={selected}
+          className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-navy">
+          <span className="sr-only">{item.identificador}</span>
+        </button>
+        <div className="pointer-events-none relative flex flex-wrap items-center justify-between gap-2">
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             {item.tipoDte ? (
               <>
@@ -74,8 +81,22 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
               <PaymentConditionBadge condition={item.condicionPago} />
             ) : null}
           </span>
-          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-navy">
-            {item.importe != null ? `$${money(item.importe)}` : '—'}
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-navy">
+              {item.saldo != null ? <span className="mr-1 text-[10px] font-medium text-slate">Total</span> : null}
+              {item.importe != null ? `$${money(item.importe)}` : '—'}
+            </span>
+            {onSaldo && item.saldo != null ? (
+              <button type="button" aria-haspopup="dialog"
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true })
+                  onSaldo()
+                }}
+                aria-label={`Ver saldo de ${item.identificador}: ${item.moneda ?? 'USD'} ${money(item.saldo)}`}
+                className="pointer-events-auto whitespace-nowrap rounded-lg bg-sky-soft px-2.5 py-1 text-xs font-semibold text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy">
+                Saldo {item.moneda && item.moneda !== 'USD' ? `${item.moneda} ` : '$'}{money(item.saldo)}
+              </button>
+            ) : null}
           </span>
         </div>
         <div className="mt-1.5 truncate font-mono text-[12px] text-ink" title={item.identificador}>
@@ -99,7 +120,7 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
             {item.nota}
           </div>
         ) : null}
-      </button>
+      </div>
 
       {onSave ? (
         <IconButton
@@ -122,7 +143,6 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
       >
         {copied ? <CheckIcon className="h-4 w-4 text-teal" /> : <CopyIcon className="h-4 w-4" />}
       </IconButton>
-
       <IconButton
         label={`Eliminar ${item.identificador}`}
         onClick={onDelete}

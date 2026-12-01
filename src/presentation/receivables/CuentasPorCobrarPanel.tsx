@@ -1,0 +1,375 @@
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { horaCapturada } from '../../domain/payments/fechaCobro'
+import {
+  anularCobro, corregirRetencion, listarAuditoria, listarCobros, listarNotas, mutarNota, notaCredito,
+  previsualizarRetencion, resumenFinanciero, retencionDocumento,
+  type Cobro, type Pagina, type ResumenFinanciero, type ResultadoFinanciero, type RetencionConsulta,
+} from '../../infrastructure/http/cobros'
+import { Pagination } from '../documents/components/Pagination'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { Field } from '../ui/Field'
+import { FormDialog } from '../ui/FormDialog'
+import { CobroDialog } from './CobroDialog'
+import { RetencionCampos } from './RetencionCampos'
+import {
+  centavos, confirmarCambio, confirmarConMotivo, controlFinanciero, esConflicto, importeSeleccionado,
+  mensajeError, monto, notificarFinanzas, seleccionVacia, useClaveOperacion, useLecturaFinanciera,
+} from './finanzasUi'
+
+const estados = { PENDIENTE: 'Pendiente', PARCIAL: 'Parcialmente pagado', LIQUIDADO: 'Liquidado' }
+const estadosNota = { PENDIENTE: 'Pendiente de aplicación', APLICADA: 'Aplicada', RETIRADA: 'Retirada' }
+const operaciones: Record<string, string> = {
+  crearCobro: 'Cobro registrado', editarCobro: 'Cobro actualizado', anularCobro: 'Cobro anulado',
+  corregirRetencion: 'Retención corregida', aplicarNota: 'Nota aplicada', retirarNota: 'Aplicación retirada',
+}
+
+export function CuentasPorCobrarPanel({ id, tipo, condicion, vencimiento, asignar, soloConsulta = false, onCambio }: {
+  id: number
+  tipo: string
+  condicion?: string | null
+  vencimiento?: string | null
+  asignar?: () => void
+  soloConsulta?: boolean
+  onCambio?: () => void
+}) {
+  if (tipo === '05') {
+    return <Card className="p-4 sm:p-5"><AplicacionNota notaId={id} alCambiar={onCambio} /></Card>
+  }
+  if (tipo !== '01' && tipo !== '03') return null
+  return <VentaFinanciera id={id} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
+    asignar={asignar} soloConsulta={soloConsulta} onCambio={onCambio} />
+}
+
+type Tab = 'cobros' | 'notas' | 'auditoria'
+
+function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsulta, onCambio }: {
+  id: number; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
+  soloConsulta: boolean; onCambio?: () => void
+}) {
+  const leerResumen = useCallback((signal: AbortSignal) => resumenFinanciero(id, signal), [id])
+  const resumen = useLecturaFinanciera(leerResumen, `${condicion ?? ''}:${vencimiento ?? ''}`)
+  const [tab, setTab] = useState<Tab | null>(soloConsulta ? 'cobros' : null)
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(10)
+  const leerCobros = useCallback((signal: AbortSignal) => listarCobros(id, page, size, signal), [id, page, size])
+  const leerNotas = useCallback((signal: AbortSignal) => listarNotas(id, page, size, signal), [id, page, size])
+  const leerAuditoria = useCallback((signal: AbortSignal) => listarAuditoria(id, page, size, signal), [id, page, size])
+  const cobros = useLecturaFinanciera(tab === 'cobros' ? leerCobros : null)
+  const notas = useLecturaFinanciera(tab === 'notas' ? leerNotas : null)
+  const auditoria = useLecturaFinanciera(tab === 'auditoria' ? leerAuditoria : null)
+  const [editor, setEditor] = useState<Cobro | 'nuevo' | null>(null)
+  const [verRetencion, setVerRetencion] = useState(false)
+  const [notaAbierta, setNotaAbierta] = useState<number | null>(null)
+  const [anulando, setAnulando] = useState(false)
+  const clave = useClaveOperacion()
+
+  function seleccionar(pestana: Tab) {
+    setPage(1)
+    setTab(tab === pestana ? null : pestana)
+  }
+
+  function recargar() {
+    resumen.recargar()
+    cobros.recargar()
+    notas.recargar()
+    auditoria.recargar()
+  }
+
+  function guardado(resultado: ResultadoFinanciero) {
+    setEditor(null)
+    setVerRetencion(false)
+    recargar()
+    onCambio?.()
+    notificarFinanzas(resultado.repetido ? 'La operación ya estaba guardada. Se actualizó el resumen.'
+      : `Saldo pendiente ${monto(resultado.resumen.saldo, resultado.resumen.moneda)}.`)
+  }
+
+  const info = resumen.data
+  if (!info) return <Card className="p-4"><Lectura mensaje={resumen.error} reintentar={resumen.recargar} /></Card>
+  const { moneda } = info
+
+  async function anular(cobro: Cobro, venta: ResumenFinanciero) {
+    if (anulando) return
+    setAnulando(true)
+    try {
+      const despues = (centavos(venta.saldo) + centavos(cobro.importe)) / 100
+      const motivo = await confirmarConMotivo('Anular cobro',
+        `Se anulará el cobro de ${monto(cobro.importe, moneda)}. Saldo resultante ${monto(despues, moneda)}.`, 'Anular cobro')
+      if (!motivo) return
+      const datos = { cobroId: cobro.id, revision: venta.revision, motivo }
+      guardado(await anularCobro(id, cobro.id, venta.revision, clave(datos), motivo))
+    } catch (error) {
+      if (esConflicto(error)) recargar()
+      notificarFinanzas(mensajeError(error), 'error')
+    } finally {
+      setAnulando(false)
+    }
+  }
+
+  const pagina = <T,>(datos: Pagina<T>) => (
+    <Pagination page={datos.page} pageSize={datos.pageSize} total={datos.total}
+      onPageChange={setPage} onPageSizeChange={(nuevo) => { setSize(nuevo); setPage(1) }} />
+  )
+
+  return (
+    <Card className="space-y-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-base font-semibold text-navy">Cuenta por cobrar</h3>
+          <p className="mt-1 text-xs text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
+          <p className="font-display text-3xl font-semibold tracking-tight text-navy" aria-live="polite">{monto(info.saldo, moneda)}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <span className="rounded-full bg-[#edf3fb] px-2.5 py-1 text-xs font-semibold text-navy">{estados[info.estado]}</span>
+          {info.vencido ? <span className="rounded-full bg-[#fff1cf] px-2.5 py-1 text-xs font-semibold text-[#755100]">Vencido</span> : null}
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 border-y border-line py-3 text-sm sm:grid-cols-3">
+        <Dato titulo="Total del DTE" valor={monto(info.totalPagar, moneda)} />
+        <Dato titulo={soloConsulta ? 'Total abonado' : 'Cobros vigentes'} valor={monto(info.totalCobrado, moneda)} />
+        <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
+        {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal del DTE" valor={monto(info.retencionFiscal, moneda)} /> : null}
+        <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
+        <Dato titulo="Vencimiento" valor={info.fechaVencimiento ?? '—'} />
+        <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        {soloConsulta ? null : info.condicionPago === null ? (
+          <Button size="sm" onClick={asignar}>Asignar condición para cobrar</Button>
+        ) : (
+          <Button size="sm" disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>
+        )}
+        {!soloConsulta && info.tieneRetencion ? <Button size="sm" variant="secondary" onClick={() => setVerRetencion(true)}>Gestionar retención</Button> : null}
+        <Button size="sm" variant="secondary" aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
+          {soloConsulta ? 'Abonos y pagos' : 'Cobros'}
+        </Button>
+        {tipo === '03' ? <Button size="sm" variant="secondary" aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
+        <Button size="sm" variant="secondary" aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
+      </div>
+      {resumen.error ? <Lectura mensaje={resumen.error} reintentar={resumen.recargar} /> : null}
+      {tab === 'cobros' ? <div className="space-y-2">
+        {cobros.data ? (
+          <>
+            {cobros.data.items.length === 0 ? <p className="text-sm text-slate">Todavía no hay cobros registrados.</p> : null}
+            {cobros.data.items.map((cobro) => (
+              <div key={cobro.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-line p-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-sm font-semibold text-ink">{monto(cobro.importe, moneda)} · {cobro.formaNombre}</p>
+                  <p className="break-words text-xs text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
+                    {cobro.institucionBancaria ? ` · ${cobro.institucionBancaria}` : ''}
+                    {cobro.referencia ? ` · Referencia ${cobro.referencia}` : ''}
+                    {cobro.otroMedio ? ` · ${cobro.otroMedio}` : ''}</p>
+                  {cobro.comentario ? <p className="break-words text-xs text-slate">{cobro.comentario}</p> : null}
+                  {cobro.anuladoEn ? <p className="break-words text-xs text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p> : null}
+                </div>
+                {soloConsulta || cobro.anuladoEn ? null : <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => setEditor(cobro)}>Editar</Button>
+                  <Button size="sm" variant="danger" disabled={anulando} onClick={() => void anular(cobro, info)}>Anular</Button>
+                </div>}
+              </div>
+            ))}
+            {cobros.data.total > 0 ? pagina(cobros.data) : null}
+          </>
+        ) : <Lectura mensaje={cobros.error} reintentar={cobros.recargar} />}
+      </div> : null}
+      {tab === 'notas' ? <div className="space-y-2">
+        {notas.data ? (
+          <>
+            {notas.data.items.length === 0 ? <p className="text-sm text-slate">No hay notas vinculadas a este CCF.</p> : null}
+            {notas.data.items.map((nota) => (
+              <div key={nota.notaId} className="flex flex-wrap justify-between gap-2 rounded-lg border border-line p-3">
+                <div className="min-w-0">
+                  <p className="break-all text-sm font-semibold text-ink">{nota.numeroControl}</p>
+                  <p className="text-xs text-slate">{monto(nota.importe, moneda)} · {estadosNota[nota.estado]}</p>
+                  {nota.motivo ? <p className="text-xs text-slate">{nota.motivo}</p> : null}
+                </div>
+                {!soloConsulta ? <Button size="sm" variant="secondary" onClick={() => setNotaAbierta(nota.notaId)}>Ver nota</Button> : null}
+              </div>
+            ))}
+            {notas.data.total > 0 ? pagina(notas.data) : null}
+          </>
+        ) : <Lectura mensaje={notas.error} reintentar={notas.recargar} />}
+      </div> : null}
+      {tab === 'auditoria' ? <div className="space-y-2">
+        {auditoria.data ? (
+          <>
+            {auditoria.data.items.length === 0 ? <p className="text-sm text-slate">Todavía no hay cambios financieros.</p> : null}
+            {auditoria.data.items.map((cambio) => (
+              <details key={cambio.revision} className="rounded-lg border border-line p-3 text-sm">
+                <summary className="cursor-pointer font-semibold text-ink">{operaciones[cambio.operacion] ?? cambio.operacion}</summary>
+                <p className="mt-2 break-words text-xs text-slate">{new Date(cambio.fechaUtc).toLocaleString()} · {cambio.usuarioId}</p>
+                {cambio.motivo ? <p className="mt-1 text-xs text-slate">{cambio.motivo}</p> : null}
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  <AuditoriaValor titulo="Antes" valor={cambio.antes} />
+                  <AuditoriaValor titulo="Después" valor={cambio.despues} />
+                </div>
+              </details>
+            ))}
+            {auditoria.data.total > 0 ? pagina(auditoria.data) : null}
+          </>
+        ) : <Lectura mensaje={auditoria.error} reintentar={auditoria.recargar} />}
+      </div> : null}
+      {editor ? <CobroDialog resumen={info} cobro={editor === 'nuevo' ? undefined : editor}
+        cerrar={() => setEditor(null)} alGuardar={guardado} actualizar={recargar} /> : null}
+      {verRetencion ? <RetencionDialog resumen={info} cerrar={() => setVerRetencion(false)}
+        alGuardar={guardado} actualizar={recargar} /> : null}
+      {notaAbierta !== null ? (
+        <FormDialog open title="Nota de crédito" onClose={() => setNotaAbierta(null)}>
+          <AplicacionNota key={notaAbierta} notaId={notaAbierta}
+            alCambiar={() => { recargar(); onCambio?.() }} moneda={moneda} />
+        </FormDialog>
+      ) : null}
+    </Card>
+  )
+}
+
+function Dato({ titulo, valor }: { titulo: string; valor: string }) {
+  return <div className="min-w-0"><dt className="text-xs text-slate">{titulo}</dt><dd className="break-words font-medium text-ink">{valor}</dd></div>
+}
+
+function Lectura({ mensaje, reintentar }: { mensaje?: string; reintentar: () => void }) {
+  return mensaje ? <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-danger">{mensaje}</p>
+    <Button size="sm" variant="secondary" onClick={reintentar}>Reintentar</Button></div>
+    : <p role="status" className="text-sm text-slate">Cargando información financiera…</p>
+}
+
+function AuditoriaValor({ titulo, valor }: { titulo: string; valor: unknown }) {
+  return <div className="min-w-0"><p className="text-xs font-medium text-navy">{titulo}</p>
+    <pre className="max-h-40 overflow-auto rounded-md bg-[#f5f8fc] p-2 text-[11px] text-ink">{valor == null ? '—' : JSON.stringify(valor, null, 2)}</pre></div>
+}
+
+function RetencionDialog({ resumen, cerrar, alGuardar, actualizar }: {
+  resumen: ResumenFinanciero
+  cerrar: () => void
+  alGuardar: (resultado: ResultadoFinanciero) => void
+  actualizar: () => void
+}) {
+  const id = resumen.documentoId
+  const leer = useCallback((signal: AbortSignal) => retencionDocumento(id, signal), [id])
+  const consulta = useLecturaFinanciera(leer)
+  return consulta.data
+    ? <RetencionEdicion consulta={consulta.data} resumen={resumen} cerrar={cerrar}
+      alGuardar={alGuardar} actualizar={() => { actualizar(); consulta.recargar() }} />
+    : <FormDialog open title="Gestionar retención" onClose={cerrar}>
+      <Lectura mensaje={consulta.error} reintentar={consulta.recargar} />
+    </FormDialog>
+}
+
+function RetencionEdicion({ consulta, resumen, cerrar, alGuardar, actualizar }: {
+  consulta: RetencionConsulta
+  resumen: ResumenFinanciero
+  cerrar: () => void
+  alGuardar: (resultado: ResultadoFinanciero) => void
+  actualizar: () => void
+}) {
+  const [seleccion, setSeleccion] = useState({ ...seleccionVacia, itemIds: consulta.seleccion })
+  const [motivo, setMotivo] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const clave = useClaveOperacion()
+  const { documentoId, moneda, revision } = resumen
+  const total = importeSeleccionado(consulta, seleccion.itemIds)
+  const saldo = (centavos(resumen.saldo) + centavos(resumen.totalRetenido) - centavos(total)) / 100
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError(undefined)
+    try {
+      if (!motivo.trim()) throw new Error('Escribe el motivo de la corrección.')
+      if (saldo < 0) throw new Error('La retención supera el saldo disponible.')
+      const vista = await previsualizarRetencion(documentoId, seleccion.itemIds)
+      if (vista.revision !== revision || vista.total !== total) {
+        actualizar()
+        setError('El saldo cambió. Revisa los importes y vuelve a confirmar.')
+        return
+      }
+      const retirar = seleccion.itemIds.length === 0
+      if (!await confirmarCambio(retirar ? 'Retirar retención' : 'Confirmar corrección',
+        `El saldo pendiente quedará en ${monto(saldo, moneda)}.`, retirar ? 'Retirar retención' : 'Guardar corrección', retirar)) return
+      const razon = motivo.trim()
+      alGuardar(await corregirRetencion(documentoId, revision, clave({ revision, seleccion, razon }), seleccion, razon))
+    } catch (causa) {
+      if (esConflicto(causa)) actualizar()
+      setError(mensajeError(causa))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <FormDialog open title="Gestionar retención" saving={saving} onClose={cerrar} size="lg" footer={
+    <>
+      <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
+      <Button type="submit" form="form-retencion-edicion" disabled={saving}>Revisar y confirmar</Button>
+    </>
+  }>
+    <form id="form-retencion-edicion" className="space-y-3" onSubmit={(e) => void guardar(e)}>
+      <RetencionCampos consulta={consulta} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
+      <Button size="sm" variant="secondary" onClick={() => setSeleccion(seleccionVacia)}>Quitar todos los ítems</Button>
+      <Field label="Motivo de la corrección" htmlFor="motivo-retencion" required>
+        <textarea className={controlFinanciero} id="motivo-retencion" required maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      </Field>
+      <p className="text-sm text-navy">Saldo resultante {monto(saldo, moneda)}</p>
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+    </form>
+  </FormDialog>
+}
+
+function AplicacionNota({ notaId, alCambiar, moneda = 'USD' }: { notaId: number; alCambiar?: () => void; moneda?: string }) {
+  const leer = useCallback((signal: AbortSignal) => notaCredito(notaId, signal), [notaId])
+  const consulta = useLecturaFinanciera(leer)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+  const clave = useClaveOperacion()
+  const nota = consulta.data
+  if (!nota) return <Lectura mensaje={consulta.error} reintentar={consulta.recargar} />
+  const aplicada = nota.estado === 'APLICADA'
+  const revisable = nota.revision !== null && nota.saldo !== null && (aplicada || !nota.motivo)
+
+  async function cambiar() {
+    if (!nota || nota.revision === null || nota.saldo === null || saving) return
+    setSaving(true)
+    setError(undefined)
+    const accion = aplicada ? 'retirar' : 'aplicar'
+    const saldo = (centavos(nota.saldo) + (aplicada ? 1 : -1) * centavos(nota.importe)) / 100
+    const detalle = `Nota por ${monto(nota.importe, moneda)}. Saldo actual ${monto(nota.saldo, moneda)}. Saldo resultante ${monto(saldo, moneda)}.`
+    try {
+      const motivo = aplicada ? await confirmarConMotivo('Retirar aplicación', detalle, 'Retirar aplicación') : undefined
+      if (aplicada ? !motivo : !await confirmarCambio('Aplicar nota de crédito', detalle, 'Aplicar nota')) return
+      const revision = nota.revision
+      const resultado = await mutarNota(notaId, revision, clave({ revision, accion, motivo }), accion, motivo ?? undefined)
+      consulta.recargar()
+      alCambiar?.()
+      notificarFinanzas(resultado.repetido ? 'La operación ya estaba guardada. Se actualizó el resumen.'
+        : `Saldo pendiente ${monto(resultado.resumen.saldo, resultado.resumen.moneda)}.`)
+    } catch (causa) {
+      if (esConflicto(causa)) {
+        consulta.recargar()
+        alCambiar?.()
+      }
+      setError(mensajeError(causa))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const detalle: ReactNode = nota.ccfNumeroControl
+    ? <p className="break-all text-xs text-slate">CCF relacionado {nota.ccfNumeroControl}</p> : null
+  return <div className="space-y-3">
+    <div>
+      <h3 className="font-display text-base font-semibold text-navy">Aplicación de nota de crédito</h3>
+      <p className="break-all text-sm text-ink">{nota.numeroControl} · {monto(nota.importe, moneda)}</p>
+      {detalle}
+    </div>
+    <p className="text-sm font-medium text-navy">{estadosNota[nota.estado]}</p>
+    {nota.motivo ? <p className="text-sm text-slate">{nota.motivo}</p> : null}
+    {nota.motivoRetiro ? <p className="text-sm text-slate">Motivo del retiro {nota.motivoRetiro}</p> : null}
+    {nota.saldo !== null ? <p className="text-sm text-slate">Saldo del CCF {monto(nota.saldo, moneda)}</p> : null}
+    {revisable ? <Button size="sm" variant={aplicada ? 'danger' : 'primary'} disabled={saving} onClick={() => void cambiar()}>
+      {aplicada ? 'Retirar aplicación' : 'Aplicar nota de crédito'}
+    </Button> : null}
+    {error || consulta.error ? <p role="alert" className="text-sm text-danger">{error ?? consulta.error}</p> : null}
+  </div>
+}

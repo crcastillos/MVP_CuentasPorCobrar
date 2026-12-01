@@ -18,7 +18,9 @@ public sealed record DocumentoResumenDto(
     DateTime CreatedAt,
     string? CondicionPago = null,
     DateOnly? FechaVencimiento = null,
-    int? DiasCredito = null);
+    int? DiasCredito = null,
+    decimal? SaldoPendiente = null,
+    string? Moneda = null);
 
 public sealed record DocumentoItemDto(
     int NumItem,
@@ -67,6 +69,7 @@ public sealed record DocumentQuery(
     DateOnly? VencimientoDesde = null,
     DateOnly? VencimientoHasta = null,
     int Page = 1,
-    int PageSize = 20);
+    int PageSize = 20,
+    bool SoloVentas = false);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);

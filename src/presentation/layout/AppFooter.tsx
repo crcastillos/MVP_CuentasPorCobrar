@@ -8,7 +8,7 @@ export function AppFooter() {
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-navy text-white">
             <ShieldIcon className="h-3.5 w-3.5" />
           </span>
-          <span className="font-display text-[12px] font-semibold whitespace-nowrap text-navy">Tributo SV DTE</span>
+          <span className="font-display text-[12px] font-semibold whitespace-nowrap text-navy">INNOVASAL Finanzas</span>
           <span className="hidden text-slate-soft sm:inline">·</span>
           <span className="hidden truncate sm:inline">Representación gráfica de documentos tributarios electrónicos</span>
         </div>

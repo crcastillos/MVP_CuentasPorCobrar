@@ -16,6 +16,7 @@ export function DocumentList({
   hasFilters = false,
   emptyState,
   onSelect,
+  onSaldo,
   onSave,
   onDelete,
   onPageChange,
@@ -34,6 +35,7 @@ export function DocumentList({
   hasFilters?: boolean
   emptyState?: ReactNode
   onSelect: (item: DteCardData) => void
+  onSaldo?: (item: DteCardData) => void
   onSave?: (item: DteCardData) => void
   onDelete: (item: DteCardData) => void
   onPageChange: (page: number) => void
@@ -93,6 +95,7 @@ export function DocumentList({
               deleting={deletingId === item.id}
               onSave={onSave ? () => onSave(item) : undefined}
               onSelect={() => onSelect(item)}
+              onSaldo={onSaldo ? () => onSaldo(item) : undefined}
               onDelete={() => onDelete(item)}
             />
           ))}

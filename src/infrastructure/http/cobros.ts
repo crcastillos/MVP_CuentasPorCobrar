@@ -1,0 +1,177 @@
+import { apiFetch } from './client'
+
+export interface Pagina<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface ResumenFinanciero {
+  documentoId: number
+  revision: number
+  totalPagar: number
+  moneda: string
+  totalCobrado: number
+  totalRetenido: number
+  totalNotas: number
+  saldo: number
+  retencionFiscal: number
+  ultimoPagoUtc: string | null
+  ultimoPagoDesfase: number | null
+  condicionPago: 'CONTADO' | 'CREDITO' | null
+  fechaVencimiento: string | null
+  estado: 'PENDIENTE' | 'PARCIAL' | 'LIQUIDADO'
+  vencido: boolean
+  tieneRetencion: boolean
+}
+
+export interface Cobro {
+  id: number
+  formaPagoId: number
+  formaCodigo: string
+  formaNombre: string
+  institucionBancariaId: number | null
+  institucionBancaria: string | null
+  importe: number
+  fechaUtc: string
+  desfaseMinutos: number
+  zonaHoraria: string
+  referencia: string | null
+  otroMedio: string | null
+  comentario: string | null
+  anuladoEn: string | null
+  anuladoPor: string | null
+  motivoAnulacion: string | null
+  formaActiva: boolean
+  banco: FormaCobro['banco']
+  referenciaObligatoria: boolean
+  otroMedioObligatorio: boolean
+}
+
+export interface FormaCobro {
+  id: number
+  codigo: string
+  nombre: string
+  activo: boolean
+  banco: 'noAplica' | 'opcional' | 'obligatorio'
+  referenciaObligatoria: boolean
+  otroMedioObligatorio: boolean
+}
+
+export interface BancoCobro {
+  id: number
+  nombre: string
+  activo: boolean
+  enUso: boolean
+}
+
+export interface CatalogosCobros { formas: FormaCobro[]; bancos: BancoCobro[] }
+
+export interface ItemRetencion {
+  id: number
+  numero: number
+  descripcion: string
+  cantidad: number
+  ventaGravada: number
+  base: number | null
+  tasa: number
+  importe: number | null
+  motivoNoElegible: string | null
+}
+
+export interface RetencionConsulta {
+  revision: number
+  retencionFiscal: number
+  total: number
+  seleccion: number[]
+  items: ItemRetencion[]
+}
+
+export interface SeleccionRetencion {
+  itemIds: number[]
+  revisionFiscalConfirmada: boolean
+  justificacion: string | null
+}
+
+export interface NotaCredito {
+  notaId: number
+  numeroControl: string
+  codigoGeneracion: string
+  fecha: string
+  importe: number
+  documentoId: number | null
+  ccfNumeroControl: string | null
+  revision: number | null
+  saldo: number | null
+  estado: 'PENDIENTE' | 'APLICADA' | 'RETIRADA'
+  motivo: string | null
+  retiradaEn: string | null
+  motivoRetiro: string | null
+}
+
+export interface Auditoria {
+  revision: number
+  operacion: string
+  usuarioId: string
+  fechaUtc: string
+  motivo: string | null
+  antes: unknown
+  despues: unknown
+}
+
+export interface ResultadoFinanciero { resumen: ResumenFinanciero; cobroId: number | null; repetido: boolean }
+
+export interface GuardarCobro {
+  formaPagoId: number
+  institucionBancariaId: number | null
+  importe: number
+  fecha: string
+  zonaHoraria: string
+  referencia: string | null
+  otroMedio: string | null
+  comentario: string | null
+  retencion: SeleccionRetencion | null
+}
+
+const raiz = (id: number) => `/api/dte/${id}`
+const rutaCatalogos = '/api/catalogos/cobros'
+const pagina = (page: number, pageSize: number) => `?page=${page}&pageSize=${pageSize}`
+
+function enviar<T>(path: string, method: string, data?: unknown, signal?: AbortSignal) {
+  return apiFetch<T>(path, { method, body: data === undefined ? undefined : JSON.stringify(data) }, signal)
+}
+
+export const resumenFinanciero = (id: number, signal?: AbortSignal) =>
+  apiFetch<ResumenFinanciero>(`${raiz(id)}/cobros/resumen`, {}, signal)
+export const listarCobros = (id: number, page: number, size: number, signal?: AbortSignal) =>
+  apiFetch<Pagina<Cobro>>(`${raiz(id)}/cobros${pagina(page, size)}`, {}, signal)
+export const listarNotas = (id: number, page: number, size: number, signal?: AbortSignal) =>
+  apiFetch<Pagina<NotaCredito>>(`${raiz(id)}/notas-credito${pagina(page, size)}`, {}, signal)
+export const listarAuditoria = (id: number, page: number, size: number, signal?: AbortSignal) =>
+  apiFetch<Pagina<Auditoria>>(`${raiz(id)}/auditoria-financiera${pagina(page, size)}`, {}, signal)
+export const notaCredito = (id: number, signal?: AbortSignal) =>
+  apiFetch<NotaCredito>(`${raiz(id)}/aplicacion`, {}, signal)
+export const retencionDocumento = (id: number, signal?: AbortSignal) =>
+  apiFetch<RetencionConsulta>(`${raiz(id)}/retencion`, {}, signal)
+export const previsualizarRetencion = (id: number, itemIds: number[], signal?: AbortSignal) =>
+  enviar<RetencionConsulta>(`${raiz(id)}/retencion/previsualizacion`, 'POST', { itemIds }, signal)
+export const catalogosCobros = (administracion = false, signal?: AbortSignal) =>
+  apiFetch<CatalogosCobros>(`${rutaCatalogos}${administracion ? '/administracion' : ''}`, {}, signal)
+
+export const guardarCobro = (id: number, cobroId: number | undefined, revision: number, clave: string, data: GuardarCobro) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros${cobroId === undefined ? '' : `/${cobroId}`}`,
+    cobroId === undefined ? 'POST' : 'PUT', { ...data, revision, clave })
+export const anularCobro = (id: number, cobroId: number, revision: number, clave: string, motivo: string) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/${cobroId}/anulacion`, 'POST', { revision, clave, motivo })
+export const corregirRetencion = (id: number, revision: number, clave: string, seleccion: SeleccionRetencion, motivo: string) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/retencion`, 'PUT', { revision, clave, seleccion, motivo })
+export const mutarNota = (id: number, revision: number, clave: string, accion: 'aplicar' | 'retirar', motivo?: string) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/aplicacion`, 'PUT', { revision, clave, accion, motivo })
+
+export const cambiarForma = (id: number, activo: boolean) =>
+  enviar<void>(`${rutaCatalogos}/formas/${id}/disponibilidad`, 'PUT', { activo })
+export const guardarBanco = (id: number | undefined, nombre: string, activo: boolean) =>
+  enviar<BancoCobro>(`${rutaCatalogos}/bancos${id === undefined ? '' : `/${id}`}`,
+    id === undefined ? 'POST' : 'PUT', { nombre, activo })
+export const eliminarBanco = (id: number) => enviar<void>(`${rutaCatalogos}/bancos/${id}`, 'DELETE')

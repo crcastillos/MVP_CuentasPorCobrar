@@ -62,6 +62,7 @@ public class DocumentosController : ControllerBase
         [FromQuery] DateOnly? vencimientoHasta,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool soloVentas = false,
         CancellationToken ct = default)
     {
         var query = new DocumentQuery(
@@ -76,7 +77,8 @@ public class DocumentosController : ControllerBase
             VencimientoDesde: vencimientoDesde,
             VencimientoHasta: vencimientoHasta,
             Page: page,
-            PageSize: pageSize);
+            PageSize: pageSize,
+            SoloVentas: soloVentas);
 
         var usuarioId = _currentUser.UserId ?? throw new UnauthorizedAccessException("No autenticado.");
 

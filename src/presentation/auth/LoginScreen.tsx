@@ -141,7 +141,7 @@ export function LoginScreen() {
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_18px_40px_-24px_rgba(15,47,99,0.9)]">
             <ShieldIcon className="h-7 w-7" />
           </span>
-          <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">Tributo SV DTE</h1>
+          <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
           <p className="mt-1 max-w-[320px] text-[12px] leading-relaxed text-slate">
             Inicia sesión para cargar, guardar y consultar tus documentos tributarios electrónicos.
           </p>

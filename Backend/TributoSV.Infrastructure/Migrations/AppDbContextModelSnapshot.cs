@@ -218,6 +218,160 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("actividades_economicas", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.AplicacionNotaCredito", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AplicadaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aplicada_en");
+
+                    b.Property<string>("AplicadaPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("aplicada_por");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("MotivoRetiro")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_retiro");
+
+                    b.Property<long>("NotaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nota_id");
+
+                    b.Property<DateTime?>("RetiradaEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retirada_en");
+
+                    b.Property<string>("RetiradaPor")
+                        .HasColumnType("text")
+                        .HasColumnName("retirada_por");
+
+                    b.HasKey("Id")
+                        .HasName("pk_aplicaciones_notas_credito");
+
+                    b.HasIndex("NotaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_aplicaciones_notas_credito_nota_id");
+
+                    b.HasIndex("DocumentoId", "RetiradaEn")
+                        .HasDatabaseName("ix_aplicaciones_notas_credito_documento_id_retirada_en");
+
+                    b.ToTable("aplicaciones_notas_credito", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_aplicacion_nota_importe", "importe > 0 AND nota_id <> documento_id");
+                        });
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.AuditoriaFinanciera", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AntesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("antes_json");
+
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave");
+
+                    b.Property<long?>("CobroId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cobro_id");
+
+                    b.Property<string>("DespuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("despues_json");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<long?>("NotaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("nota_id");
+
+                    b.Property<string>("Operacion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("operacion");
+
+                    b.Property<string>("ResultadoJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("resultado_json");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria_financiera");
+
+                    b.HasIndex("CobroId")
+                        .HasDatabaseName("ix_auditoria_financiera_cobro_id");
+
+                    b.HasIndex("NotaId")
+                        .HasDatabaseName("ix_auditoria_financiera_nota_id");
+
+                    b.HasIndex("DocumentoId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_auditoria_financiera_documento_id_clave");
+
+                    b.HasIndex("DocumentoId", "Revision")
+                        .IsUnique()
+                        .HasDatabaseName("ix_auditoria_financiera_documento_id_revision");
+
+                    b.ToTable("auditoria_financiera", (string)null);
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.CatalogoImportacion", b =>
                 {
                     b.Property<long>("Id")
@@ -268,6 +422,113 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasName("pk_catalogo_importaciones");
 
                     b.ToTable("catalogo_importaciones", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.CobroDocumento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActualizadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actualizado_por");
+
+                    b.Property<DateTime?>("AnuladoEn")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("anulado_en");
+
+                    b.Property<string>("AnuladoPor")
+                        .HasColumnType("text")
+                        .HasColumnName("anulado_por");
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comentario");
+
+                    b.Property<string>("CreadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("creado_por");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("DesfaseMinutos")
+                        .HasColumnType("smallint")
+                        .HasColumnName("desfase_minutos");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<long>("FormaPagoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("forma_pago_id");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<long?>("InstitucionBancariaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("institucion_bancaria_id");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_anulacion");
+
+                    b.Property<string>("OtroMedio")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("otro_medio");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("referencia");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("zona_horaria");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cobros_documentos");
+
+                    b.HasIndex("FormaPagoId")
+                        .HasDatabaseName("ix_cobros_documentos_forma_pago_id");
+
+                    b.HasIndex("InstitucionBancariaId")
+                        .HasDatabaseName("ix_cobros_documentos_institucion_bancaria_id");
+
+                    b.HasIndex("DocumentoId", "FechaUtc", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_cobros_documentos_documento_id_fecha_utc_id");
+
+                    b.ToTable("cobros_documentos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cobros_desfase", "desfase_minutos BETWEEN -840 AND 840");
+
+                            t.HasCheckConstraint("ck_cobros_importe", "importe > 0");
+                        });
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.CondicionOperacion", b =>
@@ -614,6 +875,10 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasColumnType("numeric(18,2)")
                         .HasColumnName("rete_renta");
 
+                    b.Property<long>("RevisionFinanciera")
+                        .HasColumnType("bigint")
+                        .HasColumnName("revision_financiera");
+
                     b.Property<decimal?>("SaldoFavor")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)")
@@ -912,6 +1177,9 @@ namespace TributoSV.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_documento_items");
+
+                    b.HasAlternateKey("Id", "DocumentoId")
+                        .HasName("ak_documento_items_id_documento_id");
 
                     b.HasIndex("DocumentoId")
                         .HasDatabaseName("ix_documento_items_documento_id");
@@ -1238,6 +1506,59 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("formas_pago", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.InstitucionBancaria", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<string>("ActualizadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actualizado_por");
+
+                    b.Property<string>("CreadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("creado_por");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("NombreNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("nombre_normalizado");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_instituciones_bancarias");
+
+                    b.HasIndex("NombreNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ix_instituciones_bancarias_nombre_normalizado");
+
+                    b.ToTable("instituciones_bancarias", (string)null);
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.Municipio", b =>
                 {
                     b.Property<long>("Id")
@@ -1409,6 +1730,80 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasFilter("tipo_documento IS NOT NULL AND num_documento IS NOT NULL");
 
                     b.ToTable("receptores", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<bool>("Vigente")
+                        .HasColumnType("boolean")
+                        .HasColumnName("vigente");
+
+                    b.HasKey("Id")
+                        .HasName("pk_retenciones_documentos");
+
+                    b.HasAlternateKey("Id", "DocumentoId")
+                        .HasName("ak_retenciones_documentos_id_documento_id");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_retenciones_documentos_documento_id");
+
+                    b.ToTable("retenciones_documentos", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumentoItem", b =>
+                {
+                    b.Property<long>("RetencionDocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("retencion_documento_id");
+
+                    b.Property<long>("DocumentoItemId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_item_id");
+
+                    b.Property<decimal>("Base")
+                        .HasPrecision(19, 8)
+                        .HasColumnType("numeric(19,8)")
+                        .HasColumnName("base");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<decimal>("Tasa")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("tasa");
+
+                    b.HasKey("RetencionDocumentoId", "DocumentoItemId")
+                        .HasName("pk_retencion_documento_items");
+
+                    b.HasIndex("DocumentoItemId", "DocumentoId")
+                        .HasDatabaseName("ix_retencion_documento_items_documento_item_id_documento_id");
+
+                    b.HasIndex("RetencionDocumentoId", "DocumentoId")
+                        .HasDatabaseName("ix_retencion_documento_items_retencion_documento_id_documento_");
+
+                    b.ToTable("retencion_documento_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_retencion_items_importes", "\"base\" > 0 AND tasa = 0.10 AND importe >= 0");
+                        });
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.TipoDocumento", b =>
@@ -2128,6 +2523,72 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_asp_net_user_tokens_asp_net_users_user_id");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.AplicacionNotaCredito", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aplicaciones_notas_credito_documentos_documento_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_aplicaciones_notas_credito_documentos_nota_id");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.AuditoriaFinanciera", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.CobroDocumento", null)
+                        .WithMany()
+                        .HasForeignKey("CobroId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_financiera_cobros_documentos_cobro_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_auditoria_financiera_documentos_documento_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("NotaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_auditoria_financiera_documentos_nota_id");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.CobroDocumento", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cobros_documentos_documentos_documento_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.FormaPago", "FormaPago")
+                        .WithMany()
+                        .HasForeignKey("FormaPagoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cobros_documentos_formas_pago_forma_pago_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.InstitucionBancaria", "InstitucionBancaria")
+                        .WithMany()
+                        .HasForeignKey("InstitucionBancariaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_cobros_documentos_instituciones_bancarias_institucion_banca");
+
+                    b.Navigation("FormaPago");
+
+                    b.Navigation("InstitucionBancaria");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.Documento", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Emisor", "Emisor")
@@ -2216,6 +2677,35 @@ namespace TributoSV.Infrastructure.Migrations
                     b.Navigation("Documento");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_retenciones_documentos_documentos_documento_id");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumentoItem", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.DocumentoItem", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoItemId", "DocumentoId")
+                        .HasPrincipalKey("Id", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_retencion_documento_items_documento_items_documento_item_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.RetencionDocumento", null)
+                        .WithMany("Items")
+                        .HasForeignKey("RetencionDocumentoId", "DocumentoId")
+                        .HasPrincipalKey("Id", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_retencion_documento_items_retenciones_documentos_retencion_");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.Documento", b =>
                 {
                     b.Navigation("CondicionPago");
@@ -2237,6 +2727,11 @@ namespace TributoSV.Infrastructure.Migrations
             modelBuilder.Entity("TributoSV.Domain.Entities.Receptor", b =>
                 {
                     b.Navigation("Documentos");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }
