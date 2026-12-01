@@ -36,6 +36,7 @@ public class ExceptionHandlingMiddleware
                 string.Join("; ", ve.Errors.Select(e => e.ErrorMessage))),
             UnauthorizedAccessException ua => (StatusCodes.Status401Unauthorized, "No autorizado", ua.Message),
             NotFoundException nf => (StatusCodes.Status404NotFound, "No encontrado", nf.Message),
+            ConflictException conflict => (StatusCodes.Status409Conflict, "Conflicto", conflict.Message),
             DuplicateDteException dup => (StatusCodes.Status409Conflict, "Conflicto", dup.Message),
             _ => (StatusCodes.Status500InternalServerError, "Error interno", "Ocurrió un error inesperado."),
         };

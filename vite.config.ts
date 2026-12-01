@@ -9,7 +9,7 @@ export default defineConfig({
       // Same-origin en desarrollo: la SPA llama a /api y Vite lo reenvía al backend.
       // Así las cookies (refresh token HttpOnly) funcionan sin SameSite=None.
       '/api': {
-        target: 'http://localhost:5000',
+        target: process.env.TRIBUTO_API_PROXY_TARGET ?? 'http://localhost:5000',
         changeOrigin: true,
       },
     },

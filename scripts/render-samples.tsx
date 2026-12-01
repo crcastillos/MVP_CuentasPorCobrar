@@ -2,9 +2,9 @@ import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { renderToBuffer } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
-import { DtePdfDocument } from '../src/pdf/DtePdf'
-import { validarEstructuraDte } from '../src/lib/dteValidation'
-import { construirUrlQr } from '../src/lib/pdfFiles'
+import { DtePdfDocument } from '../src/infrastructure/pdf/DtePdf'
+import { validarEstructuraDte } from '../src/domain/documents/dteValidation'
+import { construirUrlQr } from '../src/infrastructure/pdf/pdfFiles'
 
 const sourceDir = process.argv[2]
 const outputDir = process.argv[3] ?? 'G:/tmp/render'

@@ -10,6 +10,8 @@ public interface IIdentityService
     Task<TokenResponse> LoginWithOtpAsync(LoginOtpRequest request, CancellationToken cancellationToken = default);
     Task<TokenResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken = default);
     Task RevokeAsync(string refreshToken, CancellationToken cancellationToken = default);
+    Task RevokeAllForUserAsync(string userId, CancellationToken cancellationToken = default);
+    Task<DateTimeOffset?> GetRefreshTokenExpiryAsync(string userId, string refreshToken, CancellationToken cancellationToken = default);
 
     Task RequestLoginOtpAsync(string email, CancellationToken cancellationToken = default);
     Task RequestPasswordResetAsync(string email, CancellationToken cancellationToken = default);
