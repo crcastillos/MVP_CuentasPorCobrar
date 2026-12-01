@@ -48,6 +48,10 @@ public class ExceptionHandlingMiddleware
 
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/problem+json";
-        await context.Response.WriteAsJsonAsync(new { type = "about:blank", title, status, detail });
+        await context.Response.WriteAsJsonAsync(new
+        {
+            type = "about:blank", title, status, detail,
+            codigo = (exception as ConflictException)?.Codigo,
+        });
     }
 }

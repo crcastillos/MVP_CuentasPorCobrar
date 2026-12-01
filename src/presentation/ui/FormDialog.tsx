@@ -56,7 +56,7 @@ export function FormDialog({
 
     const getFocusable = () =>
       Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? []).filter(
-        (element) => element.offsetParent !== null,
+        (element) => element.offsetParent !== null && element.tabIndex >= 0 && element.getAttribute('aria-hidden') !== 'true',
       )
 
     const frame = window.requestAnimationFrame(() => {
@@ -66,6 +66,7 @@ export function FormDialog({
     })
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if (event.key === 'Escape') {
         if (!savingRef.current) {
           event.stopPropagation()

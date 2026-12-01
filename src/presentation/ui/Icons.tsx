@@ -57,6 +57,27 @@ export const DownloadIcon = (props: IconProps) => (
   </svg>
 )
 
+export const ReporteVentaIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19" />
+    <path d="M9 16.8v-2.5m3 2.5v-5m3 5v-3.7" />
+  </svg>
+)
+
+export const ResumenGeneralIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M4 4v16h16M8 16v-4m4 4V9m4 7V6m4 10V4" />
+  </svg>
+)
+
+export const RetencionesIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M5 4h14v16l-3.5-2-3.5 2-3.5-2L5 20V4zM9 14l6-6" />
+    <circle cx="9.5" cy="8.5" r="1" />
+    <circle cx="14.5" cy="13.5" r="1" />
+  </svg>
+)
+
 export const PrintIcon = (props: IconProps) => (
   <svg {...base} {...props}>
     <path d="M7.2 8.6V4.8h9.6v3.8" />

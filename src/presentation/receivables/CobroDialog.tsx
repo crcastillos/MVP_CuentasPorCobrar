@@ -1,0 +1,213 @@
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { desfasesValidos, horaLocalRegistrada, indicarDesfase } from '../../domain/payments/fechaCobro'
+import {
+  catalogosCobros, guardarCobro, previsualizarRetencion, retencionDocumento,
+  type Cobro, type FormaCobro, type GuardarCobro, type ResumenFinanciero, type ResultadoFinanciero,
+} from '../../infrastructure/http/cobros'
+import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
+import { FormDialog } from '../ui/FormDialog'
+import { RetencionCampos } from './RetencionCampos'
+import {
+  centavos, confirmarCambio, controlFinanciero, esConflicto, importeSeleccionado, mensajeError,
+  monto, seleccionVacia, useClaveOperacion, useLecturaFinanciera,
+} from './finanzasUi'
+
+function fechaInicial(cobro?: Cobro) {
+  const ahora = new Date()
+  const desfase = cobro?.desfaseMinutos ?? -ahora.getTimezoneOffset()
+  return {
+    pared: horaLocalRegistrada(cobro?.fechaUtc ?? ahora.toISOString(), desfase),
+    zona: cobro?.zonaHoraria ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    desfase,
+  }
+}
+
+export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
+  resumen: ResumenFinanciero
+  cobro?: Cobro
+  cerrar: () => void
+  alGuardar: (resultado: ResultadoFinanciero) => void
+  actualizar: () => void
+}) {
+  const [inicial] = useState(() => fechaInicial(cobro))
+  const [fecha, setFecha] = useState(inicial.pared)
+  const [desfase, setDesfase] = useState<number | undefined>(inicial.desfase)
+  const [formaId, setFormaId] = useState(cobro?.formaPagoId ?? 0)
+  const [banco, setBanco] = useState(cobro?.institucionBancariaId ?? 0)
+  const [importe, setImporte] = useState(cobro ? String(cobro.importe) : '')
+  const [referencia, setReferencia] = useState(cobro?.referencia ?? '')
+  const [otro, setOtro] = useState(cobro?.otroMedio ?? '')
+  const [comentario, setComentario] = useState(cobro?.comentario ?? '')
+  const [aplicarRetencion, setAplicarRetencion] = useState(false)
+  const [seleccion, setSeleccion] = useState(seleccionVacia)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { documentoId, moneda } = resumen
+  const leerCatalogos = useCallback((signal: AbortSignal) => catalogosCobros(false, signal), [])
+  const catalogos = useLecturaFinanciera(leerCatalogos)
+  const leerRetencion = useCallback((signal: AbortSignal) => retencionDocumento(documentoId, signal), [documentoId])
+  const retencion = useLecturaFinanciera(aplicarRetencion ? leerRetencion : null)
+  const opcionesDesfase = useMemo(() => desfasesValidos(fecha, inicial.zona), [fecha, inicial.zona])
+  const clave = useClaveOperacion()
+
+  const formas = catalogos.data?.formas ?? []
+  const formaOriginal: FormaCobro | undefined = cobro ? {
+    id: cobro.formaPagoId, codigo: cobro.formaCodigo, nombre: cobro.formaNombre, activo: cobro.formaActiva,
+    banco: cobro.banco, referenciaObligatoria: cobro.referenciaObligatoria, otroMedioObligatorio: cobro.otroMedioObligatorio,
+  } : undefined
+  const forma = formas.find((item) => item.id === formaId) ?? (formaOriginal?.id === formaId ? formaOriginal : undefined)
+  const bancos = catalogos.data?.bancos ?? []
+  const bancoAnterior = cobro?.institucionBancariaId && !bancos.some((item) => item.id === cobro.institucionBancariaId)
+    ? cobro.institucionBancaria : null
+  const admiteRetencion = !cobro && !resumen.tieneRetencion
+  const selecciona = aplicarRetencion && admiteRetencion
+  const retencionNueva = selecciona ? importeSeleccionado(retencion.data, seleccion.itemIds) : 0
+  const maximo = (centavos(resumen.saldo) + centavos(cobro?.importe ?? 0) - centavos(retencionNueva)) / 100
+  const importeNumero = Number(importe)
+  const despues = (centavos(maximo) - centavos(importeNumero || 0)) / 100
+
+  function cambiarForma(id: number) {
+    const opcion = formas.find((item) => item.id === id) ?? (formaOriginal?.id === id ? formaOriginal : undefined)
+    setFormaId(id)
+    if (opcion?.banco === 'noAplica') setBanco(0)
+    if (!opcion?.otroMedioObligatorio) setOtro('')
+  }
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (saving) return
+    setError(null)
+    const desfaseValido = opcionesDesfase.length === 1 ? opcionesDesfase[0] : desfase
+    if (desfaseValido === undefined || !opcionesDesfase.includes(desfaseValido)) {
+      setError('Elige una hora válida y confirma su desfase.')
+      return
+    }
+    if (!forma || !Number.isFinite(importeNumero) || importeNumero <= 0 || importeNumero > maximo) {
+      setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'Indica un importe positivo dentro del saldo disponible.')
+      return
+    }
+    if (selecciona && retencionNueva <= 0) {
+      setError('Selecciona ítems con una retención positiva o continúa sin retención.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      if (selecciona) {
+        const vista = await previsualizarRetencion(documentoId, seleccion.itemIds)
+        if (vista.revision !== resumen.revision || vista.total !== retencionNueva) {
+          actualizar()
+          setError('El saldo cambió. Revisa los importes y vuelve a confirmar.')
+          return
+        }
+      }
+      const titulo = cobro ? 'Guardar cambios del cobro' : 'Confirmar cobro'
+      const detalle = `Saldo anterior ${monto(resumen.saldo, moneda)}. Cobro ${monto(importeNumero, moneda)}.`
+      const ajuste = selecciona ? ` Retención ${monto(retencionNueva, moneda)}.` : ''
+      if (!await confirmarCambio(titulo, `${detalle}${ajuste} Saldo resultante ${monto(despues, moneda)}.`,
+        cobro ? 'Guardar cambios' : 'Registrar cobro')) return
+
+      const data: GuardarCobro = {
+        formaPagoId: formaId, institucionBancariaId: banco || null, importe: importeNumero,
+        fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
+        referencia: referencia.trim() || null, otroMedio: otro.trim() || null, comentario: comentario.trim() || null,
+        retencion: selecciona ? seleccion : null,
+      }
+      const revision = resumen.revision
+      const resultado = await guardarCobro(documentoId, cobro?.id, revision, clave({ revision, data }), data)
+      alGuardar(resultado)
+    } catch (causa) {
+      if (esConflicto(causa)) actualizar()
+      setError(mensajeError(causa))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <FormDialog open title={cobro ? 'Editar cobro' : 'Registrar cobro'} size="lg" onClose={cerrar} saving={saving} footer={
+      <>
+        <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
+        <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar y confirmar</Button>
+      </>
+    }>
+      <form id="form-cobro" className="space-y-4" onSubmit={(e) => void guardar(e)}>
+        <div className="rounded-lg bg-[#f3f7fd] p-3 text-sm text-navy">
+          Saldo actual <strong>{monto(resumen.saldo, moneda)}</strong> · Máximo para este cobro <strong>{monto(Math.max(0, maximo), moneda)}</strong>
+        </div>
+        {admiteRetencion ? (
+          <>
+            <Field label="¿Esta venta está sujeta a retención de renta?" htmlFor="cobro-retencion">
+              <select id="cobro-retencion" className={controlFinanciero} value={aplicarRetencion ? 'si' : 'no'}
+                onChange={(e) => {
+                  const si = e.target.value === 'si'
+                  setAplicarRetencion(si)
+                  if (!si) setSeleccion(seleccionVacia)
+                }}>
+                <option value="no">No</option><option value="si">Sí</option>
+              </select>
+            </Field>
+            {selecciona && retencion.data
+              ? <RetencionCampos consulta={retencion.data} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
+              : selecciona ? <p role="status" className="text-sm text-slate">{retencion.error ?? 'Cargando ítems…'}</p> : null}
+          </>
+        ) : resumen.tieneRetencion ? <p className="text-sm text-slate">Retención vigente {monto(resumen.totalRetenido, moneda)}</p> : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Forma de pago" htmlFor="cobro-forma" required>
+            <select id="cobro-forma" className={controlFinanciero} required value={formaId || ''}
+              onChange={(e) => cambiarForma(Number(e.target.value))}>
+              <option value="">Selecciona una forma</option>
+              {formas.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nombre}</option>)}
+              {formaOriginal && !formas.some((item) => item.id === formaOriginal.id)
+                ? <option value={formaOriginal.id}>{formaOriginal.nombre} (inactiva)</option> : null}
+            </select>
+          </Field>
+          <Field label={`Importe (${moneda})`} htmlFor="cobro-importe" required>
+            <input id="cobro-importe" className={controlFinanciero} type="number" step="0.01" min="0.01"
+              inputMode="decimal" required value={importe} onChange={(e) => setImporte(e.target.value)} />
+          </Field>
+          {forma && forma.banco !== 'noAplica' ? (
+            <Field label="Institución bancaria" htmlFor="cobro-banco" required={forma.banco === 'obligatorio'}
+              hint={forma.banco === 'obligatorio' && bancos.length === 0 && !bancoAnterior
+                ? 'Un administrador debe habilitar una institución en Configuraciones.' : undefined}>
+              <select id="cobro-banco" className={controlFinanciero} required={forma.banco === 'obligatorio'}
+                value={banco || ''} onChange={(e) => setBanco(Number(e.target.value))}>
+                <option value="">Selecciona una institución</option>
+                {bancos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+                {bancoAnterior ? <option value={cobro!.institucionBancariaId ?? ''}>{bancoAnterior} (inactiva)</option> : null}
+              </select>
+            </Field>
+          ) : null}
+          <Field label="Referencia" htmlFor="cobro-referencia" required={forma?.referenciaObligatoria}>
+            <input id="cobro-referencia" className={controlFinanciero} maxLength={150}
+              required={forma?.referenciaObligatoria} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+          </Field>
+          {forma?.otroMedioObligatorio ? (
+            <Field label="Describe el medio de pago" htmlFor="cobro-otro" required>
+              <input id="cobro-otro" className={controlFinanciero} required maxLength={150} value={otro} onChange={(e) => setOtro(e.target.value)} />
+            </Field>
+          ) : null}
+          <Field label="Fecha y hora del cobro" htmlFor="cobro-fecha" hint={inicial.zona} required>
+            <input id="cobro-fecha" className={controlFinanciero} type="datetime-local" step="1" required
+              value={fecha} onChange={(e) => { setFecha(e.target.value); setDesfase(undefined) }} />
+          </Field>
+          {opcionesDesfase.length > 1 ? (
+            <Field label="Desfase de la hora seleccionada" htmlFor="cobro-desfase" required>
+              <select id="cobro-desfase" className={controlFinanciero} required value={desfase ?? ''}
+                onChange={(e) => setDesfase(e.target.value === '' ? undefined : Number(e.target.value))}>
+                <option value="">Selecciona el desfase</option>
+                {opcionesDesfase.map((offset) => <option key={offset} value={offset}>UTC{indicarDesfase(offset)}</option>)}
+              </select>
+            </Field>
+          ) : null}
+        </div>
+        <Field label="Comentario" htmlFor="cobro-comentario">
+          <textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
+            value={comentario} onChange={(e) => setComentario(e.target.value)} />
+        </Field>
+        {error || catalogos.error ? <p role="alert" className="text-sm text-danger">{error ?? catalogos.error}</p> : null}
+      </form>
+    </FormDialog>
+  )
+}

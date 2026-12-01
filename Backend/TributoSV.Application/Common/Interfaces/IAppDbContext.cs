@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TributoSV.Domain.Entities;
 
 namespace TributoSV.Application.Common.Interfaces;
@@ -14,6 +16,12 @@ public interface IAppDbContext
     DbSet<DocumentoTributo> DocumentoTributos { get; }
     DbSet<DocumentoPago> DocumentoPagos { get; }
     DbSet<DocumentoRelacionado> DocumentoRelacionados { get; }
+    DbSet<CobroDocumento> CobrosDocumentos { get; }
+    DbSet<InstitucionBancaria> InstitucionesBancarias { get; }
+    DbSet<RetencionDocumento> RetencionesDocumentos { get; }
+    DbSet<RetencionDocumentoItem> RetencionDocumentoItems { get; }
+    DbSet<AplicacionNotaCredito> AplicacionesNotasCredito { get; }
+    DbSet<AuditoriaFinanciera> AuditoriasFinancieras { get; }
 
     DbSet<Departamento> Departamentos { get; }
     DbSet<Municipio> Municipios { get; }
@@ -30,4 +38,7 @@ public interface IAppDbContext
     DbSet<CatalogoImportacion> CatalogoImportaciones { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted);
+    Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct);
+    Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct);
 }

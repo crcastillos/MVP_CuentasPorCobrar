@@ -94,6 +94,7 @@ public class DocumentService : IDocumentService
         CancellationToken cancellationToken)
     {
         var query = _db.Documentos.AsNoTracking().Where(d => d.UsuarioId == usuarioId);
+        if (q.SoloVentas) query = query.Where(d => d.TipoDte == "01" || d.TipoDte == "03");
 
         var filtroCondicion = NormalizarFiltroCondicion(q.CondicionPago);
 
@@ -163,6 +164,11 @@ public class DocumentService : IDocumentService
                 ReceptorNombre = d.Receptor.Nombre,
                 ReceptorNit = d.Receptor.Nit,
                 d.TotalPagar,
+                d.TipoMoneda,
+                Cobrado = _db.CobrosDocumentos.Where(c => c.DocumentoId == d.Id && c.AnuladoEn == null).Sum(c => c.Importe),
+                Retenido = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
+                    .SelectMany(r => r.Items).Sum(i => i.Importe),
+                Notas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
                 d.MontoTotalOperacion,
                 d.Estado,
                 d.CreatedAt,
@@ -190,7 +196,9 @@ public class DocumentService : IDocumentService
                 x.CreatedAt,
                 x.Condicion is { } condicion ? condicion.ToCodigo() : null,
                 x.FechaVencimiento,
-                x.FechaVencimiento is null ? null : CondicionPagoCalculator.CalcularDias(x.FechaEmision, x.FechaVencimiento.Value)))
+                x.FechaVencimiento is null ? null : CondicionPagoCalculator.CalcularDias(x.FechaEmision, x.FechaVencimiento.Value),
+                x.TipoDte is "01" or "03" ? ReglasFinancieras.Saldo(x.TotalPagar, x.Cobrado, x.Retenido, x.Notas) : null,
+                x.TipoMoneda))
             .ToList();
 
         return new PagedResult<DocumentoResumenDto>(items, total, page, pageSize);
@@ -296,13 +304,19 @@ public class DocumentService : IDocumentService
 
     public async Task DeleteAsync(long id, string usuarioId, CancellationToken cancellationToken)
     {
+        await using var transaccion = await _db.IniciarTransaccionAsync(cancellationToken);
+        if (!await _db.BloquearDocumentoAsync(id, usuarioId, cancellationToken))
+            throw new NotFoundException("Documento no encontrado.");
         var documento = await _db.Documentos
             .FirstOrDefaultAsync(x => x.Id == id && x.UsuarioId == usuarioId, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
+        if (await _db.AuditoriasFinancieras.AnyAsync(x => x.DocumentoId == id || x.NotaId == id, cancellationToken))
+            throw new ConflictException("El DTE tiene historial financiero y debe conservarse.", "HISTORIAL_FINANCIERO");
         _db.Documentos.Remove(documento);
         await _db.SaveChangesAsync(cancellationToken);
+        await transaccion.CommitAsync(cancellationToken);
     }
 
     // ---- condición de pago ----

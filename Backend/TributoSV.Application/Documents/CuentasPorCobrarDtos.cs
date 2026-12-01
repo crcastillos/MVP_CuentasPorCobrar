@@ -1,0 +1,39 @@
+using System.Text.Json;
+
+namespace TributoSV.Application.Documents;
+
+public sealed record ResumenFinancieroDto(long DocumentoId, long Revision, decimal TotalPagar, string Moneda,
+    decimal TotalCobrado, decimal TotalRetenido, decimal TotalNotas, decimal Saldo,
+    decimal RetencionFiscal, DateTime? UltimoPagoUtc, short? UltimoPagoDesfase,
+    string? CondicionPago, DateOnly? FechaVencimiento, string Estado, bool Vencido, bool TieneRetencion);
+
+public sealed record CobroDto(long Id, long FormaPagoId, string FormaCodigo, string FormaNombre,
+    long? InstitucionBancariaId, string? InstitucionBancaria, decimal Importe, DateTime FechaUtc,
+    short DesfaseMinutos, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
+    DateTime? AnuladoEn, string? AnuladoPor, string? MotivoAnulacion, bool FormaActiva,
+    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio);
+
+public sealed record RetencionItemDto(long Id, int Numero, string Descripcion, decimal Cantidad,
+    decimal VentaGravada, decimal? Base, decimal Tasa, decimal? Importe, string? MotivoNoElegible);
+
+public sealed record RetencionConsultaDto(long Revision, decimal RetencionFiscal, decimal Total,
+    IReadOnlyList<long> Seleccion, IReadOnlyList<RetencionItemDto> Items);
+
+public sealed record NotaCreditoDto(long NotaId, string NumeroControl, string CodigoGeneracion,
+    DateOnly Fecha, decimal Importe, long? DocumentoId, string? CcfNumeroControl, long? Revision,
+    decimal? Saldo, string Estado, string? Motivo, DateTime? RetiradaEn, string? MotivoRetiro);
+
+public sealed record AuditoriaFinancieraDto(long Revision, string Operacion, string UsuarioId,
+    DateTime FechaUtc, string? Motivo, JsonElement? Antes, JsonElement? Despues);
+
+public sealed record ResultadoFinancieroDto(ResumenFinancieroDto Resumen, long? CobroId, bool Repetido = false);
+
+public sealed record RetencionSeleccion(IReadOnlyList<long> ItemIds, bool RevisionFiscalConfirmada = false,
+    string? Justificacion = null);
+public sealed record PrevisualizarRetencionRequest(IReadOnlyList<long> ItemIds);
+public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string Motivo);
+public sealed record GuardarCobroRequest(long Revision, Guid Clave, long FormaPagoId, long? InstitucionBancariaId,
+    decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
+    RetencionSeleccion? Retencion = null);
+public sealed record AnularCobroRequest(long Revision, Guid Clave, string Motivo);
+public sealed record MutacionNotaRequest(long Revision, Guid Clave, string Accion, string? Motivo);

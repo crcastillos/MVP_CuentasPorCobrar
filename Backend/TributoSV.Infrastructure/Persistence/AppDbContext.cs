@@ -1,5 +1,7 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Domain.Entities;
 using TributoSV.Infrastructure.Identity;
@@ -19,6 +21,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<DocumentoTributo> DocumentoTributos { get; set; } = null!;
     public DbSet<DocumentoPago> DocumentoPagos { get; set; } = null!;
     public DbSet<DocumentoRelacionado> DocumentoRelacionados { get; set; } = null!;
+    public DbSet<CobroDocumento> CobrosDocumentos { get; set; } = null!;
+    public DbSet<InstitucionBancaria> InstitucionesBancarias { get; set; } = null!;
+    public DbSet<RetencionDocumento> RetencionesDocumentos { get; set; } = null!;
+    public DbSet<RetencionDocumentoItem> RetencionDocumentoItems { get; set; } = null!;
+    public DbSet<AplicacionNotaCredito> AplicacionesNotasCredito { get; set; } = null!;
+    public DbSet<AuditoriaFinanciera> AuditoriasFinancieras { get; set; } = null!;
 
     public DbSet<Departamento> Departamentos { get; set; } = null!;
     public DbSet<Municipio> Municipios { get; set; } = null!;
@@ -37,6 +45,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<OneTimeCode> OneTimeCodes { get; set; } = null!;
     public DbSet<SmtpSettings> SmtpSettings { get; set; } = null!;
+
+    public Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted)
+        => Database.BeginTransactionAsync(aislamiento, ct);
+
+    public async Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct)
+        => (await Database.SqlQuery<long>(
+            $"SELECT id AS \"Value\" FROM documentos WHERE id = {id} AND usuario_id = {usuarioId} FOR UPDATE"
+        ).ToListAsync(ct)).Count != 0;
+
+    public async Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct)
+    {
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM formas_pago WHERE id = {formaId} FOR SHARE", ct);
+        if (bancoId is { } id)
+            await Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM instituciones_bancarias WHERE id = {id} FOR SHARE", ct);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

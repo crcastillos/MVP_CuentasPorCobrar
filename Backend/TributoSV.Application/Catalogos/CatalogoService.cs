@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Domain.Entities;
 using TributoSV.Domain.Exceptions;
+using TributoSV.Domain.Payments;
 
 namespace TributoSV.Application.Catalogos;
 
@@ -78,7 +79,11 @@ public class CatalogoService : ICatalogoService
                 await ImportarAsync(_db.TiposEstablecimiento, "tipos_establecimiento", request, ejecutadoPor, null, cancellationToken);
                 break;
             case "formas_pago":
-                await ImportarAsync(_db.FormasPago, "formas_pago", request, ejecutadoPor, null, cancellationToken);
+                if (request.Items.Any(x => !FormasCobro.Oficiales.TryGetValue(x.Codigo, out var regla) || regla.Nombre != x.Nombre)
+                    || request.Items.Select(x => x.Codigo).Distinct(StringComparer.Ordinal).Count() != request.Items.Count)
+                    throw new ConflictException("Los códigos y nombres deben coincidir con la versión vigente del catálogo CAT-017.");
+                await ImportarAsync(_db.FormasPago, "formas_pago", request, ejecutadoPor, null, cancellationToken,
+                    protegerDisponibilidad: true);
                 break;
             case "actividades_economicas":
                 await ImportarAsync(_db.ActividadesEconomicas, "actividades_economicas", request, ejecutadoPor, null, cancellationToken);
@@ -127,7 +132,8 @@ public class CatalogoService : ICatalogoService
         ImportarCatalogoRequest request,
         string ejecutadoPor,
         Action<T, CatalogoItemDto>? setExtra,
-        CancellationToken ct) where T : class, ICatalogo, new()
+        CancellationToken ct,
+        bool protegerDisponibilidad = false) where T : class, ICatalogo, new()
     {
         var existentes = await set.ToListAsync(ct);
         var porCodigo = existentes.ToDictionary(x => x.Codigo, StringComparer.Ordinal);
@@ -143,10 +149,10 @@ public class CatalogoService : ICatalogoService
             if (porCodigo.TryGetValue(item.Codigo, out var existente))
             {
                 setExtra?.Invoke(existente, item);
-                if (existente.Nombre != item.Nombre || !existente.Activo)
+                if (existente.Nombre != item.Nombre || (!protegerDisponibilidad && !existente.Activo))
                 {
                     existente.Nombre = item.Nombre;
-                    existente.Activo = true;
+                    if (!protegerDisponibilidad) existente.Activo = true;
                     existente.Fuente = request.Fuente;
                     existente.VersionFuente = request.VersionFuente;
                     existente.UpdatedAt = now;
@@ -169,7 +175,7 @@ public class CatalogoService : ICatalogoService
             }
         }
 
-        foreach (var existente in existentes.Where(x => x.Activo && !recibidos.Contains(x.Codigo)))
+        foreach (var existente in existentes.Where(x => !protegerDisponibilidad && x.Activo && !recibidos.Contains(x.Codigo)))
         {
             existente.Activo = false;
             existente.UpdatedAt = now;

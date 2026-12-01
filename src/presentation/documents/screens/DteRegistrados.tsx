@@ -13,6 +13,7 @@ import { DocumentSummary } from '../components/DocumentSummary'
 import { Card, CardHeader } from '../../ui/Card'
 import { Button } from '../../ui/Button'
 import { Modal } from '../../ui/Modal'
+import { FormDialog } from '../../ui/FormDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { AlertDialog } from '../../ui/AlertDialog'
 import { Steps, StepHeading } from '../../ui/Steps'
@@ -23,6 +24,7 @@ import { AlertIcon, CheckIcon, FileIcon, FilterIcon, RefreshIcon, SearchIcon, Sp
 import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
 import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
+import { CuentasPorCobrarPanel } from '../../receivables/CuentasPorCobrarPanel'
 import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { deleteConfirmText } from '../deleteMessages'
@@ -85,6 +87,7 @@ export function DteRegistrados() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
   const [viewerOpen, setViewerOpen] = useState(false)
+  const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
   const [emptyAlertOpen, setEmptyAlertOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -108,6 +111,7 @@ export function DteRegistrados() {
 
   const intentRef = useRef<'search' | 'nav'>('nav')
   const firstDraft = useRef(true)
+  const aperturaActual = useRef<AbortController | null>(null)
 
   const document = entry?.document ?? null
   const pdf = useGeneratedPdf(document)
@@ -160,13 +164,19 @@ export function DteRegistrados() {
     return () => controller.abort()
   }, [cargar, refreshKey])
 
+  useEffect(() => () => aperturaActual.current?.abort(), [])
+
   const abrir = useCallback(async (item: DocumentListItem) => {
+    aperturaActual.current?.abort()
+    const apertura = new AbortController()
+    aperturaActual.current = apertura
     setSelectedId(item.id)
     setSelectedTarget(toTermsTarget(item))
     setError(null)
     setEntry(null)
     try {
-      const json = await getDocumentJson(item.id)
+      const json = await getDocumentJson(item.id, apertura.signal)
+      if (apertura.signal.aborted) return
       const doc = validarEstructuraDte(json)
       setEntry({
         id: String(item.id),
@@ -178,7 +188,8 @@ export function DteRegistrados() {
         warnings: [],
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible abrir el documento.')
+      if (!apertura.signal.aborted)
+        setError(err instanceof Error ? err.message : 'No fue posible abrir el documento.')
     }
   }, [])
 
@@ -189,6 +200,7 @@ export function DteRegistrados() {
       try {
         await deleteDocument(item.id)
         if (selectedId === item.id) {
+          aperturaActual.current?.abort()
           setSelectedId(null)
           setSelectedTarget(null)
           setEntry(null)
@@ -326,6 +338,8 @@ export function DteRegistrados() {
     identificador: item.numeroControl,
     cliente: item.receptorNombre,
     importe: item.totalPagar,
+    saldo: item.saldoPendiente,
+    moneda: item.moneda,
     fechaEmision: item.fechaEmision,
     condicionPago: item.condicionPago ?? null,
     fechaVencimiento: item.fechaVencimiento ?? null,
@@ -359,10 +373,10 @@ export function DteRegistrados() {
     const range = getMonthRange()
     setDraft({ fechaDesde: range.desde, fechaHasta: range.hasta })
   }
-  const actualizar = () => {
+  const actualizar = useCallback(() => {
     intentRef.current = 'nav'
     setRefreshKey((k) => k + 1)
-  }
+  }, [])
   const setPage = (page: number) => {
     intentRef.current = 'nav'
     setQuery((q) => ({ ...q, page: Math.max(1, page) }))
@@ -512,6 +526,7 @@ export function DteRegistrados() {
                 </div>
               }
               onSelect={onSelectCard}
+              onSaldo={setConsultaSaldo}
               onDelete={onDeleteCard}
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
@@ -554,6 +569,14 @@ export function DteRegistrados() {
                     />
                   </div>
                 ) : null}
+                {selectedTarget && entry.document ? (
+                  <div className="mt-5">
+                    <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
+                      tipo={entry.document.identificacion.tipoDte}
+                      condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
+                      asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
+                  </div>
+                ) : null}
               </div>
 
               <div>
@@ -577,6 +600,14 @@ export function DteRegistrados() {
           )}
         </div>
       </div>
+
+      {consultaSaldo ? (
+        <FormDialog open title="Resumen de la venta" size="lg" onClose={() => setConsultaSaldo(null)}
+          subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}
+          footer={<Button variant="secondary" onClick={() => setConsultaSaldo(null)}>Cerrar</Button>}>
+          <CuentasPorCobrarPanel id={Number(consultaSaldo.id)} tipo={consultaSaldo.tipoDte} soloConsulta />
+        </FormDialog>
+      ) : null}
 
       <Modal
         open={viewerOpen}

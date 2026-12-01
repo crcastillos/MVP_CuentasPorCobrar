@@ -9,6 +9,7 @@ public class Documento
 
     /// <summary>Propietario (Guid de ASP.NET Core Identity).</summary>
     public string UsuarioId { get; set; } = null!;
+    public long RevisionFinanciera { get; set; }
 
     // --- identificacion (aplanada) ---
     public string TipoDte { get; set; } = null!;

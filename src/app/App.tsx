@@ -8,8 +8,10 @@ import { SpinnerIcon } from '../presentation/ui/Icons'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { LeerDte } from '../presentation/documents/screens/LeerDte'
 import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados'
+import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
+import { Reportes } from '../presentation/reportes/Reportes'
 
-type Modulo = 'leer' | 'registrados'
+type Modulo = 'leer' | 'registrados' | 'reportes' | 'configuraciones'
 
 export default function App() {
   const { email, booting } = useAuth()
@@ -36,18 +38,27 @@ function AppShell({ email }: { email: string }) {
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
       <nav className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8" aria-label="Módulos">
-        <div className="inline-flex rounded-xl border border-line bg-white p-1">
+        <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1">
           <ModuloButton active={modulo === 'leer'} onClick={() => setModulo('leer')}>
             Leer DTE
           </ModuloButton>
           <ModuloButton active={modulo === 'registrados'} onClick={() => setModulo('registrados')}>
             DTE Registrados
           </ModuloButton>
+          <ModuloButton active={modulo === 'reportes'} onClick={() => setModulo('reportes')}>
+            Reportes
+          </ModuloButton>
+          <ModuloButton active={modulo === 'configuraciones'} onClick={() => setModulo('configuraciones')}>
+            Configuraciones
+          </ModuloButton>
         </div>
       </nav>
 
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-        {modulo === 'leer' ? <LeerDte /> : <DteRegistrados />}
+        {modulo === 'leer' && <LeerDte />}
+        {modulo === 'registrados' && <DteRegistrados />}
+        {modulo === 'reportes' && <Reportes />}
+        {modulo === 'configuraciones' && <ConfiguracionesCobros />}
       </main>
 
       <AppFooter />
