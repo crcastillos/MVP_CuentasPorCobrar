@@ -7,6 +7,7 @@ namespace TributoSV.Application.Common.Interfaces;
 public interface IAppDbContext
 {
     DbSet<Documento> Documentos { get; }
+    DbSet<DocumentoCondicionPago> DocumentoCondicionesPago { get; }
     DbSet<Emisor> Emisores { get; }
     DbSet<Receptor> Receptores { get; }
     DbSet<DocumentoItem> DocumentoItems { get; }

@@ -96,7 +96,7 @@ public class IdentityService : IIdentityService
             throw new UnauthorizedAccessException("Código inválido o expirado.");
         }
 
-        await ResetPasswordInternalAsync(user, request.NewPassword);
+        await ResetPasswordInternalAsync(user, request.NewPassword, cancellationToken);
     }
 
     public async Task ChangePasswordAsync(string userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
@@ -108,7 +108,7 @@ public class IdentityService : IIdentityService
             throw new UnauthorizedAccessException("Código inválido o expirado.");
         }
 
-        await ResetPasswordInternalAsync(user, request.NewPassword);
+        await ResetPasswordInternalAsync(user, request.NewPassword, cancellationToken);
     }
 
     public async Task<UserDto?> UpdateProfileAsync(string userId, UpdateProfileRequest request, CancellationToken cancellationToken = default)
@@ -132,8 +132,10 @@ public class IdentityService : IIdentityService
         await _emailSender.SendAsync(user.Email, user.NombreCompleto ?? user.Email, subject, html, cancellationToken);
     }
 
-    private async Task ResetPasswordInternalAsync(ApplicationUser user, string newPassword)
+    private async Task ResetPasswordInternalAsync(ApplicationUser user, string newPassword, CancellationToken cancellationToken)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(user.Id, cancellationToken);
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
         var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
 
@@ -142,15 +144,40 @@ public class IdentityService : IIdentityService
             var failures = result.Errors.Select(e => new FluentValidation.Results.ValidationFailure("Password", e.Description));
             throw new ValidationException(failures);
         }
+
+        // Tras cambiar/restablecer la contraseña, se invalidan todas las sesiones activas.
+        await RevokeUserRefreshTokensAsync(user.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<TokenResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken)
     {
         var hash = HashToken(request.RefreshToken);
+        var userId = await FindRefreshTokenUserAsync(hash, cancellationToken);
+        if (userId is null)
+        {
+            throw new UnauthorizedAccessException("Refresh token inválido o expirado.");
+        }
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(userId, cancellationToken);
         var stored = await _db.RefreshTokens
             .FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
 
-        if (stored is null || stored.RevokedAt is not null || stored.ExpiresAt <= DateTime.UtcNow)
+        if (stored is null)
+        {
+            throw new UnauthorizedAccessException("Refresh token inválido o expirado.");
+        }
+
+        // Reutilización de un token ya revocado: se revoca toda la familia.
+        if (stored.RevokedAt is not null)
+        {
+            await RevokeFamilyAsync(stored.TokenFamilyId, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            throw new UnauthorizedAccessException("Refresh token inválido o expirado.");
+        }
+
+        if (stored.ExpiresAt <= DateTime.UtcNow)
         {
             throw new UnauthorizedAccessException("Refresh token inválido o expirado.");
         }
@@ -161,21 +188,99 @@ public class IdentityService : IIdentityService
             throw new UnauthorizedAccessException("Usuario no encontrado.");
         }
 
-        stored.RevokedAt = DateTime.UtcNow; // rotación: se revoca el anterior
-        return await IssueTokensAsync(user, cancellationToken);
+        var roles = await _userManager.GetRolesAsync(user);
+        var accessToken = GenerateAccessToken(user, roles);
+        var newRefreshToken = GenerateRefreshToken();
+        var newHash = HashToken(newRefreshToken);
+
+        // Rotación: se revoca el anterior y se enlaza al nuevo dentro de la misma familia.
+        stored.RevokedAt = DateTime.UtcNow;
+        stored.ReplacedByTokenHash = newHash;
+
+        _db.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = newHash,
+            TokenFamilyId = stored.TokenFamilyId,
+            CreatedAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.AddDays(_settings.RefreshTokenDays),
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new TokenResponse(accessToken, newRefreshToken,
+            DateTimeOffset.UtcNow.AddMinutes(_settings.AccessTokenMinutes));
     }
 
     public async Task RevokeAsync(string refreshToken, CancellationToken cancellationToken)
     {
         var hash = HashToken(refreshToken);
+        var userId = await FindRefreshTokenUserAsync(hash, cancellationToken);
+        if (userId is null) return;
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(userId, cancellationToken);
         var stored = await _db.RefreshTokens
             .FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
 
-        if (stored is not null && stored.RevokedAt is null)
+        if (stored is not null)
         {
-            stored.RevokedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync(cancellationToken);
+            await RevokeFamilyAsync(stored.TokenFamilyId, cancellationToken);
         }
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task RevokeAllForUserAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(userId, cancellationToken);
+        await RevokeUserRefreshTokensAsync(userId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private Task RevokeUserRefreshTokensAsync(string userId, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        return _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(t => t.RevokedAt, now), cancellationToken);
+    }
+
+    public async Task<DateTimeOffset?> GetRefreshTokenExpiryAsync(
+        string userId,
+        string refreshToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken)) return null;
+
+        var hash = HashToken(refreshToken);
+        var stored = await _db.RefreshTokens
+            .FirstOrDefaultAsync(t => t.UserId == userId && t.TokenHash == hash, cancellationToken);
+
+        if (stored is null || stored.RevokedAt is not null || stored.ExpiresAt <= DateTime.UtcNow)
+        {
+            return null;
+        }
+
+        return new DateTimeOffset(stored.ExpiresAt, TimeSpan.Zero);
+    }
+
+    private Task<string?> FindRefreshTokenUserAsync(string hash, CancellationToken cancellationToken) =>
+        _db.RefreshTokens.Where(t => t.TokenHash == hash)
+            .Select(t => t.UserId).FirstOrDefaultAsync(cancellationToken);
+
+    private Task LockRefreshTokensAsync(string userId, CancellationToken cancellationToken) =>
+        // El bloqueo se mantiene hasta el commit en cualquier instancia de la API.
+        _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({userId}, 0))", cancellationToken);
+
+    private Task RevokeFamilyAsync(Guid familyId, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        return _db.RefreshTokens
+            .Where(t => t.TokenFamilyId == familyId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(t => t.RevokedAt, now), cancellationToken);
     }
 
     public async Task<UserDto?> GetByIdAsync(string userId, CancellationToken cancellationToken)
@@ -229,6 +334,8 @@ public class IdentityService : IIdentityService
 
     public async Task<UserDto> UpdateRoleAsync(string userId, string role, CancellationToken cancellationToken)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(userId, cancellationToken);
         var user = await _userManager.FindByIdAsync(userId)
             ?? throw new NotFoundException("Usuario no encontrado.");
 
@@ -240,12 +347,26 @@ public class IdentityService : IIdentityService
 
         await _userManager.AddToRoleAsync(user, role);
 
+        // Los roles viajan en el JWT; se invalidan las sesiones activas para que el cambio surta efecto.
+        await RevokeUserRefreshTokensAsync(user.Id, cancellationToken);
+
         var roles = await _userManager.GetRolesAsync(user);
+        await transaction.CommitAsync(cancellationToken);
         return new UserDto(user.Id, user.Email!, user.NombreCompleto, roles);
     }
 
     private async Task<TokenResponse> IssueTokensAsync(ApplicationUser user, CancellationToken cancellationToken)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await LockRefreshTokensAsync(user.Id, cancellationToken);
+        var credentialsAreCurrent = await _db.Users.AnyAsync(
+            candidate => candidate.Id == user.Id && candidate.SecurityStamp == user.SecurityStamp,
+            cancellationToken);
+        if (!credentialsAreCurrent)
+        {
+            throw new UnauthorizedAccessException("Las credenciales cambiaron. Vuelve a iniciar sesión.");
+        }
+
         var roles = await _userManager.GetRolesAsync(user);
         var accessToken = GenerateAccessToken(user, roles);
         var refreshToken = GenerateRefreshToken();
@@ -254,11 +375,13 @@ public class IdentityService : IIdentityService
         {
             UserId = user.Id,
             TokenHash = HashToken(refreshToken),
+            TokenFamilyId = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
             ExpiresAt = DateTime.UtcNow.AddDays(_settings.RefreshTokenDays),
         });
 
         await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new TokenResponse(accessToken, refreshToken,
             DateTimeOffset.UtcNow.AddMinutes(_settings.AccessTokenMinutes));

@@ -72,6 +72,9 @@ public class Documento
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    // --- condición de pago administrativa (1:1; puede ser nula en documentos históricos) ---
+    public DocumentoCondicionPago? CondicionPago { get; set; }
+
     // --- colecciones ---
     public List<DocumentoItem> Items { get; set; } = [];
     public List<DocumentoTributo> Tributos { get; set; } = [];

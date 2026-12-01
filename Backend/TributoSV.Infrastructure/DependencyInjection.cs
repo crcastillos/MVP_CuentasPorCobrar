@@ -35,7 +35,8 @@ public static class DependencyInjection
         })
         .AddRoles<ApplicationRole>()
         .AddEntityFrameworkStores<AppDbContext>()
-        .AddSignInManager();
+        .AddSignInManager()
+        .AddDefaultTokenProviders();
 
         var jwt = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
             ?? throw new InvalidOperationException("Falta la configuración 'Jwt'.");
@@ -71,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<ICaptchaService, CaptchaService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ISmtpSettingsService, SmtpSettingsService>();
+        services.AddHostedService<RefreshTokenCleanupService>();
 
         return services;
     }

@@ -21,8 +21,6 @@
     <!-- Corrige NU1903 (CVE-2026-49451) de la dependencia transitiva Microsoft.OpenApi 2.0.0 -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
     <PackageReference Include="FluentValidation" Version="12.0.0" />
-    <!-- Corrige NU1902/NU1903 de la dependencia transitiva 9.0.0 -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
 
 </Project>

@@ -15,7 +15,10 @@ public sealed record DocumentoResumenDto(
     decimal TotalPagar,
     decimal MontoTotalOperacion,
     string Estado,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? CondicionPago = null,
+    DateOnly? FechaVencimiento = null,
+    int? DiasCredito = null);
 
 public sealed record DocumentoItemDto(
     int NumItem,
@@ -47,7 +50,10 @@ public sealed record DocumentoDetalleDto(
     string TotalLetras,
     string Estado,
     DateTime CreatedAt,
-    IReadOnlyList<DocumentoItemDto> Items);
+    IReadOnlyList<DocumentoItemDto> Items,
+    string? CondicionPago = null,
+    DateOnly? FechaVencimiento = null,
+    int? DiasCredito = null);
 
 public sealed record DocumentQuery(
     string? TipoDte,
@@ -57,6 +63,9 @@ public sealed record DocumentQuery(
     string? NumeroControl,
     string? CodigoGeneracion,
     string? Cliente,
+    string? CondicionPago = null,
+    DateOnly? VencimientoDesde = null,
+    DateOnly? VencimientoHasta = null,
     int Page = 1,
     int PageSize = 20);
 

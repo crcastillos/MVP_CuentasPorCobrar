@@ -3,4 +3,5 @@
   <Project Path="TributoSV.Application/TributoSV.Application.csproj" />
   <Project Path="TributoSV.Domain/TributoSV.Domain.csproj" />
   <Project Path="TributoSV.Infrastructure/TributoSV.Infrastructure.csproj" />
+  <Project Path="TributoSV.Tests/TributoSV.Tests.csproj" />
 </Solution>

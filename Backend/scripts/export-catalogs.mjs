@@ -1,11 +1,11 @@
-// Extrae los 11 catálogos de `src/lib/catalogs/index.ts` y genera `Backend/seed/catalogs.json`.
+// Extrae los 11 catálogos de `src/infrastructure/catalogs/index.ts` y genera `Backend/seed/catalogs.json`.
 // Uso: node Backend/scripts/export-catalogs.mjs
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const src = resolve(__dirname, '../../src/lib/catalogs/index.ts');
+const src = resolve(__dirname, '../../src/infrastructure/catalogs/index.ts');
 const outDir = resolve(__dirname, '../seed');
 
 const NAMES = [

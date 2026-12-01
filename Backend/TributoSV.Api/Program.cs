@@ -19,7 +19,7 @@ builder.Services.AddCors(options =>
 {
     var origins = (builder.Configuration["Cors:Origins"] ?? "http://localhost:5173")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    options.AddDefaultPolicy(policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod());
+    options.AddDefaultPolicy(policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
 });
 
 builder.Services.AddRateLimiter(options =>

@@ -13,8 +13,10 @@ public class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
 
         b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
         b.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+        b.Property(x => x.ReplacedByTokenHash).HasMaxLength(64);
 
-        b.HasIndex(x => x.TokenHash);
+        b.HasIndex(x => x.TokenHash).IsUnique();
         b.HasIndex(x => x.UserId);
+        b.HasIndex(x => x.TokenFamilyId);
     }
 }

@@ -8,6 +8,14 @@ public sealed record TokenResponse(string AccessToken, string RefreshToken, Date
 
 public sealed record AccessTokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
+/// <summary>Estado actual de la sesión (expiración del access token y del refresh token).</summary>
+public sealed record SessionInfoDto(
+    DateTimeOffset ServerTimeUtc,
+    DateTimeOffset AccessTokenExpiresAt,
+    DateTimeOffset? RefreshTokenExpiresAt,
+    int AccessTokenRemainingSeconds,
+    int? RefreshTokenRemainingSeconds);
+
 /// <summary>Solicitud de OTP (login o recuperación). El CAPTCHA evita spam en la generación.</summary>
 public sealed record OtpRequest(string Email, string CaptchaId, string Captcha);
 

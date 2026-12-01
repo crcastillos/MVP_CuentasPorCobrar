@@ -745,6 +745,56 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("documentos", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.DocumentoCondicionPago", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Condicion")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("condicion");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<DateOnly?>("FechaVencimiento")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_vencimiento");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_documento_condiciones_pago");
+
+                    b.HasIndex("Condicion")
+                        .HasDatabaseName("ix_documento_condiciones_pago_condicion");
+
+                    b.HasIndex("DocumentoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_documento_condiciones_pago_documento_id");
+
+                    b.HasIndex("FechaVencimiento")
+                        .HasDatabaseName("ix_documento_condiciones_pago_fecha_vencimiento");
+
+                    b.ToTable("documento_condiciones_pago", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_documento_condiciones_pago_fechas", "(condicion = 'CONTADO' AND fecha_vencimiento IS NULL) OR (condicion = 'CREDITO' AND fecha_vencimiento IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.DocumentoItem", b =>
                 {
                     b.Property<long>("Id")
@@ -1923,9 +1973,18 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("replaced_by_token_hash");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
+
+                    b.Property<Guid>("TokenFamilyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("token_family_id");
 
                     b.Property<string>("TokenHash")
                         .IsRequired()
@@ -1942,7 +2001,11 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_refresh_tokens");
 
+                    b.HasIndex("TokenFamilyId")
+                        .HasDatabaseName("ix_refresh_tokens_token_family_id");
+
                     b.HasIndex("TokenHash")
+                        .IsUnique()
                         .HasDatabaseName("ix_refresh_tokens_token_hash");
 
                     b.HasIndex("UserId")
@@ -2093,6 +2156,18 @@ namespace TributoSV.Infrastructure.Migrations
                     b.Navigation("Receptor");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.DocumentoCondicionPago", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Documento", "Documento")
+                        .WithOne("CondicionPago")
+                        .HasForeignKey("TributoSV.Domain.Entities.DocumentoCondicionPago", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_documento_condiciones_pago_documentos_documento_id");
+
+                    b.Navigation("Documento");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.DocumentoItem", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Documento", "Documento")
@@ -2143,6 +2218,8 @@ namespace TributoSV.Infrastructure.Migrations
 
             modelBuilder.Entity("TributoSV.Domain.Entities.Documento", b =>
                 {
+                    b.Navigation("CondicionPago");
+
                     b.Navigation("Items");
 
                     b.Navigation("Pagos");

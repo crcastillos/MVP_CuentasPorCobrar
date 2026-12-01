@@ -6,6 +6,8 @@ using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Domain.Entities;
+using TributoSV.Domain.Enums;
+using TributoSV.Domain.Payments;
 using TributoSV.Domain.Exceptions;
 
 namespace TributoSV.Application.Documents;
@@ -13,74 +15,87 @@ namespace TributoSV.Application.Documents;
 public class DocumentService : IDocumentService
 {
     private const int MaxBytes = 6 * 1024 * 1024;
+    private const int MaxPageSize = 100;
 
     private readonly IAppDbContext _db;
 
     public DocumentService(IAppDbContext db) => _db = db;
 
-    public async Task<DocumentoDetalleDto> IngestAsync(string rawJson, string usuarioId, CancellationToken cancellationToken)
+    public async Task<DocumentoDetalleDto> IngestAsync(
+        CrearDocumentoRequest request,
+        string usuarioId,
+        CancellationToken cancellationToken)
     {
+        if (request.Documento.ValueKind != JsonValueKind.Object)
+        {
+            throw Validacion("documento", "El documento es obligatorio y debe ser un objeto JSON.");
+        }
+
+        if (!CondicionPagoCodigos.TryParse(request.CondicionPago, out var condicion))
+        {
+            throw Validacion("condicionPago", "Debe seleccionar una condición de pago (CONTADO o CREDITO).");
+        }
+
+        // El JSON original se conserva tal como llega dentro del sobre: no se agregan campos administrativos.
+        var rawJson = request.Documento.GetRawText();
         if (rawJson.Length > MaxBytes)
         {
-            throw new ValidationException([new ValidationFailure("json", "El archivo supera el tamaño máximo admitido (6 MB).")]);
+            throw Validacion("documento", "El documento supera el tamaño máximo admitido (6 MB).");
         }
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawJson)));
 
-        JsonDocument parsed;
-        try
+        var hallazgos = DteValidation.Validar(request.Documento);
+        if (hallazgos.Count > 0)
         {
-            parsed = JsonDocument.Parse(rawJson);
-        }
-        catch (JsonException ex)
-        {
-            throw new ValidationException([new ValidationFailure("json", $"El contenido no es un JSON válido ({ex.Message}).")]);
+            throw new ValidationException(hallazgos.Select(h => new ValidationFailure("dte", h)));
         }
 
-        using (parsed)
+        var identificacion = request.Documento.GetProperty("identificacion");
+        var tipoDte = identificacion.GetProperty("tipoDte").GetString() ?? string.Empty;
+        var version = identificacion.GetProperty("version").GetInt32();
+
+        if (!DteValidation.PlantillaSoportada(tipoDte, version))
         {
-            var root = parsed.RootElement;
-
-            var hallazgos = DteValidation.Validar(root);
-            if (hallazgos.Count > 0)
-            {
-                throw new ValidationException(hallazgos.Select(h => new ValidationFailure("dte", h)));
-            }
-
-            var identificacion = root.GetProperty("identificacion");
-            var tipoDte = identificacion.GetProperty("tipoDte").GetString() ?? string.Empty;
-            var version = identificacion.GetProperty("version").GetInt32();
-
-            if (!DteValidation.PlantillaSoportada(tipoDte, version))
-            {
-                throw new ValidationException(
-                    [new ValidationFailure("dte", $"El documento es un DTE tipo {tipoDte}, pero no existe una plantilla de representación gráfica disponible para ese tipo.")]);
-            }
-
-            var codigoGeneracion = identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty;
-
-            var duplicado = await _db.Documentos
-                .AnyAsync(d => d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash, cancellationToken);
-            if (duplicado)
-            {
-                throw new DuplicateDteException("Ya existe un documento con el mismo código de generación o contenido.");
-            }
-
-            var documento = DteNormalizer.Normalizar(root, usuarioId, rawJson, hash);
-
-            documento.Emisor = await ResolverEmisorAsync(documento.Emisor, cancellationToken);
-            documento.Receptor = await ResolverReceptorAsync(documento.Receptor, cancellationToken);
-
-            _db.Documentos.Add(documento);
-            await _db.SaveChangesAsync(cancellationToken);
-
-            return ToDetalle(documento);
+            throw Validacion("dte", $"El documento es un DTE tipo {tipoDte}, pero no existe una plantilla de representación gráfica disponible para ese tipo.");
         }
+
+        var codigoGeneracion = identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty;
+
+        var duplicado = await _db.Documentos
+            .AnyAsync(d => d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash, cancellationToken);
+        if (duplicado)
+        {
+            throw new DuplicateDteException("Ya existe un documento con el mismo código de generación o contenido.");
+        }
+
+        var documento = DteNormalizer.Normalizar(request.Documento, usuarioId, rawJson, hash);
+        documento.CondicionPago = CrearCondicionPago(
+            condicion,
+            request.Modalidad,
+            request.DiasCredito,
+            request.FechaVencimiento,
+            documento.FechaEmision);
+
+        documento.Emisor = await ResolverEmisorAsync(documento.Emisor, cancellationToken);
+        documento.Receptor = await ResolverReceptorAsync(documento.Receptor, cancellationToken);
+
+        _db.Documentos.Add(documento);
+
+        // Documento y condición se insertan en la misma transacción implícita de SaveChanges.
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return ToDetalle(documento);
     }
 
-    public async Task<PagedResult<DocumentoResumenDto>> ListAsync(string usuarioId, DocumentQuery q, CancellationToken cancellationToken)
+    public async Task<PagedResult<DocumentoResumenDto>> ListAsync(
+        string usuarioId,
+        DocumentQuery q,
+        CancellationToken cancellationToken)
     {
         var query = _db.Documentos.AsNoTracking().Where(d => d.UsuarioId == usuarioId);
+
+        var filtroCondicion = NormalizarFiltroCondicion(q.CondicionPago);
 
         if (!string.IsNullOrWhiteSpace(q.TipoDte)) query = query.Where(d => d.TipoDte == q.TipoDte);
         if (q.Version.HasValue) query = query.Where(d => d.Version == q.Version.Value);
@@ -97,9 +112,39 @@ public class DocumentService : IDocumentService
                 (d.Receptor.NumDocumento != null && d.Receptor.NumDocumento.ToLower().Contains(cliente)));
         }
 
+        if (filtroCondicion == "PENDIENTE")
+        {
+            query = query.Where(d => d.CondicionPago == null);
+        }
+        else if (filtroCondicion is not null && CondicionPagoCodigos.TryParse(filtroCondicion, out var condicion))
+        {
+            query = query.Where(d => d.CondicionPago != null && d.CondicionPago.Condicion == condicion);
+        }
+
+        if (q.VencimientoDesde.HasValue && q.VencimientoHasta.HasValue && q.VencimientoDesde > q.VencimientoHasta)
+        {
+            throw Validacion("vencimientoDesde", "El rango de fechas de vencimiento no es válido: la fecha inicial no puede ser posterior a la final.");
+        }
+
+        if (q.VencimientoDesde.HasValue)
+        {
+            query = query.Where(d =>
+                d.CondicionPago != null &&
+                d.CondicionPago.FechaVencimiento != null &&
+                d.CondicionPago.FechaVencimiento >= q.VencimientoDesde.Value);
+        }
+
+        if (q.VencimientoHasta.HasValue)
+        {
+            query = query.Where(d =>
+                d.CondicionPago != null &&
+                d.CondicionPago.FechaVencimiento != null &&
+                d.CondicionPago.FechaVencimiento <= q.VencimientoHasta.Value);
+        }
+
         var total = await query.CountAsync(cancellationToken);
         var page = Math.Max(1, q.Page);
-        var pageSize = Math.Clamp(q.PageSize, 1, 100);
+        var pageSize = Math.Clamp(q.PageSize, 1, MaxPageSize);
 
         var pageItems = await query
             .OrderByDescending(d => d.FechaEmision).ThenByDescending(d => d.Id)
@@ -121,6 +166,8 @@ public class DocumentService : IDocumentService
                 d.MontoTotalOperacion,
                 d.Estado,
                 d.CreatedAt,
+                Condicion = d.CondicionPago == null ? (CondicionPago?)null : d.CondicionPago.Condicion,
+                FechaVencimiento = d.CondicionPago == null ? (DateOnly?)null : d.CondicionPago.FechaVencimiento,
             })
             .ToListAsync(cancellationToken);
 
@@ -140,7 +187,10 @@ public class DocumentService : IDocumentService
                 x.TotalPagar,
                 x.MontoTotalOperacion,
                 x.Estado.ToString(),
-                x.CreatedAt))
+                x.CreatedAt,
+                x.Condicion is { } condicion ? condicion.ToCodigo() : null,
+                x.FechaVencimiento,
+                x.FechaVencimiento is null ? null : CondicionPagoCalculator.CalcularDias(x.FechaEmision, x.FechaVencimiento.Value)))
             .ToList();
 
         return new PagedResult<DocumentoResumenDto>(items, total, page, pageSize);
@@ -152,6 +202,7 @@ public class DocumentService : IDocumentService
             .Include(x => x.Emisor)
             .Include(x => x.Receptor)
             .Include(x => x.Items)
+            .Include(x => x.CondicionPago)
             .FirstOrDefaultAsync(x => x.Id == id && x.UsuarioId == usuarioId, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
@@ -171,6 +222,78 @@ public class DocumentService : IDocumentService
         return json;
     }
 
+    public async Task<CondicionPagoDto> AsignarCondicionPagoAsync(
+        long id,
+        AsignarCondicionPagoRequest request,
+        string usuarioId,
+        CancellationToken cancellationToken)
+    {
+        if (!CondicionPagoCodigos.TryParse(request.CondicionPago, out var condicion))
+        {
+            throw Validacion("condicionPago", "Debe seleccionar una condición de pago (CONTADO o CREDITO).");
+        }
+
+        var documento = await _db.Documentos
+            .Include(d => d.CondicionPago)
+            .FirstOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuarioId, cancellationToken);
+
+        if (documento is null) throw new NotFoundException("Documento no encontrado.");
+
+        if (documento.CondicionPago is not null)
+        {
+            throw new ConflictException("El documento ya tiene una condición de pago registrada.");
+        }
+
+        documento.CondicionPago = CrearCondicionPago(
+            condicion,
+            request.Modalidad,
+            request.DiasCredito,
+            request.FechaVencimiento,
+            documento.FechaEmision);
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return ToCondicionPagoDto(documento);
+    }
+
+    public async Task<CondicionPagoDto> ActualizarVencimientoAsync(
+        long id,
+        ActualizarVencimientoRequest request,
+        string usuarioId,
+        CancellationToken cancellationToken)
+    {
+        if (request.FechaVencimiento is not { } fechaVencimiento)
+        {
+            throw Validacion("fechaVencimiento", "Seleccione la nueva fecha de vencimiento.");
+        }
+
+        var documento = await _db.Documentos
+            .Include(d => d.CondicionPago)
+            .FirstOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuarioId, cancellationToken);
+
+        if (documento is null) throw new NotFoundException("Documento no encontrado.");
+
+        var condicion = documento.CondicionPago
+            ?? throw new ConflictException("El documento no tiene una condición de pago asignada.");
+
+        if (condicion.Condicion != CondicionPago.Credito)
+        {
+            throw new ConflictException("Solo se puede modificar la fecha de vencimiento de un documento con condición de pago al crédito.");
+        }
+
+        if (CondicionPagoCalculator.ValidarFechaVencimiento(documento.FechaEmision, fechaVencimiento) is { } error)
+        {
+            throw Validacion("fechaVencimiento", error);
+        }
+
+        condicion.FechaVencimiento = fechaVencimiento;
+        condicion.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return ToCondicionPagoDto(documento);
+    }
+
     public async Task DeleteAsync(long id, string usuarioId, CancellationToken cancellationToken)
     {
         var documento = await _db.Documentos
@@ -181,6 +304,120 @@ public class DocumentService : IDocumentService
         _db.Documentos.Remove(documento);
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    // ---- condición de pago ----
+
+    private static DocumentoCondicionPago CrearCondicionPago(
+        CondicionPago condicion,
+        string? modalidad,
+        int? diasCredito,
+        DateOnly? fechaVencimiento,
+        DateOnly fechaEmision)
+    {
+        var now = DateTime.UtcNow;
+
+        if (condicion == CondicionPago.Contado)
+        {
+            return new DocumentoCondicionPago
+            {
+                Condicion = CondicionPago.Contado,
+                FechaVencimiento = null,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+        }
+
+        return new DocumentoCondicionPago
+        {
+            Condicion = CondicionPago.Credito,
+            FechaVencimiento = ResolverVencimiento(modalidad, diasCredito, fechaVencimiento, fechaEmision),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+    }
+
+    private static DateOnly ResolverVencimiento(
+        string? modalidad,
+        int? diasCredito,
+        DateOnly? fechaVencimiento,
+        DateOnly fechaEmision)
+    {
+        if (string.Equals(modalidad, ModalidadesVencimiento.Dias, StringComparison.OrdinalIgnoreCase))
+        {
+            if (diasCredito is not { } dias)
+            {
+                throw Validacion("diasCredito", "Ingrese la cantidad de días de crédito.");
+            }
+
+            if (CondicionPagoCalculator.ValidarDias(dias) is { } errorDias)
+            {
+                throw Validacion("diasCredito", errorDias);
+            }
+
+            var calculada = CondicionPagoCalculator.CalcularVencimientoPorDias(fechaEmision, dias);
+            if (CondicionPagoCalculator.EsDomingo(calculada))
+            {
+                throw Validacion(
+                    "fechaVencimiento",
+                    $"La fecha de vencimiento calculada ({calculada:yyyy-MM-dd}) cae en domingo. Seleccione el viernes anterior, el lunes siguiente o ajuste los días de crédito.");
+            }
+
+            return calculada;
+        }
+
+        if (string.Equals(modalidad, ModalidadesVencimiento.Fecha, StringComparison.OrdinalIgnoreCase))
+        {
+            if (fechaVencimiento is not { } fecha)
+            {
+                throw Validacion("fechaVencimiento", "Seleccione la fecha de vencimiento.");
+            }
+
+            if (CondicionPagoCalculator.ValidarFechaVencimiento(fechaEmision, fecha) is { } errorFecha)
+            {
+                throw Validacion("fechaVencimiento", errorFecha);
+            }
+
+            // En modalidad por fecha el domingo es una advertencia informativa: se acepta.
+            return fecha;
+        }
+
+        throw Validacion("modalidad", "Para el crédito debe indicar la modalidad DIAS o FECHA.");
+    }
+
+    private static CondicionPagoDto ToCondicionPagoDto(Documento documento)
+    {
+        var condicion = documento.CondicionPago
+            ?? throw new InvalidOperationException("El documento no tiene condición de pago.");
+
+        return new CondicionPagoDto(
+            documento.Id,
+            condicion.Condicion.ToCodigo(),
+            documento.FechaEmision,
+            condicion.FechaVencimiento,
+            condicion.FechaVencimiento is { } vencimiento
+                ? CondicionPagoCalculator.CalcularDias(documento.FechaEmision, vencimiento)
+                : null,
+            condicion.CreatedAt,
+            condicion.UpdatedAt);
+    }
+
+    private static string? NormalizarFiltroCondicion(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor)) return null;
+
+        var normalizado = valor.Trim().ToUpperInvariant();
+        if (normalizado == "PENDIENTE") return normalizado;
+
+        if (CondicionPagoCodigos.TryParse(normalizado, out var condicion))
+        {
+            return condicion.ToCodigo();
+        }
+
+        throw Validacion("condicionPago", "La condición de pago del filtro debe ser CONTADO, CREDITO o PENDIENTE.");
+    }
+
+    private static ValidationException Validacion(string campo, string mensaje)
+        => new([new ValidationFailure(campo, mensaje)]);
 
     // ---- helpers ----
 
@@ -216,36 +453,46 @@ public class DocumentService : IDocumentService
         return receptor;
     }
 
-    private static DocumentoDetalleDto ToDetalle(Documento d) => new(
-        d.Id,
-        d.TipoDte,
-        d.Version,
-        d.Ambiente,
-        d.NumeroControl,
-        d.CodigoGeneracion,
-        d.FechaEmision,
-        d.HoraEmision,
-        d.Emisor?.Nombre ?? string.Empty,
-        d.Emisor?.Nit,
-        d.Receptor?.Nombre ?? string.Empty,
-        d.Receptor?.Nit,
-        d.TotalPagar,
-        d.MontoTotalOperacion,
-        d.TotalLetras,
-        d.Estado.ToString(),
-        d.CreatedAt,
-        d.Items
-            .OrderBy(i => i.Orden)
-            .Select(i => new DocumentoItemDto(
-                i.NumItem ?? i.Orden,
-                i.Codigo,
-                i.Descripcion,
-                i.Cantidad,
-                i.UniMedida,
-                i.PrecioUni,
-                i.MontoDescu,
-                i.VentaNoSuj,
-                i.VentaExenta,
-                i.VentaGravada))
-            .ToList());
+    private static DocumentoDetalleDto ToDetalle(Documento d)
+    {
+        var condicion = d.CondicionPago;
+
+        return new DocumentoDetalleDto(
+            d.Id,
+            d.TipoDte,
+            d.Version,
+            d.Ambiente,
+            d.NumeroControl,
+            d.CodigoGeneracion,
+            d.FechaEmision,
+            d.HoraEmision,
+            d.Emisor?.Nombre ?? string.Empty,
+            d.Emisor?.Nit,
+            d.Receptor?.Nombre ?? string.Empty,
+            d.Receptor?.Nit,
+            d.TotalPagar,
+            d.MontoTotalOperacion,
+            d.TotalLetras,
+            d.Estado.ToString(),
+            d.CreatedAt,
+            d.Items
+                .OrderBy(i => i.Orden)
+                .Select(i => new DocumentoItemDto(
+                    i.NumItem ?? i.Orden,
+                    i.Codigo,
+                    i.Descripcion,
+                    i.Cantidad,
+                    i.UniMedida,
+                    i.PrecioUni,
+                    i.MontoDescu,
+                    i.VentaNoSuj,
+                    i.VentaExenta,
+                    i.VentaGravada))
+                .ToList(),
+            condicion is null ? null : condicion.Condicion.ToCodigo(),
+            condicion?.FechaVencimiento,
+            condicion?.FechaVencimiento is { } vencimiento
+                ? CondicionPagoCalculator.CalcularDias(d.FechaEmision, vencimiento)
+                : null);
+    }
 }

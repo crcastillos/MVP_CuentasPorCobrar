@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
@@ -47,6 +49,28 @@ public class AuthController : ControllerBase
         var tokens = await _identity.LoginAsync(request, ct);
         SetRefreshCookie(tokens.RefreshToken);
         return Ok(new AccessTokenResponse(tokens.AccessToken, tokens.ExpiresAt));
+    }
+
+    [HttpGet("session")]
+    [Authorize]
+    public async Task<ActionResult<SessionInfoDto>> Session(CancellationToken ct)
+    {
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? throw new UnauthorizedAccessException("No autenticado.");
+
+        var accessExpiry = GetAccessTokenExpiry(User);
+        var refreshToken = Request.Cookies[RefreshCookieName] ?? string.Empty;
+        var refreshExpiry = await _identity.GetRefreshTokenExpiryAsync(userId, refreshToken, ct);
+
+        var now = DateTimeOffset.UtcNow;
+        return Ok(new SessionInfoDto(
+            ServerTimeUtc: now,
+            AccessTokenExpiresAt: accessExpiry,
+            RefreshTokenExpiresAt: refreshExpiry,
+            AccessTokenRemainingSeconds: Math.Max(0, (int)Math.Floor((accessExpiry - now).TotalSeconds)),
+            RefreshTokenRemainingSeconds: refreshExpiry is { } refresh
+                ? Math.Max(0, (int)Math.Floor((refresh - now).TotalSeconds))
+                : null));
     }
 
     [HttpPost("captcha")]
@@ -161,4 +185,17 @@ public class AuthController : ControllerBase
         Path = "/api/auth",
         MaxAge = TimeSpan.FromDays(_jwtSettings.RefreshTokenDays),
     };
+
+    private static DateTimeOffset GetAccessTokenExpiry(ClaimsPrincipal user)
+    {
+        var claim = user.FindFirst(ClaimTypes.Expiration)?.Value
+                    ?? user.FindFirst(JwtRegisteredClaimNames.Exp)?.Value;
+
+        if (long.TryParse(claim, out var unix))
+        {
+            return DateTimeOffset.FromUnixTimeSeconds(unix);
+        }
+
+        throw new UnauthorizedAccessException("No se pudo determinar la expiración de la sesión.");
+    }
 }

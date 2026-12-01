@@ -12,6 +12,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<Documento> Documentos { get; set; } = null!;
+    public DbSet<DocumentoCondicionPago> DocumentoCondicionesPago { get; set; } = null!;
     public DbSet<Emisor> Emisores { get; set; } = null!;
     public DbSet<Receptor> Receptores { get; set; } = null!;
     public DbSet<DocumentoItem> DocumentoItems { get; set; } = null!;

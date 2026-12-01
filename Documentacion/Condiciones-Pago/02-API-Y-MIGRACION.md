@@ -1,0 +1,202 @@
+# Condiciones de pago — API y migración
+
+## 1. Cambio de contrato en `POST /api/dte`
+
+El cuerpo ya no es el DTE “desnudo”: ahora es un sobre que transporta el documento original y la condición. El backend guarda **exactamente** el texto del objeto `documento`; no agrega campos administrativos al JSON original.
+
+### 1.1 Pago de contado
+
+```json
+{
+  "documento": { "...JSON original del DTE..." },
+  "condicionPago": "CONTADO"
+}
+```
+
+### 1.2 Crédito por días
+
+```json
+{
+  "documento": { "...JSON original del DTE..." },
+  "condicionPago": "CREDITO",
+  "modalidad": "DIAS",
+  "diasCredito": 30
+}
+```
+
+### 1.3 Crédito por fecha
+
+```json
+{
+  "documento": { "...JSON original del DTE..." },
+  "condicionPago": "CREDITO",
+  "modalidad": "FECHA",
+  "fechaVencimiento": "2026-12-15"
+}
+```
+
+Reglas del contrato:
+- `condicionPago` es obligatoria: `CONTADO` o `CREDITO`.
+- Para `CREDITO`, `modalidad` es obligatoria (`DIAS`/`FECHA`).
+- `DIAS` exige `diasCredito` entero positivo (máx. 36 500) y no admite `fechaVencimiento`.
+- `FECHA` exige `fechaVencimiento` `YYYY-MM-DD` y no admite `diasCredito`.
+- `CONTADO` no admite fechas ni días.
+- El backend recalcula el vencimiento desde `identificacion.fecEmi`; nunca usa la fecha actual del servidor.
+- Documento y condición se insertan en un único `SaveChangesAsync` (transacción implícita de EF Core). Si falla cualquiera, no queda un documento parcial.
+
+## 2. Endpoints
+
+| Método | Ruta | Descripción | Respuesta |
+|---|---|---|---|
+| `POST` | `/api/dte` | Crea documento + condición | `201` + `DocumentoDetalleDto` |
+| `GET` | `/api/dte` | Lista paginada con filtros | `200` + `PagedResult<DocumentoResumenDto>` |
+| `GET` | `/api/dte/{id}` | Detalle con condición | `200` |
+| `GET` | `/api/dte/{id}/json` | JSON original, sin datos administrativos | `200` |
+| `POST` | `/api/dte/{id}/condicion-pago` | Asigna condición inicial a un histórico sin condición | `200` + `CondicionPagoDto` |
+| `PUT` | `/api/dte/{id}/condicion-pago` | Modifica **solo** el vencimiento de un crédito | `200` + `CondicionPagoDto` |
+| `DELETE` | `/api/dte/{id}` | Elimina el documento (cascada de la condición) | `204` |
+
+### 2.1 Asignación inicial
+
+```http
+POST /api/dte/123/condicion-pago
+Content-Type: application/json
+
+{
+  "condicionPago": "CREDITO",
+  "modalidad": "FECHA",
+  "fechaVencimiento": "2026-12-31"
+}
+```
+
+- Si el documento ya tiene condición → `409`.
+- Si el documento no pertenece al usuario → `404`.
+- No crea un documento nuevo ni modifica su JSON.
+
+### 2.2 Modificación del vencimiento
+
+```http
+PUT /api/dte/123/condicion-pago
+Content-Type: application/json
+
+{ "fechaVencimiento": "2026-12-31" }
+```
+
+- Solo para `CREDITO`; si es contado o no tiene condición → `409`.
+- No acepta condición, modalidad ni días en el cuerpo.
+- Los días se recalculan en la respuesta.
+
+## 3. Filtros del listado
+
+`GET /api/dte` conserva `page`, `pageSize`, orden por emisión y los filtros previos (`tipoDte`, `version`, `fechaDesde`, `fechaHasta`, `numeroControl`, `codigoGeneracion`, `cliente`).
+
+Nuevos parámetros:
+
+| Parámetro | Valores | Semántica |
+|---|---|---|
+| `condicionPago` | `CONTADO`, `CREDITO`, `PENDIENTE` | `PENDIENTE` = sin fila de condición |
+| `vencimientoDesde` | `YYYY-MM-DD` | Rango inclusivo sobre `fecha_vencimiento` |
+| `vencimientoHasta` | `YYYY-MM-DD` | Rango inclusivo sobre `fecha_vencimiento` |
+
+- Los filtros y la paginación se resuelven en PostgreSQL; no se cargan todos los registros en el frontend.
+- Si se envía un rango de vencimiento, los documentos sin condición no aparecen (no tienen fecha).
+- Un valor inválido de `condicionPago` o un rango invertido responden `400`.
+
+## 4. Campos nuevos en las respuestas
+
+`DocumentoResumenDto` y `DocumentoDetalleDto` agregan:
+
+```json
+{
+  "condicionPago": "CREDITO",
+  "fechaVencimiento": "2026-12-15",
+  "diasCredito": 44
+}
+```
+
+- `condicionPago` es `null` en documentos históricos pendientes.
+- `fechaVencimiento` y `diasCredito` son `null` en contado o pendiente.
+- `diasCredito` se calcula, no se persiste.
+
+`CondicionPagoDto` (respuesta de asignar/modificar):
+
+```json
+{
+  "documentoId": 123,
+  "condicionPago": "CREDITO",
+  "fechaEmision": "2026-11-01",
+  "fechaVencimiento": "2026-12-15",
+  "diasCredito": 44,
+  "createdAt": "2026-11-27T18:00:00Z",
+  "updatedAt": "2026-11-27T18:05:00Z"
+}
+```
+
+## 5. Errores
+
+| Situación | HTTP |
+|---|---|
+| Condición ausente/inválida, modalidad o días inválidos, fecha ≤ emisión, domingo en modalidad por días | `400` |
+| Documento no encontrado o de otro usuario | `404` |
+| Documento ya con condición; modificar contado; modificar sin condición; duplicado de DTE | `409` |
+
+El formato se mantiene: `application/problem+json` con `title`, `status` y `detail`.
+
+## 6. Migración
+
+Archivo: `Backend/TributoSV.Infrastructure/Migrations/20261127181738_AgregarCondicionesPago.cs`.
+
+```sql
+CREATE TABLE documento_condiciones_pago (
+    id                bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    documento_id      bigint NOT NULL,
+    condicion         varchar(10) NOT NULL,
+    fecha_vencimiento date NULL,
+    created_at        timestamptz NOT NULL,
+    updated_at        timestamptz NOT NULL,
+    CONSTRAINT ck_documento_condiciones_pago_fechas CHECK (
+        (condicion = 'CONTADO' AND fecha_vencimiento IS NULL)
+        OR (condicion = 'CREDITO' AND fecha_vencimiento IS NOT NULL)
+    ),
+    CONSTRAINT fk_documento_condiciones_pago_documentos_documento_id
+        FOREIGN KEY (documento_id) REFERENCES documentos(id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX ix_documento_condiciones_pago_documento_id
+    ON documento_condiciones_pago (documento_id);
+CREATE INDEX ix_documento_condiciones_pago_condicion
+    ON documento_condiciones_pago (condicion);
+CREATE INDEX ix_documento_condiciones_pago_fecha_vencimiento
+    ON documento_condiciones_pago (fecha_vencimiento);
+```
+
+Características:
+- **No altera `documentos` ni su JSON.**
+- **No hace backfill**: los documentos existentes quedan sin fila y se muestran como pendientes.
+- La obligatoriedad de condición para nuevos documentos se garantiza en la capa de aplicación dentro de la misma transacción; la tabla hija opcional permite distinguir históricos.
+
+### 6.1 Aplicación
+
+```powershell
+cd Backend
+dotnet ef database update --project TributoSV.Infrastructure --startup-project TributoSV.Api
+```
+
+Para un entorno nuevo, el orden es el de las migraciones existentes y luego esta. Para un entorno con datos, solo se crea la tabla.
+
+## 7. Seguridad e integridad
+
+- Todos los endpoints requieren `[Authorize]`; las consultas filtran por `UsuarioId`.
+- No se registran JSON completos, NIT/DUI ni datos sensibles en logs.
+- El backend es la fuente de verdad de fechas, días y reglas.
+- Se conserva la validación de duplicados por `codigoGeneracion`/hash.
+- La condición no se puede cambiar ni eliminar desde la API; solo se asigna si no existe y se modifica el vencimiento del crédito.
+- `DocumentoPago` (pagos declarados en el JSON) no se modifica; no se crean pagos efectivos.
+
+## 8. Compatibilidad
+
+El cambio de `POST /api/dte` es **intencionalmente incompatible** con clientes antiguos que enviaban el DTE como cuerpo raíz. La SPA fue actualizada y se documenta aquí. Cualquier integración externa debe enviar el sobre `{ documento, condicionPago, ... }`.
+
+## 9. Referencias
+
+- [Análisis y diseño](01-ANALISIS-Y-DISENO.md)
+- [Pruebas y aceptación](03-PRUEBAS-Y-ACEPTACION.md)
