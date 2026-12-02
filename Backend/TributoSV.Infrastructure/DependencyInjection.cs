@@ -16,6 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (!ConexionPostgres.EsValida(connectionString))
+            throw new InvalidOperationException("Configura ConnectionStrings:DefaultConnection con una cadena PostgreSQL válida. Revisa la variable de entorno ConnectionStrings__DefaultConnection y los User Secrets del proyecto API.");
 
         services.AddDbContext<AppDbContext>(options =>
         {

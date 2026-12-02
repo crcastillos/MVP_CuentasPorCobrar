@@ -7,6 +7,23 @@ using TributoSV.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// En desarrollo, una variable global de otro proyecto puede contener una cadena
+// de SQL Server. En ese caso se usa la conexión PostgreSQL de User Secrets.
+if (builder.Environment.IsDevelopment())
+{
+    var global = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
+    if (!string.IsNullOrWhiteSpace(global) && !ConexionPostgres.EsValida(global))
+    {
+        var secretos = new ConfigurationBuilder().AddUserSecrets<Program>(optional: true).Build();
+        var conexionLocal = secretos.GetConnectionString("DefaultConnection");
+        if (ConexionPostgres.EsValida(conexionLocal))
+        {
+            builder.Configuration["ConnectionStrings:DefaultConnection"] = conexionLocal;
+            Console.WriteLine("La conexión global no es PostgreSQL. Se utilizará la conexión local configurada en User Secrets.");
+        }
+    }
+}
+
 // Solo consola: evita que el proveedor EventLog (no disponible en algunos entornos)
 // enmascare el error real cuando una operación necesita registrarse.
 builder.Logging.ClearProviders();
