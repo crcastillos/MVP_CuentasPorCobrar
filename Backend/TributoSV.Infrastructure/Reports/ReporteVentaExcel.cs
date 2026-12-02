@@ -23,11 +23,13 @@ public static class ReporteVentaExcel
         hoja.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
 
         var titulo = hoja.Range(2, 1, 2, Columnas).Merge();
-        titulo.FirstCell().Value = "Resumen ejecutivo de venta";
+        titulo.FirstCell().Value = "Resumen de venta";
         EstiloCabecera(titulo.Style);
-        titulo.Style.Font.FontSize = 14;
-        hoja.Row(2).Height = 28;
+        titulo.Style.Font.FontSize = 12;
+        hoja.Row(2).Height = 20;
         Combinado(hoja, 3, 1, Columnas).Value = "INNOVASAL Finanzas";
+        hoja.Row(3).Height = 14;
+        hoja.Row(3).Style.Font.FontSize = 9;
 
         Texto(hoja, 5, "Cliente", reporte.Cliente);
         Texto(hoja, 6, "Emisor", reporte.Emisor);
@@ -41,28 +43,34 @@ public static class ReporteVentaExcel
         hoja.Cell(9, 3).Value = "Vencimiento";
         PonerFecha(hoja.Cell(9, 4), reporte.Resumen.FechaVencimiento);
         Texto(hoja, 10, "Estado", reporte.Estado);
+        for (var filaMeta = 5; filaMeta <= 10; filaMeta++) hoja.Row(filaMeta).Height = 14;
 
         var cabeceraFinanciera = hoja.Range(12, 1, 12, Columnas).Merge();
         cabeceraFinanciera.FirstCell().Value = $"Situación financiera ({reporte.Resumen.Moneda})";
         EstiloCabecera(cabeceraFinanciera.Style);
+        cabeceraFinanciera.Style.Font.FontSize = 10;
+        hoja.Row(12).Height = 17;
         var r = reporte.Resumen;
         Monto(hoja, 13, "Total de la venta", r.TotalPagar);
         Monto(hoja, 14, "Abonos y pagos vigentes", r.TotalCobrado);
         Monto(hoja, 15, "Retenciones aplicadas", r.TotalRetenido);
         Monto(hoja, 16, "Notas de crédito aplicadas", r.TotalNotas);
         Monto(hoja, 17, "Saldo a la fecha", r.Saldo);
+        for (var filaMonto = 13; filaMonto <= 17; filaMonto++) hoja.Row(filaMonto).Height = 14;
         var saldo = hoja.Range(17, 1, 17, 4);
         saldo.Style.Fill.BackgroundColor = Claro;
         saldo.Style.Font.Bold = true;
-        hoja.Row(17).Height = 22;
+        hoja.Row(17).Height = 18;
         if (r.RetencionFiscal > 0) Monto(hoja, 18, "Retención fiscal incluida en el DTE", r.RetencionFiscal);
 
         Combinado(hoja, 20, 1, Columnas).Value = "Detalle de abonos y pagos";
         hoja.Row(20).Style.Font.Bold = true;
+        hoja.Row(20).Height = 16;
         const int encabezado = 21;
         string[] columnas = ["Fecha y hora local", "Desfase UTC", "Forma de pago", "Institución", "Referencia", "Estado", $"Importe ({r.Moneda})", "Comentario"];
         for (var i = 0; i < columnas.Length; i++) hoja.Cell(encabezado, i + 1).Value = columnas[i];
         EstiloCabecera(hoja.Range(encabezado, 1, encabezado, Columnas).Style);
+        hoja.Row(encabezado).Height = 18;
 
         var fila = encabezado + 1;
         foreach (var c in reporte.Cobros)
@@ -84,7 +92,7 @@ public static class ReporteVentaExcel
             if (c.Anulado) hoja.Cell(fila, 6).Style.Font.FontColor = XLColor.FromHtml("#B42318");
             var lineas = Math.Max(Lineas(c.Comentario, 34), Math.Max(Lineas(c.Referencia, 23),
                 Math.Max(Lineas(c.OtroMedio ?? c.Forma, 25), Lineas(c.Banco, 23))));
-            hoja.Row(fila).Height = Math.Min(390, 15 + 13 * (lineas - 1));
+            hoja.Row(fila).Height = Math.Min(390, 14 + 12 * (lineas - 1));
             fila++;
         }
         if (reporte.Cobros.Count == 0) Combinado(hoja, fila, 1, Columnas).Value = "Sin abonos ni pagos registrados.";

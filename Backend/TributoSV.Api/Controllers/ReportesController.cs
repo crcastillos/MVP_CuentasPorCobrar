@@ -60,6 +60,20 @@ public sealed class ReportesController(CuentasPorCobrarService cuentas, ICurrent
             $"Retenciones-renta-{filtros.Desde:yyyy-MM-dd}_{filtros.Hasta:yyyy-MM-dd}.xlsx");
     }
 
+    [HttpGet("cuentas-por-cobrar")]
+    public Task<ReporteCarteraDto> Cartera([FromQuery] FiltrosReporteCartera filtros, CancellationToken ct)
+        => cuentas.ReporteCarteraAsync(filtros, UsuarioId, ct);
+
+    [HttpGet("cuentas-por-cobrar/excel")]
+    public async Task<IActionResult> ExcelCartera([FromQuery] FiltrosReporteCartera filtros, [FromQuery] string version, CancellationToken ct)
+    {
+        var reporte = await cuentas.ReporteCarteraAsync(filtros, UsuarioId, ct);
+        ValidarVersion(version, reporte.Version);
+        return File(ReporteCarteraExcel.Generar(reporte),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"Cuentas-por-cobrar-{filtros.Desde:yyyy-MM-dd}_{filtros.Hasta:yyyy-MM-dd}.xlsx");
+    }
+
     private static void ValidarVersion(string recibida, string actual)
     {
         if (!string.Equals(recibida, actual, StringComparison.Ordinal))

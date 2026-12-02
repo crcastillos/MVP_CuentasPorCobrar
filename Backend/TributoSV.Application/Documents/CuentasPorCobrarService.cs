@@ -37,8 +37,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
         var saldo = ReglasFinancieras.Saldo(fila.TotalPagar, fila.Cobros, fila.Retenido, fila.Notas);
         var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));
-        var vencido = saldo > 0 && fila.Condicion == CondicionPago.Credito && fila.Vencimiento < hoy;
-        var estado = saldo == 0 ? "LIQUIDADO" : fila.Cobros > 0 ? "PARCIAL" : "PENDIENTE";
+        var vencido = ReglasFinancieras.EstaVencido(saldo, fila.Condicion, fila.Vencimiento, hoy);
+        var estado = ReglasFinancieras.EstadoSaldo(saldo, fila.Cobros);
         return new(fila.Id, fila.RevisionFinanciera, fila.TotalPagar, fila.TipoMoneda ?? "USD",
             fila.Cobros, fila.Retenido, fila.Notas, saldo, fila.ReteRenta ?? 0, fila.Ultimo?.FechaUtc,
             fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion);
@@ -181,25 +181,38 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             return new Cambio(antes, () => DatosCobro(cobro), motivo, cobro);
         }, ct);
 
+    public Task<ResultadoFinancieroDto> RegistrarRetencionAsync(long id, string usuario,
+        MutacionRetencionRequest request, CancellationToken ct)
+        => MutarRetencionAsync(id, usuario, request, inicial: true, ct);
+
     public Task<ResultadoFinancieroDto> CorregirRetencionAsync(long id, string usuario,
         MutacionRetencionRequest request, CancellationToken ct)
-        => RegistrarAsync(id, usuario, request.Revision, request.Clave, "corregirRetencion", request, async documento =>
+        => MutarRetencionAsync(id, usuario, request, inicial: false, ct);
+
+    private Task<ResultadoFinancieroDto> MutarRetencionAsync(long id, string usuario,
+        MutacionRetencionRequest request, bool inicial, CancellationToken ct)
+        => RegistrarAsync(id, usuario, request.Revision, request.Clave, inicial ? "registrarRetencion" : "corregirRetencion",
+            request, async documento =>
         {
-            var motivo = Motivo(request.Motivo);
+            var motivo = inicial ? Texto(request.Motivo, 500, "motivo") : Motivo(request.Motivo);
             var actual = await RetencionActualAsync(id, ct);
-            if (actual?.Vigente != true)
-                throw new ConflictException("Registra la retención inicial junto con un cobro.", "RETENCION_REQUIERE_COBRO");
-            var antes = actual.Items.Select(i => new { i.DocumentoItemId, i.Base, i.Tasa, i.Importe }).ToArray();
+            if (inicial && actual?.Vigente == true)
+                throw new ConflictException("La venta ya tiene una retención vigente.", "RETENCION_VIGENTE");
+            if (!inicial && actual?.Vigente != true)
+                throw new ConflictException("La venta no tiene una retención vigente para corregir.", "RETENCION_NO_VIGENTE");
+            var antes = actual?.Vigente == true
+                ? actual.Items.Select(i => new { i.DocumentoItemId, i.Base, i.Tasa, i.Importe }).ToArray()
+                : null;
             var lineas = Seleccionar(request.Seleccion.ItemIds, await LineasAsync(documento, ct));
             var importe = lineas.Sum(l => l.Importe ?? 0);
-            if (lineas.Count > 0 && importe == 0)
+            if ((inicial || lineas.Count > 0) && importe <= 0m)
                 throw new ValidationException("Selecciona ítems con un importe de retención positivo.");
             var justificacion = lineas.Count > 0 ? ValidarRevisionFiscal(documento, request.Seleccion) : null;
             var resumen = await ResumenAsync(id, usuario, ct);
             if (importe > resumen.Saldo + resumen.TotalRetenido)
                 throw new ConflictException("La retención supera el saldo disponible.", "SALDO_INSUFICIENTE");
             GuardarRetencion(id, actual, lineas);
-            return new Cambio(antes, () => DatosRetencion(documento, lineas, justificacion), motivo);
+            return new Cambio(antes, () => DatosRetencion(documento, lineas, justificacion), motivo ?? justificacion);
         }, ct);
 
     private async Task<ResultadoFinancieroDto> RegistrarAsync(long id, string usuario, long revision, Guid clave,

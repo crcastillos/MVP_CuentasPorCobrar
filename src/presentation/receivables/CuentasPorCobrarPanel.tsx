@@ -2,12 +2,13 @@ import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { horaCapturada } from '../../domain/payments/fechaCobro'
 import {
   anularCobro, corregirRetencion, listarAuditoria, listarCobros, listarNotas, mutarNota, notaCredito,
-  previsualizarRetencion, resumenFinanciero, retencionDocumento,
+  previsualizarRetencion, registrarRetencion, resumenFinanciero, retencionDocumento,
   type Cobro, type Pagina, type ResumenFinanciero, type ResultadoFinanciero, type RetencionConsulta,
 } from '../../infrastructure/http/cobros'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { KpiStrip } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { CobroDialog } from './CobroDialog'
@@ -21,7 +22,9 @@ const estados = { PENDIENTE: 'Pendiente', PARCIAL: 'Parcialmente pagado', LIQUID
 const estadosNota = { PENDIENTE: 'Pendiente de aplicación', APLICADA: 'Aplicada', RETIRADA: 'Retirada' }
 const operaciones: Record<string, string> = {
   crearCobro: 'Cobro registrado', editarCobro: 'Cobro actualizado', anularCobro: 'Cobro anulado',
+  registrarRetencion: 'Retención de renta registrada',
   corregirRetencion: 'Retención corregida', aplicarNota: 'Nota aplicada', retirarNota: 'Aplicación retirada',
+  restaurarModuloDeVentas: 'Documento restaurado al módulo de ventas',
 }
 
 export function CuentasPorCobrarPanel({ id, tipo, condicion, vencimiento, asignar, soloConsulta = false, onCambio }: {
@@ -42,6 +45,7 @@ export function CuentasPorCobrarPanel({ id, tipo, condicion, vencimiento, asigna
 }
 
 type Tab = 'cobros' | 'notas' | 'auditoria'
+type ModoRetencion = 'registrar' | 'gestionar'
 
 function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsulta, onCambio }: {
   id: number; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
@@ -59,7 +63,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
   const notas = useLecturaFinanciera(tab === 'notas' ? leerNotas : null)
   const auditoria = useLecturaFinanciera(tab === 'auditoria' ? leerAuditoria : null)
   const [editor, setEditor] = useState<Cobro | 'nuevo' | null>(null)
-  const [verRetencion, setVerRetencion] = useState(false)
+  const [modoRetencion, setModoRetencion] = useState<ModoRetencion | null>(null)
   const [notaAbierta, setNotaAbierta] = useState<number | null>(null)
   const [anulando, setAnulando] = useState(false)
   const clave = useClaveOperacion()
@@ -78,7 +82,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
 
   function guardado(resultado: ResultadoFinanciero) {
     setEditor(null)
-    setVerRetencion(false)
+    setModoRetencion(null)
     recargar()
     onCambio?.()
     notificarFinanzas(resultado.repetido ? 'La operación ya estaba guardada. Se actualizó el resumen.'
@@ -113,39 +117,50 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
   )
 
   return (
-    <Card className="space-y-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-display text-base font-semibold text-navy">Cuenta por cobrar</h3>
-          <p className="mt-1 text-xs text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
-          <p className="font-display text-3xl font-semibold tracking-tight text-navy" aria-live="polite">{monto(info.saldo, moneda)}</p>
+    <Card className="space-y-3 p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-[14px] font-semibold text-navy">Cuenta por cobrar</h3>
+          <p className="mt-0.5 text-[11px] text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full bg-[#edf3fb] px-2.5 py-1 text-xs font-semibold text-navy">{estados[info.estado]}</span>
-          {info.vencido ? <span className="rounded-full bg-[#fff1cf] px-2.5 py-1 text-xs font-semibold text-[#755100]">Vencido</span> : null}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-[#edf3fb] px-2.5 py-1 text-[11px] font-semibold text-navy">{estados[info.estado]}</span>
+          {info.vencido ? <span className="rounded-full bg-[#fff1cf] px-2.5 py-1 text-[11px] font-semibold text-[#755100]">Vencido</span> : null}
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-3 border-y border-line py-3 text-sm sm:grid-cols-3">
-        <Dato titulo="Total del DTE" valor={monto(info.totalPagar, moneda)} />
-        <Dato titulo={soloConsulta ? 'Total abonado' : 'Cobros vigentes'} valor={monto(info.totalCobrado, moneda)} />
+
+      <KpiStrip
+        items={[
+          { label: soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
+          { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
+          { label: soloConsulta ? 'Total abonado' : 'Cobros vigentes', value: monto(info.totalCobrado, moneda), tone: 'teal' },
+          { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
+        ]}
+        className="sm:grid-cols-4"
+      />
+      <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-[11.5px] sm:grid-cols-4">
         <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
-        {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal del DTE" valor={monto(info.retencionFiscal, moneda)} /> : null}
+        {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
         <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
-        <Dato titulo="Vencimiento" valor={info.fechaVencimiento ?? '—'} />
         <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
       </dl>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {soloConsulta ? null : info.condicionPago === null ? (
-          <Button size="sm" onClick={asignar}>Asignar condición para cobrar</Button>
+          <Button size="sm" onClick={asignar}>Asignar condición</Button>
         ) : (
           <Button size="sm" disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>
         )}
-        {!soloConsulta && info.tieneRetencion ? <Button size="sm" variant="secondary" onClick={() => setVerRetencion(true)}>Gestionar retención</Button> : null}
-        <Button size="sm" variant="secondary" aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
+        {!soloConsulta && (info.tieneRetencion || info.saldo > 0) ? (
+          <Button size="sm" variant="secondary" aria-haspopup="dialog"
+            onClick={() => setModoRetencion(info.tieneRetencion ? 'gestionar' : 'registrar')}>
+            {info.tieneRetencion ? 'Gestionar retención' : 'Registrar retención de renta'}
+          </Button>
+        ) : null}
+        <Button size="sm" variant={tab === 'cobros' ? 'info' : 'ghost'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
           {soloConsulta ? 'Abonos y pagos' : 'Cobros'}
         </Button>
-        {tipo === '03' ? <Button size="sm" variant="secondary" aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
-        <Button size="sm" variant="secondary" aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
+        {tipo === '03' ? <Button size="sm" variant={tab === 'notas' ? 'info' : 'ghost'} aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
+        <Button size="sm" variant={tab === 'auditoria' ? 'info' : 'ghost'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
       </div>
       {resumen.error ? <Lectura mensaje={resumen.error} reintentar={resumen.recargar} /> : null}
       {tab === 'cobros' ? <div className="space-y-2">
@@ -212,7 +227,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
       </div> : null}
       {editor ? <CobroDialog resumen={info} cobro={editor === 'nuevo' ? undefined : editor}
         cerrar={() => setEditor(null)} alGuardar={guardado} actualizar={recargar} /> : null}
-      {verRetencion ? <RetencionDialog resumen={info} cerrar={() => setVerRetencion(false)}
+      {modoRetencion ? <RetencionDialog resumen={info} modo={modoRetencion} cerrar={() => setModoRetencion(null)}
         alGuardar={guardado} actualizar={recargar} /> : null}
       {notaAbierta !== null ? (
         <FormDialog open title="Nota de crédito" onClose={() => setNotaAbierta(null)}>
@@ -239,26 +254,30 @@ function AuditoriaValor({ titulo, valor }: { titulo: string; valor: unknown }) {
     <pre className="max-h-40 overflow-auto rounded-md bg-[#f5f8fc] p-2 text-[11px] text-ink">{valor == null ? '—' : JSON.stringify(valor, null, 2)}</pre></div>
 }
 
-function RetencionDialog({ resumen, cerrar, alGuardar, actualizar }: {
+function RetencionDialog({ resumen, modo, cerrar, alGuardar, actualizar }: {
   resumen: ResumenFinanciero
+  modo: ModoRetencion
   cerrar: () => void
   alGuardar: (resultado: ResultadoFinanciero) => void
   actualizar: () => void
 }) {
   const id = resumen.documentoId
+  const titulo = modo === 'registrar' ? 'Registrar retención de renta' : 'Gestionar retención'
   const leer = useCallback((signal: AbortSignal) => retencionDocumento(id, signal), [id])
   const consulta = useLecturaFinanciera(leer)
   return consulta.data
-    ? <RetencionEdicion consulta={consulta.data} resumen={resumen} cerrar={cerrar}
+    ? <RetencionEdicion consulta={consulta.data} resumen={resumen} modo={modo} titulo={titulo} cerrar={cerrar}
       alGuardar={alGuardar} actualizar={() => { actualizar(); consulta.recargar() }} />
-    : <FormDialog open title="Gestionar retención" onClose={cerrar}>
+    : <FormDialog open title={titulo} onClose={cerrar}>
       <Lectura mensaje={consulta.error} reintentar={consulta.recargar} />
     </FormDialog>
 }
 
-function RetencionEdicion({ consulta, resumen, cerrar, alGuardar, actualizar }: {
+function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, actualizar }: {
   consulta: RetencionConsulta
   resumen: ResumenFinanciero
+  modo: ModoRetencion
+  titulo: string
   cerrar: () => void
   alGuardar: (resultado: ResultadoFinanciero) => void
   actualizar: () => void
@@ -269,16 +288,19 @@ function RetencionEdicion({ consulta, resumen, cerrar, alGuardar, actualizar }: 
   const [error, setError] = useState<string>()
   const clave = useClaveOperacion()
   const { documentoId, moneda, revision } = resumen
+  const inicial = modo === 'registrar'
+  const estadoCambio = inicial === resumen.tieneRetencion
   const total = importeSeleccionado(consulta, seleccion.itemIds)
   const saldo = (centavos(resumen.saldo) + centavos(resumen.totalRetenido) - centavos(total)) / 100
 
   async function guardar(e: FormEvent) {
     e.preventDefault()
-    if (saving) return
+    if (saving || estadoCambio) return
     setSaving(true)
     setError(undefined)
     try {
-      if (!motivo.trim()) throw new Error('Escribe el motivo de la corrección.')
+      if (!inicial && !motivo.trim()) throw new Error('Escribe el motivo de la corrección.')
+      if (inicial && total <= 0) throw new Error('Selecciona ítems con una retención positiva.')
       if (saldo < 0) throw new Error('La retención supera el saldo disponible.')
       const vista = await previsualizarRetencion(documentoId, seleccion.itemIds)
       if (vista.revision !== revision || vista.total !== total) {
@@ -287,10 +309,14 @@ function RetencionEdicion({ consulta, resumen, cerrar, alGuardar, actualizar }: 
         return
       }
       const retirar = seleccion.itemIds.length === 0
-      if (!await confirmarCambio(retirar ? 'Retirar retención' : 'Confirmar corrección',
-        `El saldo pendiente quedará en ${monto(saldo, moneda)}.`, retirar ? 'Retirar retención' : 'Guardar corrección', retirar)) return
+      const accion = inicial ? 'Registrar retención' : retirar ? 'Retirar retención' : 'Guardar corrección'
+      if (!await confirmarCambio(accion,
+        `Retención ${monto(total, moneda)}. El saldo pendiente quedará en ${monto(saldo, moneda)}.`, accion, retirar)) return
       const razon = motivo.trim()
-      alGuardar(await corregirRetencion(documentoId, revision, clave({ revision, seleccion, razon }), seleccion, razon))
+      const claveRegistro = clave({ revision, seleccion, razon })
+      alGuardar(inicial
+        ? await registrarRetencion(documentoId, revision, claveRegistro, seleccion)
+        : await corregirRetencion(documentoId, revision, claveRegistro, seleccion, razon))
     } catch (causa) {
       if (esConflicto(causa)) actualizar()
       setError(mensajeError(causa))
@@ -299,20 +325,26 @@ function RetencionEdicion({ consulta, resumen, cerrar, alGuardar, actualizar }: 
     }
   }
 
-  return <FormDialog open title="Gestionar retención" saving={saving} onClose={cerrar} size="lg" footer={
+  return <FormDialog open title={titulo} saving={saving} onClose={cerrar} size="lg" footer={
     <>
       <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
-      <Button type="submit" form="form-retencion-edicion" disabled={saving}>Revisar y confirmar</Button>
+      <Button type="submit" form="form-retencion-edicion" disabled={saving || estadoCambio}>Revisar y confirmar</Button>
     </>
   }>
     <form id="form-retencion-edicion" className="space-y-3" onSubmit={(e) => void guardar(e)}>
       <RetencionCampos consulta={consulta} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
-      <Button size="sm" variant="secondary" onClick={() => setSeleccion(seleccionVacia)}>Quitar todos los ítems</Button>
-      <Field label="Motivo de la corrección" htmlFor="motivo-retencion" required>
-        <textarea className={controlFinanciero} id="motivo-retencion" required maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-      </Field>
+      {!inicial ? (
+        <>
+          <Button size="sm" variant="secondary" onClick={() => setSeleccion(seleccionVacia)}>Quitar todos los ítems</Button>
+          <Field label="Motivo de la corrección" htmlFor="motivo-retencion" required>
+            <textarea className={controlFinanciero} id="motivo-retencion" required maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          </Field>
+        </>
+      ) : null}
       <p className="text-sm text-navy">Saldo resultante {monto(saldo, moneda)}</p>
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {estadoCambio || error ? <p role="alert" className="text-sm text-danger">
+        {estadoCambio ? 'Cambió la retención de esta venta. Cierra y vuelve a abrir la opción de retención.' : error}
+      </p> : null}
     </form>
   </FormDialog>
 }

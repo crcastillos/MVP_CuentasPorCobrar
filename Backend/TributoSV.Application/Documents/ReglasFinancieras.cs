@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation;
 using TributoSV.Domain.Entities;
+using TributoSV.Domain.Enums;
 
 namespace TributoSV.Application.Documents;
 
@@ -12,6 +13,12 @@ public static partial class ReglasFinancieras
 
     public static decimal Saldo(decimal total, decimal cobros, decimal retencion, decimal notas)
         => total - cobros - retencion - notas;
+
+    public static string EstadoSaldo(decimal saldo, decimal cobros)
+        => saldo == 0m ? "LIQUIDADO" : cobros > 0m ? "PARCIAL" : "PENDIENTE";
+
+    public static bool EstaVencido(decimal saldo, CondicionPago? condicion, DateOnly? vencimiento, DateOnly corte)
+        => saldo > 0m && condicion == CondicionPago.Credito && vencimiento < corte;
 
     public static decimal CalcularRetencion(decimal baseSinIva)
         => decimal.Round(baseSinIva * Tasa, 2, MidpointRounding.AwayFromZero);

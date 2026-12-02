@@ -40,6 +40,10 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
     public Task<RetencionConsultaDto> Previsualizar(long id, PrevisualizarRetencionRequest request, CancellationToken ct)
         => service.RetencionAsync(id, UsuarioId, request.ItemIds, ct);
 
+    [HttpPost("retencion")]
+    public Task<ResultadoFinancieroDto> RegistrarRetencion(long id, MutacionRetencionRequest request, CancellationToken ct)
+        => service.RegistrarRetencionAsync(id, UsuarioId, request, ct);
+
     [HttpPut("retencion")]
     public Task<ResultadoFinancieroDto> CorregirRetencion(long id, MutacionRetencionRequest request, CancellationToken ct)
         => service.CorregirRetencionAsync(id, UsuarioId, request, ct);

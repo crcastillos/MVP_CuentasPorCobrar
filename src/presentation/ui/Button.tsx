@@ -41,12 +41,14 @@ export function Button({
 export function IconButton({
   label,
   tone = 'default',
+  revealTone = false,
   className = '',
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   label: string
   tone?: 'default' | 'teal' | 'sky' | 'danger'
+  revealTone?: boolean
   children: ReactNode
 }) {
   const tones = {
@@ -55,13 +57,19 @@ export function IconButton({
     sky: 'text-sky hover:bg-sky-soft',
     danger: 'text-danger hover:bg-danger-soft',
   }
+  const interactiveTones = {
+    default: 'enabled:hover:bg-navy/5 enabled:hover:text-navy enabled:focus-visible:bg-navy/5 enabled:focus-visible:text-navy',
+    teal: 'enabled:hover:bg-teal-soft enabled:hover:text-teal enabled:focus-visible:bg-teal-soft enabled:focus-visible:text-teal',
+    sky: 'enabled:hover:bg-sky-soft enabled:hover:text-sky enabled:focus-visible:bg-sky-soft enabled:focus-visible:text-sky',
+    danger: 'enabled:hover:bg-danger-soft enabled:hover:text-danger enabled:focus-visible:bg-danger-soft enabled:focus-visible:text-danger',
+  }
 
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:text-slate-soft disabled:hover:bg-transparent ${tones[tone]} ${className}`}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:text-slate-soft disabled:hover:bg-transparent ${revealTone ? `text-slate-soft ${interactiveTones[tone]}` : tones[tone]} ${className}`}
       {...props}
     >
       {children}

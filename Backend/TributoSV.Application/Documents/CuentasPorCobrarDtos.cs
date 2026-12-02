@@ -31,7 +31,7 @@ public sealed record ResultadoFinancieroDto(ResumenFinancieroDto Resumen, long? 
 public sealed record RetencionSeleccion(IReadOnlyList<long> ItemIds, bool RevisionFiscalConfirmada = false,
     string? Justificacion = null);
 public sealed record PrevisualizarRetencionRequest(IReadOnlyList<long> ItemIds);
-public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string Motivo);
+public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string? Motivo = null);
 public sealed record GuardarCobroRequest(long Revision, Guid Clave, long FormaPagoId, long? InstitucionBancariaId,
     decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
     RetencionSeleccion? Retencion = null);

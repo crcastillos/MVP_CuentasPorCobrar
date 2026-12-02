@@ -5,6 +5,7 @@ const sizes = {
   sm: 'max-w-[480px]',
   md: 'max-w-[640px]',
   lg: 'max-w-[760px]',
+  xl: 'max-w-[1200px]',
 }
 
 const focusableSelector = [

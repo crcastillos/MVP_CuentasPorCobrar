@@ -37,8 +37,8 @@ function AppShell({ email }: { email: string }) {
     <div className="app-backdrop flex min-h-screen flex-col">
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
-      <nav className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8" aria-label="Módulos">
-        <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1">
+      <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Módulos">
+        <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
           <ModuloButton active={modulo === 'leer'} onClick={() => setModulo('leer')}>
             Leer DTE
           </ModuloButton>
@@ -54,7 +54,7 @@ function AppShell({ email }: { email: string }) {
         </div>
       </nav>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
         {modulo === 'leer' && <LeerDte />}
         {modulo === 'registrados' && <DteRegistrados />}
         {modulo === 'reportes' && <Reportes />}
@@ -74,8 +74,10 @@ function ModuloButton({ active, onClick, children }: { active: boolean; onClick:
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-lg px-4 py-2 text-[13px] font-medium transition-colors ${
-        active ? 'bg-navy text-white' : 'text-navy hover:bg-navy/5'
+      className={`relative whitespace-nowrap border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors ${
+        active
+          ? 'border-navy text-navy'
+          : 'border-transparent text-slate hover:border-line-strong hover:text-navy'
       }`}
     >
       {children}

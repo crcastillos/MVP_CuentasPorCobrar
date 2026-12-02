@@ -14,6 +14,7 @@ export function DocumentList({
   page,
   pageSize,
   hasFilters = false,
+  registered = false,
   emptyState,
   onSelect,
   onSaldo,
@@ -33,6 +34,7 @@ export function DocumentList({
   page: number
   pageSize: number
   hasFilters?: boolean
+  registered?: boolean
   emptyState?: ReactNode
   onSelect: (item: DteCardData) => void
   onSaldo?: (item: DteCardData) => void
@@ -85,11 +87,12 @@ export function DocumentList({
   return (
     <>
       <div className="max-h-[520px] overflow-y-auto p-4">
-        <ul className="space-y-1.5">
+        <ul className={registered ? 'space-y-3' : 'space-y-1.5'}>
           {items.map((item) => (
             <DteCard
               key={item.id}
               item={item}
+              registered={registered}
               selected={selectedId === item.id}
               saving={savingId === item.id}
               deleting={deletingId === item.id}

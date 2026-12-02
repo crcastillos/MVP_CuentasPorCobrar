@@ -12,11 +12,12 @@ import { useGeneratedPdf } from '../hooks/useGeneratedPdf'
 import { DocumentSummary } from '../components/DocumentSummary'
 import { Card, CardHeader } from '../../ui/Card'
 import { Button } from '../../ui/Button'
+import { CollapsibleSection, PageHeader, SectionHeader } from '../../ui/Layout'
 import { Modal } from '../../ui/Modal'
 import { FormDialog } from '../../ui/FormDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { AlertDialog } from '../../ui/AlertDialog'
-import { Steps, StepHeading } from '../../ui/Steps'
+import { Steps } from '../../ui/Steps'
 import { DocumentList } from '../components/DocumentList'
 import { EmptySearchIllustration } from '../components/EmptySearchIllustration'
 import { type DteCardData } from '../components/DteCard'
@@ -29,7 +30,7 @@ import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { deleteConfirmText } from '../deleteMessages'
 import { getMonthRange } from '../../../application/documents/dateRange'
-import { formatIsoDateLong, PAYMENT_CONDITION_LABELS } from '../../payments/paymentTermsDisplay'
+import { formatIsoDateLong, formatIsoDateShort, PAYMENT_CONDITION_LABELS } from '../../payments/paymentTermsDisplay'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
 import type { PaymentCondition } from '../../../domain/payments/paymentTypes'
 import type { DteFileEntry } from '../../../domain/documents/dte'
@@ -334,11 +335,12 @@ export function DteRegistrados() {
   const cardData: DteCardData[] = items.map((item) => ({
     id: item.id,
     tipoDte: item.tipoDte,
-    version: item.version,
+      version: item.version,
     identificador: item.numeroControl,
     cliente: item.receptorNombre,
     importe: item.totalPagar,
     saldo: item.saldoPendiente,
+    retencion: item.retencionAplicada,
     moneda: item.moneda,
     fechaEmision: item.fechaEmision,
     condicionPago: item.condicionPago ?? null,
@@ -389,96 +391,153 @@ export function DteRegistrados() {
     setDraft((d) => ({ ...d, [campo]: valor }))
   }
 
+  const quitarFiltro = (campo: keyof DocumentFilters) => {
+    const siguiente = { ...query.filters }
+    delete siguiente[campo]
+    setDraft(siguiente)
+    aplicar(siguiente)
+  }
+
+  const chips: Array<{ campo: keyof DocumentFilters; etiqueta: string }> = []
+  if (query.filters.cliente) chips.push({ campo: 'cliente', etiqueta: `Cliente: ${query.filters.cliente}` })
+  if (query.filters.numeroControl) chips.push({ campo: 'numeroControl', etiqueta: `DTE: ${query.filters.numeroControl}` })
+  if (query.filters.codigoGeneracion) chips.push({ campo: 'codigoGeneracion', etiqueta: `Código: ${query.filters.codigoGeneracion}` })
+  if (query.filters.condicionPago) {
+    const condicion = query.filters.condicionPago
+    const etiqueta = condicion === 'PENDIENTE'
+      ? 'Pendientes de asignación'
+      : condicion === 'CREDITO' ? 'Crédito' : 'Contado'
+    chips.push({ campo: 'condicionPago', etiqueta: `Condición: ${etiqueta}` })
+  }
+  if (query.filters.vencimientoDesde) chips.push({ campo: 'vencimientoDesde', etiqueta: `Vence desde: ${formatIsoDateShort(query.filters.vencimientoDesde)}` })
+  if (query.filters.vencimientoHasta) chips.push({ campo: 'vencimientoHasta', etiqueta: `Vence hasta: ${formatIsoDateShort(query.filters.vencimientoHasta)}` })
+  if (query.filters.fechaDesde && query.filters.fechaDesde !== initialRange.desde) chips.push({ campo: 'fechaDesde', etiqueta: `Emisión desde: ${formatIsoDateShort(query.filters.fechaDesde)}` })
+  if (query.filters.fechaHasta && query.filters.fechaHasta !== initialRange.hasta) chips.push({ campo: 'fechaHasta', etiqueta: `Emisión hasta: ${formatIsoDateShort(query.filters.fechaHasta)}` })
+
   return (
-    <div className="space-y-5">
-      <Card className="px-4 py-3 sm:px-5">
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Documentos"
+        title="DTE registrados"
+        description="Consulta tus documentos, revisa su condición de pago y gestiona los cobros."
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
         <Steps current={currentStep} items={PASOS} />
-      </Card>
+        <span className="text-[11px] text-slate" role="status">
+          {loading ? 'Buscando…' : `${total} documento${total === 1 ? '' : 's'}`}
+        </span>
+      </div>
 
-      <Card className="px-4 py-4 sm:px-5">
-        <div>
-          <h2 className="font-display text-[15px] font-semibold text-navy">Buscar DTE registrados</h2>
-          <p className="mt-0.5 text-[11.5px] text-slate">
-            Por defecto se consulta el mes en curso. Los resultados se actualizan automáticamente al escribir.
-          </p>
-        </div>
+      <Card className="overflow-hidden">
+        <SectionHeader
+          title="Buscar y filtrar"
+          description="Búsqueda rápida; los filtros avanzados están disponibles si los necesitas."
+          action={
+            <Button variant="ghost" size="sm" onClick={verPendientes}>
+              Ver pendientes
+            </Button>
+          }
+        />
 
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Cliente">
-            <input
-              className={inputClass}
-              placeholder="Nombre o NIT"
-              value={draft.cliente ?? ''}
-              onChange={(e) => setCampo('cliente', e.target.value)}
-            />
-          </Field>
-          <Field label="Código de generación">
-            <input
-              className={inputClass}
-              placeholder="Ej. 628433F1…"
-              value={draft.codigoGeneracion ?? ''}
-              onChange={(e) => setCampo('codigoGeneracion', e.target.value)}
-            />
-          </Field>
-          <Field label="Número de DTE">
-            <input
-              className={inputClass}
-              placeholder="Ej. DTE-03-M001…"
-              value={draft.numeroControl ?? ''}
-              onChange={(e) => setCampo('numeroControl', e.target.value)}
-            />
-          </Field>
-          <Field label="Condición de pago">
-            <select
-              className={inputClass}
-              value={draft.condicionPago ?? ''}
-              onChange={(e) => setCampo('condicionPago', e.target.value)}
-            >
-              <option value="">Todas</option>
-              <option value="CONTADO">Contado</option>
-              <option value="CREDITO">Crédito</option>
-              <option value="PENDIENTE">Pendientes de asignación</option>
-            </select>
-          </Field>
-          <Field label="Emisión desde">
-            <input
-              className={inputClass}
-              type="date"
-              value={draft.fechaDesde ?? ''}
-              onChange={(e) => setCampo('fechaDesde', e.target.value)}
-            />
-          </Field>
-          <Field label="Emisión hasta">
-            <input
-              className={inputClass}
-              type="date"
-              value={draft.fechaHasta ?? ''}
-              onChange={(e) => setCampo('fechaHasta', e.target.value)}
-            />
-          </Field>
-          <Field label="Vence desde">
-            <input
-              className={inputClass}
-              type="date"
-              value={draft.vencimientoDesde ?? ''}
-              onChange={(e) => setCampo('vencimientoDesde', e.target.value)}
-            />
-          </Field>
-          <Field label="Vence hasta">
-            <input
-              className={inputClass}
-              type="date"
-              value={draft.vencimientoHasta ?? ''}
-              onChange={(e) => setCampo('vencimientoHasta', e.target.value)}
-            />
-          </Field>
-        </div>
+        <div className="space-y-3 px-4 pb-3 sm:px-5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Field label="Cliente">
+              <input
+                className={inputClass}
+                placeholder="Nombre o NIT"
+                value={draft.cliente ?? ''}
+                onChange={(e) => setCampo('cliente', e.target.value)}
+              />
+            </Field>
+            <Field label="Número de DTE">
+              <input
+                className={inputClass}
+                placeholder="Ej. DTE-03-M001…"
+                value={draft.numeroControl ?? ''}
+                onChange={(e) => setCampo('numeroControl', e.target.value)}
+              />
+            </Field>
+            <Field label="Condición de pago">
+              <select
+                className={inputClass}
+                value={draft.condicionPago ?? ''}
+                onChange={(e) => setCampo('condicionPago', e.target.value)}
+              >
+                <option value="">Todas</option>
+                <option value="CONTADO">Contado</option>
+                <option value="CREDITO">Crédito</option>
+                <option value="PENDIENTE">Pendientes de asignación</option>
+              </select>
+            </Field>
+          </div>
 
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <Button variant="info" size="sm" onClick={verPendientes} className="w-full sm:w-auto">
-            Ver pendientes de asignación
-          </Button>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <CollapsibleSection
+            title="Filtros avanzados"
+            summary={`Emisión ${formatIsoDateShort(draft.fechaDesde)}–${formatIsoDateShort(draft.fechaHasta)}${draft.codigoGeneracion ? ' · Código de generación' : ''}`}
+          >
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Código de generación">
+                <input
+                  className={inputClass}
+                  placeholder="Ej. 628433F1…"
+                  value={draft.codigoGeneracion ?? ''}
+                  onChange={(e) => setCampo('codigoGeneracion', e.target.value)}
+                />
+              </Field>
+              <Field label="Emisión desde">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={draft.fechaDesde ?? ''}
+                  onChange={(e) => setCampo('fechaDesde', e.target.value)}
+                />
+              </Field>
+              <Field label="Emisión hasta">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={draft.fechaHasta ?? ''}
+                  onChange={(e) => setCampo('fechaHasta', e.target.value)}
+                />
+              </Field>
+              <Field label="Vence desde">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={draft.vencimientoDesde ?? ''}
+                  onChange={(e) => setCampo('vencimientoDesde', e.target.value)}
+                />
+              </Field>
+              <Field label="Vence hasta">
+                <input
+                  className={inputClass}
+                  type="date"
+                  value={draft.vencimientoHasta ?? ''}
+                  onChange={(e) => setCampo('vencimientoHasta', e.target.value)}
+                />
+              </Field>
+            </div>
+          </CollapsibleSection>
+
+          {chips.length ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate">Filtros activos</span>
+              {chips.map((chip) => (
+                <button
+                  key={chip.campo}
+                  type="button"
+                  onClick={() => quitarFiltro(chip.campo)}
+                  className="inline-flex items-center gap-1 rounded-full border border-line bg-[#f8fbff] px-2 py-0.5 text-[10.5px] text-navy transition-colors hover:border-navy/40"
+                >
+                  {chip.etiqueta}
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
             <Button variant="secondary" size="sm" onClick={limpiar} className="w-full sm:w-auto">
               Limpiar
             </Button>
@@ -489,12 +548,12 @@ export function DteRegistrados() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 xl:col-span-4">
-          <Card>
+          <Card className="overflow-hidden">
             <CardHeader
-              title="Paso 1 · Selecciona un DTE"
-              description={loading ? 'Buscando…' : `${total} documento(s) encontrado(s)`}
+              title="Resultados"
+              description={loading ? 'Buscando…' : `${total} documento${total === 1 ? '' : 's'}`}
               action={
                 <Button variant="secondary" size="sm" onClick={actualizar}>
                   Actualizar
@@ -502,6 +561,7 @@ export function DteRegistrados() {
               }
             />
             <DocumentList
+              registered
               items={cardData}
               total={total}
               loading={loading}
@@ -535,67 +595,54 @@ export function DteRegistrados() {
           </Card>
         </div>
 
-        <div className="space-y-5 lg:col-span-7 xl:col-span-8">
+        <div className="space-y-4 lg:col-span-7 xl:col-span-8">
           {!entry ? (
-            <Card className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-[#f8fbff] text-navy">
-                <FileIcon className="h-7 w-7" />
+            <Card className="flex min-h-[240px] flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-[#f8fbff] text-navy">
+                <FileIcon className="h-6 w-6" />
               </span>
-              <h2 className="font-display text-[16px] font-semibold text-navy">Selecciona un DTE para continuar</h2>
-              <p className="max-w-md text-[12px] leading-relaxed text-slate">
-                Los pasos <span className="font-medium text-navy">2</span> y{' '}
-                <span className="font-medium text-navy">3</span> se habilitan al elegir un documento de la lista.
+              <h2 className="font-display text-[15px] font-semibold text-navy">Selecciona un DTE para continuar</h2>
+              <p className="max-w-md text-[11.5px] leading-relaxed text-slate">
+                Elige un documento de la lista para revisar su resumen, condición de pago y representación gráfica.
               </p>
             </Card>
           ) : (
             <>
-              <div>
-                <StepHeading
-                  number={2}
-                  title="Revisa el resumen"
-                  description="Datos generales del DTE seleccionado: emisor, receptor, emisión y totales."
+              <DocumentSummary entry={entry} />
+              {selectedTarget ? (
+                <PaymentTermsCard
+                  condicionPago={selectedTarget.condicionPago}
+                  fechaEmision={entry.document?.identificacion.fecEmi ?? selectedTarget.fechaEmision}
+                  fechaVencimiento={selectedTarget.fechaVencimiento}
+                  diasCredito={selectedTarget.diasCredito}
+                  onAssign={() => abrirAsignacion(selectedTarget)}
+                  onEdit={() => abrirEdicion(selectedTarget)}
+                  busy={termsSaving}
                 />
-                <DocumentSummary entry={entry} />
-                {selectedTarget ? (
-                  <div className="mt-5">
-                    <PaymentTermsCard
-                      condicionPago={selectedTarget.condicionPago}
-                      fechaEmision={entry.document?.identificacion.fecEmi ?? selectedTarget.fechaEmision}
-                      fechaVencimiento={selectedTarget.fechaVencimiento}
-                      diasCredito={selectedTarget.diasCredito}
-                      onAssign={() => abrirAsignacion(selectedTarget)}
-                      onEdit={() => abrirEdicion(selectedTarget)}
-                      busy={termsSaving}
-                    />
-                  </div>
-                ) : null}
-                {selectedTarget && entry.document ? (
-                  <div className="mt-5">
-                    <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
-                      tipo={entry.document.identificacion.tipoDte}
-                      condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
-                      asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
-                  </div>
-                ) : null}
-              </div>
+              ) : null}
+              {selectedTarget && entry.document ? (
+                <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
+                  tipo={entry.document.identificacion.tipoDte}
+                  condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
+                  asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
+              ) : null}
 
-              <div>
-                <StepHeading
-                  number={3}
-                  title="Visualiza la representación gráfica"
-                  description="Abre el documento en una ventana modal con zoom, paginación, impresión y descarga."
-                />
-                <Card className="px-4 py-4 sm:px-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading'}>
-                      {pdf.status === 'loading' ? 'Generando representación…' : 'Ver representación gráfica'}
-                    </Button>
-                    {pdf.status === 'error' ? (
-                      <span className="text-[11.5px] text-danger">{pdf.error}</span>
-                    ) : null}
+              <Card className="px-4 py-2.5 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium text-navy">Representación gráfica</p>
+                    <p className="mt-0.5 text-[11px] text-slate">
+                      Abre, imprime o descarga el documento en una ventana modal.
+                    </p>
                   </div>
-                </Card>
-              </div>
+                  <Button size="sm" onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading'}>
+                    {pdf.status === 'loading' ? 'Generando…' : 'Ver representación'}
+                  </Button>
+                </div>
+                {pdf.status === 'error' ? (
+                  <p className="mt-1.5 text-[11px] text-danger">{pdf.error}</p>
+                ) : null}
+              </Card>
             </>
           )}
         </div>

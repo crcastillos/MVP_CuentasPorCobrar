@@ -16,6 +16,7 @@ export interface DocumentListItem extends PaymentTermsFields {
   receptorNit: string | null
   totalPagar: number
   saldoPendiente?: number | null
+  retencionAplicada?: number | null
   moneda?: string | null
   montoTotalOperacion: number
   estado: string

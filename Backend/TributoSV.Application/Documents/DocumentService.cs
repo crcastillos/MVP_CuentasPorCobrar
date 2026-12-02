@@ -167,7 +167,7 @@ public class DocumentService : IDocumentService
                 d.TipoMoneda,
                 Cobrado = _db.CobrosDocumentos.Where(c => c.DocumentoId == d.Id && c.AnuladoEn == null).Sum(c => c.Importe),
                 Retenido = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
-                    .SelectMany(r => r.Items).Sum(i => i.Importe),
+                    .Select(r => (decimal?)r.Items.Sum(i => i.Importe)).FirstOrDefault(),
                 Notas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
                 d.MontoTotalOperacion,
                 d.Estado,
@@ -197,8 +197,9 @@ public class DocumentService : IDocumentService
                 x.Condicion is { } condicion ? condicion.ToCodigo() : null,
                 x.FechaVencimiento,
                 x.FechaVencimiento is null ? null : CondicionPagoCalculator.CalcularDias(x.FechaEmision, x.FechaVencimiento.Value),
-                x.TipoDte is "01" or "03" ? ReglasFinancieras.Saldo(x.TotalPagar, x.Cobrado, x.Retenido, x.Notas) : null,
-                x.TipoMoneda))
+                x.TipoDte is "01" or "03" ? ReglasFinancieras.Saldo(x.TotalPagar, x.Cobrado, x.Retenido ?? 0m, x.Notas) : null,
+                x.TipoMoneda,
+                x.TipoDte is "01" or "03" ? x.Retenido : null))
             .ToList();
 
         return new PagedResult<DocumentoResumenDto>(items, total, page, pageSize);

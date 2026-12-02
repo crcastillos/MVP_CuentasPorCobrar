@@ -20,7 +20,8 @@ public sealed record DocumentoResumenDto(
     DateOnly? FechaVencimiento = null,
     int? DiasCredito = null,
     decimal? SaldoPendiente = null,
-    string? Moneda = null);
+    string? Moneda = null,
+    decimal? RetencionAplicada = null);
 
 public sealed record DocumentoItemDto(
     int NumItem,

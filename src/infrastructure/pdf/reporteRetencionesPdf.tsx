@@ -7,21 +7,21 @@ const slate = '#43556C'
 const line = '#DDE6F1'
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 36, paddingTop: 66, paddingBottom: 48, fontFamily: 'Helvetica', fontSize: 9, color: '#17283E' },
-  top: { position: 'absolute', top: 26, left: 36, right: 36, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: line, paddingBottom: 9, color: slate },
-  brand: { fontFamily: 'Helvetica-Bold', fontSize: 12, color: navy },
-  title: { fontFamily: 'Helvetica-Bold', fontSize: 22, color: navy, marginBottom: 5 },
-  period: { fontFamily: 'Helvetica-Bold', fontSize: 11, color: navy },
-  note: { marginTop: 5, fontSize: 8.5, lineHeight: 1.35, color: slate },
-  overview: { marginVertical: 10, padding: 9, backgroundColor: '#EAF2FB' },
-  heading: { fontFamily: 'Helvetica-Bold', fontSize: 11, color: navy },
-  totals: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 5 },
-  total: { fontFamily: 'Helvetica-Bold', color: navy, fontSize: 11 },
+  page: { paddingHorizontal: 36, paddingTop: 50, paddingBottom: 44, fontFamily: 'Helvetica', fontSize: 8.5, color: '#17283E' },
+  top: { position: 'absolute', top: 22, left: 36, right: 36, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: line, paddingBottom: 6, color: slate },
+  brand: { fontFamily: 'Helvetica-Bold', fontSize: 10, color: navy },
+  title: { fontFamily: 'Helvetica-Bold', fontSize: 17, color: navy, marginBottom: 2 },
+  period: { fontFamily: 'Helvetica-Bold', fontSize: 9.5, color: navy },
+  note: { marginTop: 3, fontSize: 8, lineHeight: 1.3, color: slate },
+  overview: { marginVertical: 6, padding: 7, backgroundColor: '#EAF2FB' },
+  heading: { fontFamily: 'Helvetica-Bold', fontSize: 10, color: navy },
+  totals: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 3 },
+  total: { fontFamily: 'Helvetica-Bold', color: navy, fontSize: 10 },
   tableHead: { backgroundColor: navy, color: '#FFFFFF', fontFamily: 'Helvetica-Bold' },
   row: { flexDirection: 'row', borderBottomColor: line, borderBottomWidth: 1 },
   alternate: { backgroundColor: '#F5F8FC' },
-  cell: { paddingHorizontal: 5, paddingVertical: 6, fontSize: 8.5, lineHeight: 1.3 },
-  footer: { position: 'absolute', left: 36, right: 36, bottom: 22, borderTopWidth: 1, borderTopColor: line, paddingTop: 8, color: slate, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8 },
+  cell: { paddingHorizontal: 5, paddingVertical: 4, fontSize: 8, lineHeight: 1.25 },
+  footer: { position: 'absolute', left: 36, right: 36, bottom: 20, borderTopWidth: 1, borderTopColor: line, paddingTop: 6, color: slate, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8 },
 })
 
 const titulo = 'DTE con retenciones de renta'
@@ -31,9 +31,8 @@ const columnas = [
   ['Cliente', '19%'],
   ['NIT del cliente', '12%'],
   ['NRC del cliente', '9%'],
-  ['Declarada en DTE', '10%'],
-  ['Por ítems', '9%'],
-  ['Total retenido', '11%'],
+  ['Moneda', '8%'],
+  ['Retención', '14%'],
 ] as const
 
 const fecha = (iso: string) => iso.split('-').reverse().join('/')
@@ -55,12 +54,10 @@ export function generarReporteRetencionesPdf(reporte: ReporteRetenciones): Promi
         </Text>
         <Text style={styles.note}>{reporte.alcance}</Text>
         <View wrap={false} style={styles.overview}>
-          <Text style={styles.heading}>Total retenido del período · {reporte.documentos.length} DTE</Text>
+          <Text style={styles.heading}>Retención total · {reporte.documentos.length} DTE</Text>
           {reporte.totales.map((total) => (
             <View key={total.moneda} style={styles.totals}>
               <Text>{total.moneda}</Text>
-              <Text>Declarada en DTE {importe(total.declaradaDte, total.moneda)}</Text>
-              <Text>Por ítems {importe(total.porItems, total.moneda)}</Text>
               <Text style={styles.total}>{importe(total.totalRetenido, total.moneda)}</Text>
             </View>
           ))}
@@ -73,16 +70,14 @@ export function generarReporteRetencionesPdf(reporte: ReporteRetenciones): Promi
               ))}
             </View>
             {reporte.documentos.map((dte, indice) => {
-              const celdas = [
-                fecha(dte.fechaEmision), dte.numeroControl, dte.cliente, dte.nit ?? 'No consta', dte.nrc ?? 'No consta',
-                importe(dte.declaradaDte, dte.moneda), importe(dte.porItems, dte.moneda), importe(dte.totalRetenido, dte.moneda),
-              ]
+              const celdas = [fecha(dte.fechaEmision), dte.numeroControl, dte.cliente, dte.nit ?? 'No consta',
+                dte.nrc ?? 'No consta', dte.moneda, importe(dte.retencion, dte.moneda)]
               return (
                 <View wrap={false} key={dte.documentoId} style={indice % 2 === 0 ? styles.row : [styles.row, styles.alternate]}>
                   {celdas.map((celda, posicion) => (
                     <Text key={posicion} style={[styles.cell, {
-                      width: columnas[posicion][1], textAlign: posicion >= 5 ? 'right' : 'left',
-                      fontFamily: posicion === 7 ? 'Helvetica-Bold' : 'Helvetica',
+                      width: columnas[posicion][1], textAlign: posicion >= 6 ? 'right' : 'left',
+                      fontFamily: posicion === celdas.length - 1 ? 'Helvetica-Bold' : 'Helvetica',
                     }]}>{celda}</Text>
                   ))}
                 </View>

@@ -7,25 +7,29 @@ const azul = '#0F2F63'
 const gris = '#43556C'
 const borde = '#DDE6F1'
 const styles = StyleSheet.create({
-  pagina: { paddingHorizontal: 42, paddingTop: 78, paddingBottom: 56, fontFamily: 'Helvetica', fontSize: 10, color: '#17283E' },
-  encabezado: { position: 'absolute', top: 32, left: 42, right: 42, flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: borde },
-  marca: { fontSize: 12, fontFamily: 'Helvetica-Bold', color: azul },
-  corte: { fontSize: 9, color: gris },
-  titulo: { fontSize: 23, lineHeight: 1.15, fontFamily: 'Helvetica-Bold', color: azul, marginBottom: 12 },
-  identificacion: { marginBottom: 18, padding: 11, backgroundColor: '#F2F6FB', lineHeight: 1.5 },
-  datos: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 5, fontSize: 9, color: gris },
-  dato: { width: '50%', paddingRight: 6 },
-  cliente: { fontSize: 12, fontFamily: 'Helvetica-Bold' },
-  subtotal: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: borde, paddingVertical: 5, paddingHorizontal: 8 },
-  saldo: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: azul, color: '#FFFFFF', fontFamily: 'Helvetica-Bold', padding: 9, marginTop: 5 },
-  nota: { color: gris, fontSize: 8, marginTop: 6 },
-  seccion: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: azul, marginTop: 18, marginBottom: 7 },
+  pagina: { paddingHorizontal: 42, paddingTop: 38, paddingBottom: 46, fontFamily: 'Helvetica', fontSize: 9.5, color: '#17283E' },
+  encabezado: { position: 'absolute', top: 16, left: 42, right: 42, flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: borde },
+  marca: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: azul },
+  corte: { fontSize: 7.5, color: gris },
+  titulo: { fontSize: 16, lineHeight: 1.05, fontFamily: 'Helvetica-Bold', color: azul, marginBottom: 3 },
+  identificacion: { marginBottom: 6, paddingVertical: 5, paddingHorizontal: 7, backgroundColor: '#F2F6FB' },
+  identificacionColumnas: { flexDirection: 'row', alignItems: 'flex-start' },
+  columnaPrincipal: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: 10 },
+  columnaSecundaria: { width: 190 },
+  linea: { fontSize: 7.8, lineHeight: 1.2, color: '#17283E', marginTop: 1 },
+  datos: { flexDirection: 'row', flexWrap: 'wrap' },
+  dato: { width: '50%', paddingRight: 4, fontSize: 7.8, lineHeight: 1.2, color: gris },
+  cliente: { fontSize: 10.5, lineHeight: 1.15, fontFamily: 'Helvetica-Bold', marginBottom: 1 },
+  subtotal: { flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: borde, paddingVertical: 2, paddingHorizontal: 8 },
+  saldo: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: azul, color: '#FFFFFF', fontFamily: 'Helvetica-Bold', padding: 6, marginTop: 3 },
+  nota: { color: gris, fontSize: 7.5, marginTop: 3 },
+  seccion: { fontSize: 11, fontFamily: 'Helvetica-Bold', color: azul, marginTop: 8, marginBottom: 3 },
   fila: { flexDirection: 'row' },
   tablaCabecera: { flexDirection: 'row', backgroundColor: azul, color: '#FFFFFF', fontFamily: 'Helvetica-Bold' },
   registro: { borderBottomWidth: 1, borderBottomColor: borde },
-  celda: { paddingVertical: 7, paddingHorizontal: 6, fontSize: 9, lineHeight: 1.25 },
-  comentario: { fontSize: 8, color: gris, paddingHorizontal: 6, paddingBottom: 6 },
-  pie: { position: 'absolute', left: 42, right: 42, bottom: 27, paddingTop: 9, borderTopWidth: 1, borderTopColor: borde, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8, color: gris },
+  celda: { paddingVertical: 4, paddingHorizontal: 5, fontSize: 8.5, lineHeight: 1.2 },
+  comentario: { fontSize: 8, color: gris, paddingHorizontal: 6, paddingBottom: 4 },
+  pie: { position: 'absolute', left: 42, right: 42, bottom: 22, paddingTop: 6, borderTopWidth: 1, borderTopColor: borde, flexDirection: 'row', justifyContent: 'space-between', fontSize: 7.5, color: gris },
 })
 
 const anchos = ['24%', '30%', '20%', '12%', '14%']
@@ -47,16 +51,22 @@ export function generarReporteVentaPdf(reporte: ReporteVenta): Promise<Blob> {
           <Text style={styles.marca}>INNOVASAL Finanzas</Text>
           <Text style={styles.corte}>Corte {fecha(reporte.fechaCorte)}</Text>
         </View>
-        <Text style={styles.titulo}>Resumen ejecutivo de venta</Text>
+        <Text style={styles.titulo}>Resumen de venta</Text>
         <View style={styles.identificacion} wrap={false}>
-          <Text style={styles.cliente}>{reporte.cliente}</Text>
-          <Text>Emisor {reporte.emisor}</Text>
-          <Text>DTE {reporte.numeroControl}</Text>
-          <View style={styles.datos}>
-            <Text style={styles.dato}>Emisión {fecha(reporte.fechaEmision)}</Text>
-            <Text style={styles.dato}>Condición {reporte.condicion}</Text>
-            <Text style={styles.dato}>Vencimiento {r.fechaVencimiento ? fecha(r.fechaVencimiento) : 'No aplica'}</Text>
-            <Text style={styles.dato}>Estado {reporte.estado}</Text>
+          <View style={styles.identificacionColumnas}>
+            <View style={styles.columnaPrincipal}>
+              <Text style={styles.cliente}>{reporte.cliente}</Text>
+              <Text style={styles.linea}>Emisor {reporte.emisor}</Text>
+              <Text style={styles.linea}>DTE {reporte.numeroControl}</Text>
+            </View>
+            <View style={styles.columnaSecundaria}>
+              <View style={styles.datos}>
+                <Text style={styles.dato}>Emisión {fecha(reporte.fechaEmision)}</Text>
+                <Text style={styles.dato}>Condición {reporte.condicion}</Text>
+                <Text style={styles.dato}>Vence {r.fechaVencimiento ? fecha(r.fechaVencimiento) : 'No aplica'}</Text>
+                <Text style={styles.dato}>Estado {reporte.estado}</Text>
+              </View>
+            </View>
           </View>
         </View>
         <View wrap={false}>

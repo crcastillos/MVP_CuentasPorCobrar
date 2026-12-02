@@ -111,7 +111,7 @@ export function UploadPanel({
     <Card>
       <CardHeader
         title="Documentos DTE"
-        description="Selecciona un archivo, varios o una carpeta completa."
+        description="Arrastra archivos o selecciona una carpeta."
         action={
           entries.length ? (
             <Button variant="ghost" size="sm" onClick={onClear}>
@@ -121,7 +121,7 @@ export function UploadPanel({
         }
       />
 
-      <div className="space-y-4 p-4 sm:p-5">
+      <div className="space-y-3 p-4 sm:p-5">
         <div
           onDragOver={(event) => {
             event.preventDefault()
@@ -129,19 +129,18 @@ export function UploadPanel({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
+          className={`rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
             dragging ? 'border-teal bg-teal-soft/60' : 'border-line-strong bg-[#fafcff]'
           }`}
         >
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-navy/[0.07] text-navy">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-navy/[0.07] text-navy">
             {isReading ? <SpinnerIcon className="h-5 w-5" /> : <UploadIcon className="h-5 w-5" />}
           </div>
-          <p className="mt-3 font-display text-[13px] font-semibold text-navy">
+          <p className="mt-2 font-display text-[13px] font-semibold text-navy">
             {isReading ? 'Leyendo archivos…' : 'Arrastra aquí tus archivos JSON'}
           </p>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-slate">
-            También puedes seleccionar una carpeta completa. Solo se procesan archivos{' '}
-            <code className="font-mono">.json</code>.
+          <p className="mt-1 text-[11px] leading-relaxed text-slate">
+            Solo se procesan archivos <code className="font-mono">.json</code>.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

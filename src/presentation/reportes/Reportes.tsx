@@ -10,25 +10,33 @@ import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { controlFinanciero, mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Badge } from '../ui/Card'
 import { Button } from '../ui/Button'
+import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
-import { DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
+import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
 
 const ReporteGeneralModal = lazy(() => import('./ReporteGeneralModal').then((modulo) => ({ default: modulo.ReporteGeneralModal })))
+const ReporteCarteraModal = lazy(() => import('./ReporteCarteraModal').then((modulo) => ({ default: modulo.ReporteCarteraModal })))
 
 export function Reportes() {
-  const [abierto, setAbierto] = useState<'venta' | 'general' | 'retenciones' | null>(null)
+  const [abierto, setAbierto] = useState<'venta' | 'general' | 'retenciones' | 'cartera' | null>(null)
   return (
     <>
-      <h1 className="mb-5 font-display text-2xl font-semibold text-navy">Reportes</h1>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <TarjetaReporte titulo="Resumen de venta" detalle="Consulta el saldo y los abonos de una venta."
+      <PageHeader
+        eyebrow="Finanzas"
+        title="Reportes"
+        description="Consulta y descarga información de ventas, cobros y retenciones."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <TarjetaReporte titulo="Resumen de venta" detalle="Saldo, cobros y retenciones de una venta."
           Icono={ReporteVentaIcon} abrir={() => setAbierto('venta')} />
-        <TarjetaReporte titulo="Resumen general de ventas" detalle="Consulta ingresos, principales clientes e indicadores fiscales por período."
+        <TarjetaReporte titulo="Resumen general de ventas" detalle="Ingresos, clientes e indicadores fiscales por período."
           Icono={ResumenGeneralIcon} abrir={() => setAbierto('general')} />
-        <TarjetaReporte titulo="DTE con retenciones de renta" detalle="Revisa las retenciones por documento y el total del período."
+        <TarjetaReporte titulo="DTE con retenciones de renta" detalle="Retenciones de ventas por documento y total del período."
           Icono={RetencionesIcon} abrir={() => setAbierto('retenciones')} />
+        <TarjetaReporte titulo="Cuentas por cobrar" detalle="Saldos, vencimientos, abonos y ajustes por documento."
+          Icono={CashIcon} abrir={() => setAbierto('cartera')} />
       </div>
       {abierto === 'venta' ? <ReporteVentaModal cerrar={() => setAbierto(null)} abrirGeneral={() => setAbierto('general')} /> : null}
       {abierto === 'general' ? (
@@ -37,6 +45,11 @@ export function Reportes() {
         </Suspense>
       ) : null}
       {abierto === 'retenciones' ? <ReporteRetencionesModal cerrar={() => setAbierto(null)} /> : null}
+      {abierto === 'cartera' ? (
+        <Suspense fallback={<p className="mt-3 text-sm text-slate" role="status">Abriendo cuentas por cobrar…</p>}>
+          <ReporteCarteraModal cerrar={() => setAbierto(null)} />
+        </Suspense>
+      ) : null}
     </>
   )
 }
@@ -49,12 +62,13 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
 }) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={abrir}
-      className="flex h-full flex-col items-start gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors hover:border-navy/40 hover:bg-[#f8fbff] focus-visible:outline-2 focus-visible:outline-navy">
-      <span className="grid h-12 w-12 place-items-center rounded-xl bg-sky-soft text-navy"><Icono className="h-6 w-6" /></span>
-      <span>
-        <span className="block font-display text-base font-semibold text-navy">{titulo}</span>
-        <span className="mt-1 block text-sm text-slate">{detalle}</span>
+      className="group flex h-full flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left shadow-[0_14px_35px_-28px_rgba(15,47,99,0.4)] transition-colors hover:border-navy/40 hover:bg-[#f8fbff] focus-visible:outline-2 focus-visible:outline-navy">
+      <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-soft text-navy"><Icono className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[14px] font-semibold text-navy">{titulo}</span>
+        <span className="mt-1 block text-[11.5px] leading-snug text-slate">{detalle}</span>
       </span>
+      <span className="text-[11px] font-medium text-sky group-hover:underline">Abrir reporte →</span>
     </button>
   )
 }
@@ -97,46 +111,52 @@ function SelectorVenta({ filtros, aplicar, elegir }: {
   }
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={buscar} className="grid gap-3 sm:grid-cols-6 sm:items-end">
-        <div className="sm:col-span-3">
-          <Field label="Cliente" htmlFor="reporte-cliente">
-            <input id="reporte-cliente" className={controlFinanciero} value={borrador.cliente}
-              onChange={(e) => setBorrador({ ...borrador, cliente: e.target.value })} />
-          </Field>
-        </div>
-        <div className="sm:col-span-3">
-          <Field label="Número de control" htmlFor="reporte-control">
-            <input id="reporte-control" className={controlFinanciero} value={borrador.numeroControl}
-              onChange={(e) => setBorrador({ ...borrador, numeroControl: e.target.value })} />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Emisión desde" htmlFor="reporte-venta-desde">
-            <input id="reporte-venta-desde" type="date" className={controlFinanciero} value={borrador.fechaDesde}
-              max={borrador.fechaHasta || undefined} onChange={(e) => setBorrador({ ...borrador, fechaDesde: e.target.value })} />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Emisión hasta" htmlFor="reporte-venta-hasta">
-            <input id="reporte-venta-hasta" type="date" className={controlFinanciero} value={borrador.fechaHasta}
-              min={borrador.fechaDesde || undefined} onChange={(e) => setBorrador({ ...borrador, fechaHasta: e.target.value })} />
-          </Field>
-        </div>
-        <div className="sm:col-span-2">
-          <Field label="Condición de pago" htmlFor="reporte-venta-condicion">
-            <select id="reporte-venta-condicion" className={controlFinanciero} value={borrador.condicionPago}
-              onChange={(e) => setBorrador({ ...borrador, condicionPago: e.target.value })}>
-              <option value="">Todas</option><option value="CONTADO">Contado</option>
-              <option value="CREDITO">Crédito</option><option value="PENDIENTE">Sin asignar</option>
-            </select>
-          </Field>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2 sm:col-span-6">
-          <Button variant="secondary" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar</Button>
-          <Button type="submit">Buscar ventas</Button>
-        </div>
-      </form>
+    <div className="space-y-3">
+      <CollapsibleSection
+        title="Filtros de búsqueda"
+        summary={`${formatIsoDateShort(filtros.fechaDesde)}–${formatIsoDateShort(filtros.fechaHasta)}${filtros.cliente ? ` · ${filtros.cliente}` : ''}`}
+        defaultOpen
+      >
+        <form onSubmit={buscar} className="grid gap-2 sm:grid-cols-6 sm:items-end">
+          <div className="sm:col-span-3">
+            <Field label="Cliente" htmlFor="reporte-cliente">
+              <input id="reporte-cliente" className={controlFinanciero} value={borrador.cliente}
+                onChange={(e) => setBorrador({ ...borrador, cliente: e.target.value })} />
+            </Field>
+          </div>
+          <div className="sm:col-span-3">
+            <Field label="Número de control" htmlFor="reporte-control">
+              <input id="reporte-control" className={controlFinanciero} value={borrador.numeroControl}
+                onChange={(e) => setBorrador({ ...borrador, numeroControl: e.target.value })} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Emisión desde" htmlFor="reporte-venta-desde">
+              <input id="reporte-venta-desde" type="date" className={controlFinanciero} value={borrador.fechaDesde}
+                max={borrador.fechaHasta || undefined} onChange={(e) => setBorrador({ ...borrador, fechaDesde: e.target.value })} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Emisión hasta" htmlFor="reporte-venta-hasta">
+              <input id="reporte-venta-hasta" type="date" className={controlFinanciero} value={borrador.fechaHasta}
+                min={borrador.fechaDesde || undefined} onChange={(e) => setBorrador({ ...borrador, fechaHasta: e.target.value })} />
+            </Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field label="Condición de pago" htmlFor="reporte-venta-condicion">
+              <select id="reporte-venta-condicion" className={controlFinanciero} value={borrador.condicionPago}
+                onChange={(e) => setBorrador({ ...borrador, condicionPago: e.target.value })}>
+                <option value="">Todas</option><option value="CONTADO">Contado</option>
+                <option value="CREDITO">Crédito</option><option value="PENDIENTE">Sin asignar</option>
+              </select>
+            </Field>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 sm:col-span-6">
+            <Button size="sm" variant="secondary" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar</Button>
+            <Button size="sm" type="submit">Buscar ventas</Button>
+          </div>
+        </form>
+      </CollapsibleSection>
       <ResultadosVentas key={JSON.stringify(filtros)} filtros={filtros} elegir={elegir} />
     </div>
   )
@@ -222,70 +242,77 @@ function VistaReporte({ id }: { id: number }) {
   }
 
   return (
-    <div className="space-y-4">
-      <section className="rounded-xl bg-navy p-4 text-white">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-3">
+      <section className="rounded-xl bg-navy p-3.5 text-white">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="break-words font-display text-lg font-semibold">{reporte.cliente}</h3>
-            <p className="mt-1 break-all text-xs text-white/85">{reporte.numeroControl}</p>
+            <h3 className="break-words font-display text-[14px] font-semibold">{reporte.cliente}</h3>
+            <p className="mt-0.5 break-all text-[10.5px] text-white/85">{reporte.numeroControl}</p>
           </div>
-          <div>
-            <p className="text-xs text-white/85">Saldo a la fecha</p>
-            <p className="font-display text-2xl font-semibold tabular-nums">{monto(r.saldo, moneda)}</p>
+          <div className="text-right">
+            <p className="text-[10px] text-white/85">Saldo a la fecha</p>
+            <p className="font-display text-[20px] font-semibold tabular-nums">{monto(r.saldo, moneda)}</p>
           </div>
         </div>
       </section>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+      <KpiStrip
+        items={[
+          { label: 'Total de la venta', value: monto(r.totalPagar, moneda) },
+          { label: 'Total abonado', value: monto(r.totalCobrado, moneda), tone: 'teal' },
+          { label: 'Retenciones', value: monto(r.totalRetenido, moneda) },
+          { label: 'Notas de crédito', value: monto(r.totalNotas, moneda) },
+        ]}
+      />
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2.5 text-[11px] sm:grid-cols-5">
         <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
         <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
         <Dato etiqueta="Condición" valor={reporte.condicion} />
         <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
-        <Dato etiqueta="Total de la venta" valor={monto(r.totalPagar, moneda)} />
-        <Dato etiqueta="Total abonado" valor={monto(r.totalCobrado, moneda)} />
-        <Dato etiqueta="Retenciones aplicadas" valor={monto(r.totalRetenido, moneda)} />
-        <Dato etiqueta="Notas de crédito aplicadas" valor={monto(r.totalNotas, moneda)} />
-        <div><dt className="text-xs text-slate">Estado</dt><dd><Badge tone={tonoEstado}>{reporte.estado}</Badge></dd></div>
-        {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal del DTE" valor={monto(r.retencionFiscal, moneda)} /> : null}
+        <div>
+          <dt className="text-[10px] text-slate">Estado</dt>
+          <dd className="mt-0.5"><Badge tone={tonoEstado}>{reporte.estado}</Badge></dd>
+        </div>
+        {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
       </dl>
-      <section className="space-y-2 border-t border-line pt-3">
-        <h3 className="font-display text-sm font-semibold text-navy">Abonos y pagos</h3>
-        {reporte.cobros.length === 0 ? <p className="text-sm text-slate">Sin abonos ni pagos registrados.</p> : (
-          <ul className="max-h-60 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+      <section className="space-y-2 border-t border-line pt-2.5">
+        <h3 className="font-display text-[12.5px] font-semibold text-navy">Abonos y pagos</h3>
+        {reporte.cobros.length === 0 ? <p className="text-[11.5px] text-slate">Sin abonos ni pagos registrados.</p> : (
+          <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line">
             {reporte.cobros.map((cobro) => (
-              <li key={cobro.id} className="flex flex-wrap items-start justify-between gap-2 p-3">
+              <li key={cobro.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-medium text-ink">{cobro.otroMedio ?? cobro.forma}</p>
-                  <p className="text-xs text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}</p>
-                  {cobro.banco || cobro.referencia ? <p className="break-words text-xs text-slate">
+                  <p className="break-words text-[12px] font-medium text-ink">{cobro.otroMedio ?? cobro.forma}</p>
+                  <p className="text-[10.5px] text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}</p>
+                  {cobro.banco || cobro.referencia ? <p className="break-words text-[10.5px] text-slate">
                     {[cobro.banco, cobro.referencia ? `Ref. ${cobro.referencia}` : null].filter(Boolean).join(' · ')}
                   </p> : null}
-                  {cobro.comentario ? <p className="break-words text-xs text-slate">{cobro.comentario}</p> : null}
+                  {cobro.comentario ? <p className="break-words text-[10.5px] text-slate">{cobro.comentario}</p> : null}
                 </div>
                 <div className="flex items-center gap-2">
                   {cobro.anulado ? <Badge tone="danger">Anulado</Badge> : null}
-                  <p className="font-medium tabular-nums text-navy">{monto(cobro.importe, moneda)}</p>
+                  <p className="text-[12px] font-medium tabular-nums text-navy">{monto(cobro.importe, moneda)}</p>
                 </div>
               </li>
             ))}
           </ul>
         )}
       </section>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={descarga !== null} onClick={() => void descargar('xlsx')}>
+      <div className="flex flex-wrap gap-1.5">
+        <Button size="sm" disabled={descarga !== null} onClick={() => void descargar('xlsx')}>
           <DownloadIcon className="h-4 w-4" />{descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
         </Button>
-        <Button variant="secondary" disabled={descarga !== null} onClick={() => void descargar('pdf')}>
+        <Button size="sm" variant="secondary" disabled={descarga !== null} onClick={() => void descargar('pdf')}>
           <DownloadIcon className="h-4 w-4" />{descarga === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
         </Button>
       </div>
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-[11.5px] text-danger">{error}</p> : null}
       {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
     </div>
   )
 }
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return <div><dt className="text-xs text-slate">{etiqueta}</dt><dd className="font-medium text-ink">{valor}</dd></div>
+  return <div><dt className="text-[10px] text-slate">{etiqueta}</dt><dd className="mt-0.5 font-medium text-ink">{valor}</dd></div>
 }
 
 function ErrorLectura({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {

@@ -5,6 +5,7 @@ import { UploadPanel } from '../components/UploadPanel'
 import { DocumentSummary } from '../components/DocumentSummary'
 import { Card } from '../../ui/Card'
 import { Button } from '../../ui/Button'
+import { PageHeader } from '../../ui/Layout'
 import { AlertIcon, CheckIcon, FileIcon, SpinnerIcon } from '../../ui/Icons'
 import { AlertDialog } from '../../ui/AlertDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -99,6 +100,11 @@ export function LeerDte() {
 
   return (
     <>
+      <PageHeader
+        eyebrow="Documentos"
+        title="Leer DTE"
+        description="Valida documentos desde JSON y guárdalos con su condición de pago."
+      />
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       <div className="lg:col-span-5 xl:col-span-4">
         <UploadPanel
@@ -127,17 +133,16 @@ export function LeerDte() {
           <>
             <DocumentSummary entry={selected} />
 
-            <Card className="px-4 py-3 sm:px-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <Card className="px-4 py-2.5 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-navy">¿Guardar este DTE en tu cuenta?</p>
-                  <p className="mt-0.5 text-[11px] text-slate">
-                    Se te pedirá la condición de pago (contado o crédito) antes de almacenar el JSON original de{' '}
-                    <span className="font-mono">{selected.fileName}</span> junto con sus datos normalizados.
+                  <p className="text-[12px] font-medium text-navy">Guardar DTE</p>
+                  <p className="mt-0.5 truncate text-[11px] text-slate">
+                    <span className="font-mono">{selected.fileName}</span> · Se solicitará la condición de pago.
                   </p>
                 </div>
-                <Button onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
-                  {saving ? 'Guardando…' : 'Guardar en servidor'}
+                <Button size="sm" onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
+                  {saving ? 'Guardando…' : 'Guardar DTE'}
                 </Button>
               </div>
             </Card>
@@ -254,20 +259,15 @@ function clasificarErrorGuardado(err: unknown): { message: string; duplicado: bo
 
 function EmptyState() {
   return (
-    <Card className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-[#f8fbff] text-navy">
-        <FileIcon className="h-7 w-7" />
+    <Card className="flex min-h-[240px] flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-[#f8fbff] text-navy">
+        <FileIcon className="h-6 w-6" />
       </span>
-      <h2 className="font-display text-[16px] font-semibold text-navy">Carga un DTE para comenzar</h2>
-      <p className="max-w-md text-[12px] leading-relaxed text-slate">
-        Selecciona archivos JSON o una carpeta completa en el panel izquierdo. Identificaremos el tipo de documento, lo
-        validaremos y generaremos su representación gráfica.
+      <h2 className="font-display text-[15px] font-semibold text-navy">Carga un DTE para comenzar</h2>
+      <p className="max-w-md text-[11.5px] leading-relaxed text-slate">
+        Selecciona archivos JSON o una carpeta. Validaremos la estructura y generaremos la representación gráfica.
       </p>
-      <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] text-slate-soft">
-        <span className="rounded-md border border-line px-2 py-1">DTE-01 · Factura</span>
-        <span className="rounded-md border border-line px-2 py-1">DTE-03 · CCF</span>
-        <span className="rounded-md border border-line px-2 py-1">DTE-05 · Nota de crédito</span>
-      </div>
+      <p className="mt-1 text-[10.5px] text-slate">Compatible con DTE-01, DTE-03 y DTE-05.</p>
     </Card>
   )
 }

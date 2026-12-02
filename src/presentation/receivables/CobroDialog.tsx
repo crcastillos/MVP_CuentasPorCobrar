@@ -138,7 +138,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
         </div>
         {admiteRetencion ? (
           <>
-            <Field label="¿Esta venta está sujeta a retención de renta?" htmlFor="cobro-retencion">
+            <Field label="¿Aplicar retención de renta en este cobro?" htmlFor="cobro-retencion">
               <select id="cobro-retencion" className={controlFinanciero} value={aplicarRetencion ? 'si' : 'no'}
                 onChange={(e) => {
                   const si = e.target.value === 'si'
