@@ -675,7 +675,7 @@ export function DteRegistrados() {
             </span>
             <p className="text-[12.5px] text-danger">{pdf.error}</p>
           </div>
-        ) : pdf.status === 'ready' && pdf.url && pdf.blob && document ? (
+        ) : pdf.status === 'ready' && pdf.estandar && pdf.institucional && document ? (
           <Suspense
             fallback={
               <div className="flex min-h-[320px] items-center justify-center">
@@ -684,8 +684,7 @@ export function DteRegistrados() {
             }
           >
             <PdfPreview
-              url={pdf.url}
-              blob={pdf.blob}
+              variants={{ estandar: pdf.estandar, institucional: pdf.institucional }}
               fileName={nombreArchivoPdf(document)}
               title="Vista del documento"
               subtitle="Documento guardado en tu cuenta"

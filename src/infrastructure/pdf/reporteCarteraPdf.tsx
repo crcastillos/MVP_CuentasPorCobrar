@@ -26,12 +26,11 @@ const estilos = StyleSheet.create({
 })
 
 const columnas = [
-  ['Documento', '23%'], ['Cliente', '19%'], ['Estado', '10%'], ['Total DTE', '8%'],
-  ['Abonos', '8%'], ['Retención aplicada', '8%'], ['Notas aplicadas', '8%'],
-  ['Retención en DTE', '8%'], ['Saldo', '8%'],
+  ['Documento', '24%'], ['Cliente', '20%'], ['Estado', '10%'], ['Total DTE', '8%'],
+  ['Abonos', '8%'], ['Retención aplicada', '11%'], ['Notas aplicadas', '10%'], ['Saldo', '9%'],
 ] as const
 
-const importes = (i: ImportesCartera) => [i.totalDte, i.abonos, i.retencionAplicada, i.notasAplicadas, i.retencionDte, i.saldo]
+const importes = (i: ImportesCartera) => [i.totalDte, i.abonos, i.retencionAplicada, i.notasAplicadas, i.saldo]
 
 export function generarReporteCarteraPdf(reporte: ReporteCartera): Promise<Blob> {
   const { filtros } = reporte
@@ -69,7 +68,6 @@ export function generarReporteCarteraPdf(reporte: ReporteCartera): Promise<Blob>
                   <Text style={estilos.detalle}>
                     Emite {fecha(d.fechaEmision)}{d.fechaVencimiento ? ` · Vence ${fecha(d.fechaVencimiento)}` : ''}
                   </Text>
-                  <Text style={estilos.detalle}>{d.emisor}</Text>
                 </View>
                 <View style={[estilos.celda, { width: columnas[1][1] }]}>
                   <Text>{d.cliente}</Text>
@@ -82,7 +80,7 @@ export function generarReporteCarteraPdf(reporte: ReporteCartera): Promise<Blob>
                 </View>
                 {importes(d.importes).map((valor, i) => (
                   <View key={columnas[i + 3][0]} style={[estilos.celda, { width: columnas[i + 3][1], textAlign: 'right' }]}>
-                    <Text style={i === 5 ? estilos.saldo : undefined}>{money(valor)}</Text>
+                    <Text style={i + 3 === columnas.length - 1 ? estilos.saldo : undefined}>{money(valor)}</Text>
                     {i === 1 && d.cantidadAbonos > 0 ? (
                       <Text style={estilos.detalle}>{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</Text>
                     ) : null}

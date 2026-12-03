@@ -21,6 +21,7 @@ internal sealed class CuentasPorCobrarConfiguration :
         });
         b.Property(x => x.Importe).HasPrecision(18, 2);
         b.Property(x => x.ZonaHoraria).HasMaxLength(100);
+        b.Property(x => x.CuentaOrigen).HasMaxLength(150);
         b.Property(x => x.Referencia).HasMaxLength(150);
         b.Property(x => x.OtroMedio).HasMaxLength(150);
         b.Property(x => x.Comentario).HasMaxLength(500);

@@ -13,12 +13,14 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from '../../ui/Icons'
+import type { PdfVariant } from '../hooks/useGeneratedPdf'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
+export type PdfPreviewVariant = 'estandar' | 'institucional'
+
 interface PdfPreviewProps {
-  url: string
-  blob: Blob
+  variants: Record<PdfPreviewVariant, PdfVariant>
   fileName: string
   title: string
   subtitle: string
@@ -28,7 +30,15 @@ const MIN_ZOOM = 0.6
 const MAX_ZOOM = 2.4
 const STEP = 0.2
 
-export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewProps) {
+const DISEÑOS: Array<{ id: PdfPreviewVariant; label: string }> = [
+  { id: 'institucional', label: 'Institucional' },
+  { id: 'estandar', label: 'Estándar' },
+]
+
+export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewProps) {
+  const [vista, setVista] = useState<PdfPreviewVariant>('institucional')
+  const activo = variants[vista]
+
   const [documento, setDocumento] = useState<pdfjs.PDFDocumentProxy | null>(null)
   const [pageCount, setPageCount] = useState(0)
   const [page, setPage] = useState(1)
@@ -48,7 +58,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
     setPage(1)
     setError(null)
 
-    const loadingTask = pdfjs.getDocument({ url })
+    const loadingTask = pdfjs.getDocument({ url: activo.url })
     loadingTask.promise
       .then((loaded) => {
         if (cancelled) return
@@ -63,7 +73,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
       cancelled = true
       loadingTask.destroy()
     }
-  }, [url])
+  }, [activo.url])
 
   useEffect(() => {
     const node = viewportRef.current
@@ -131,8 +141,12 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
     setZoom((current) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((current + delta) * 100) / 100)))
   }, [])
 
-  const descargar = useCallback(() => descargarBlob(blob, fileName), [blob, fileName])
-  const imprimir = useCallback(() => imprimirBlob(blob), [blob])
+  const descargar = useCallback((id: PdfPreviewVariant) => {
+    const nombre = id === 'institucional' ? fileName.replace(/\.pdf$/i, '-institucional.pdf') : fileName
+    descargarBlob(variants[id].blob, nombre)
+  }, [variants, fileName])
+
+  const imprimir = useCallback(() => imprimirBlob(activo.blob), [activo.blob])
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -148,6 +162,22 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
+            {DISEÑOS.map((diseno) => (
+              <button
+                key={diseno.id}
+                type="button"
+                aria-pressed={vista === diseno.id}
+                onClick={() => setVista(diseno.id)}
+                className={`h-7 rounded-md px-2 text-[11px] font-medium transition-colors ${
+                  vista === diseno.id ? 'bg-navy text-white' : 'text-slate hover:bg-navy/5'
+                }`}
+              >
+                {diseno.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center rounded-lg border border-line-strong bg-white">
             <IconButton
               label="Página anterior"
@@ -184,9 +214,26 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
             <PrintIcon className="h-4 w-4" />
             <span className="hidden sm:inline">Imprimir</span>
           </Button>
-          <Button size="sm" onClick={descargar} className="h-8">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => descargar('estandar')}
+            className="h-8"
+            aria-label="Descargar PDF estándar"
+            title="Descargar PDF estándar"
+          >
             <DownloadIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Descargar PDF</span>
+            <span className="hidden md:inline">Estándar</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => descargar('institucional')}
+            className="h-8"
+            aria-label="Descargar PDF institucional"
+            title="Descargar PDF institucional"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            <span className="hidden md:inline">Institucional</span>
           </Button>
         </div>
       </div>

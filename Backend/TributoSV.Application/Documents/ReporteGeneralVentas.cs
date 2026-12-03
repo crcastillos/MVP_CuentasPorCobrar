@@ -41,6 +41,7 @@ public sealed record GrupoReporteGeneral(long EmisorId, string Emisor, string? N
     public decimal? IngresosNetos => IngresosAntesDeNotas - Devoluciones;
     public decimal? IvaNeto => IvaVentas - IvaNotas;
     public decimal? IvaPorPagar => IvaNeto;
+    public decimal SaldoAntesDeRetenciones => TotalPagarDte - CobradoAlCorte - NotasAplicadasAlSaldo;
 }
 
 public sealed record ReporteGeneralVentasDto(FiltrosResumenVentas Filtros, DateOnly FechaCorte,

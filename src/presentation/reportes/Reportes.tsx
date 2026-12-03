@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
-import { horaCapturada } from '../../domain/payments/fechaCobro'
 import { ApiError } from '../../infrastructure/http/client'
 import { listDocuments, type DocumentListItem } from '../../infrastructure/http/dte'
 import { descargarReporteExcel, obtenerReporteVenta } from '../../infrastructure/http/reportes'
@@ -14,6 +13,7 @@ import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
+import { ListaAbonos } from './ListaAbonos'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
 
 const ReporteGeneralModal = lazy(() => import('./ReporteGeneralModal').then((modulo) => ({ default: modulo.ReporteGeneralModal })))
@@ -276,26 +276,7 @@ function VistaReporte({ id }: { id: number }) {
       </dl>
       <section className="space-y-2 border-t border-line pt-2.5">
         <h3 className="font-display text-[12.5px] font-semibold text-navy">Abonos y pagos</h3>
-        {reporte.cobros.length === 0 ? <p className="text-[11.5px] text-slate">Sin abonos ni pagos registrados.</p> : (
-          <ul className="max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line">
-            {reporte.cobros.map((cobro) => (
-              <li key={cobro.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="break-words text-[12px] font-medium text-ink">{cobro.otroMedio ?? cobro.forma}</p>
-                  <p className="text-[10.5px] text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}</p>
-                  {cobro.banco || cobro.referencia ? <p className="break-words text-[10.5px] text-slate">
-                    {[cobro.banco, cobro.referencia ? `Ref. ${cobro.referencia}` : null].filter(Boolean).join(' · ')}
-                  </p> : null}
-                  {cobro.comentario ? <p className="break-words text-[10.5px] text-slate">{cobro.comentario}</p> : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  {cobro.anulado ? <Badge tone="danger">Anulado</Badge> : null}
-                  <p className="text-[12px] font-medium tabular-nums text-navy">{monto(cobro.importe, moneda)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ListaAbonos cobros={reporte.cobros} moneda={moneda} />
       </section>
       <div className="flex flex-wrap gap-1.5">
         <Button size="sm" disabled={descarga !== null} onClick={() => void descargar('xlsx')}>

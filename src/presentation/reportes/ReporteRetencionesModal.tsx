@@ -1,7 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
-import { retencionDocumento, type ItemRetencion } from '../../infrastructure/http/cobros'
 import {
   descargarReporteRetencionesExcel, obtenerReporteRetenciones,
   type DteRetenidoReporte, type FiltrosReporteGeneral, type ReporteRetenciones,
@@ -14,16 +13,30 @@ import { Button } from '../ui/Button'
 import { CollapsibleSection } from '../ui/Layout'
 import { FormDialog } from '../ui/FormDialog'
 import { DownloadIcon } from '../ui/Icons'
+import { DetalleRetencionModal } from './DetalleRetencionModal'
 import { FiltrosPeriodoReporte } from './FiltrosPeriodoReporte'
+
+type VerDetalle = (dte: DteRetenidoReporte, origen: HTMLButtonElement) => void
 
 export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
   const [filtros, setFiltros] = useState<FiltrosReporteGeneral>(() => ({ ...getMonthRange(), ambiente: '01' }))
   const [consulta, setConsulta] = useState(0)
-  const [detalle, setDetalle] = useState<DetalleRetencion | null>(null)
+  const [detalle, setDetalle] = useState<DteRetenidoReporte | null>(null)
+  const origenDetalle = useRef<HTMLButtonElement | null>(null)
+  const verDetalle: VerDetalle = (dte, origen) => {
+    origenDetalle.current = origen
+    setDetalle(dte)
+  }
+
+  function cerrarDetalle() {
+    setDetalle(null)
+    window.requestAnimationFrame(() => origenDetalle.current?.focus({ preventScroll: true }))
+  }
+
   return (
     <>
-      <FormDialog open title="DTE con retenciones de renta" size="xl" onClose={() => detalle ? setDetalle(null) : cerrar()}
-        footer={<Button variant="secondary" onClick={() => detalle ? setDetalle(null) : cerrar()}>Cerrar</Button>}>
+      <FormDialog open title="DTE con retenciones de renta" size="xl" onClose={cerrar} suspended={detalle !== null}
+        footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
         <div className="space-y-2.5">
           <CollapsibleSection
             title="Filtros del período"
@@ -35,24 +48,17 @@ export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
               setConsulta((valor) => valor + 1)
             }} />
           </CollapsibleSection>
-          <ResultadoRetenciones key={consulta} filtros={filtros} verDetalle={setDetalle} />
+          <ResultadoRetenciones key={consulta} filtros={filtros} verDetalle={verDetalle} />
         </div>
       </FormDialog>
-      {detalle ? <DetalleRetencionModal detalle={detalle} cerrar={() => setDetalle(null)} /> : null}
+      {detalle ? <DetalleRetencionModal dte={detalle} cerrar={cerrarDetalle} /> : null}
     </>
   )
 }
 
-interface DetalleRetencion {
-  dte: DteRetenidoReporte
-  cargando: boolean
-  items?: ItemRetencion[]
-  error?: string
-}
-
 function ResultadoRetenciones({ filtros, verDetalle }: {
   filtros: FiltrosReporteGeneral
-  verDetalle: (detalle: DetalleRetencion) => void
+  verDetalle: VerDetalle
 }) {
   const leer = useCallback((signal: AbortSignal) => obtenerReporteRetenciones(filtros, signal), [filtros])
   const consulta = useLecturaFinanciera(leer)
@@ -129,7 +135,7 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
 
 function ListaRetenciones({ documentos, verDetalle }: {
   documentos: DteRetenidoReporte[]
-  verDetalle: (detalle: DetalleRetencion) => void
+  verDetalle: VerDetalle
 }) {
   const [pagina, setPagina] = useState(1)
   const [tamano, setTamano] = useState(10)
@@ -153,7 +159,7 @@ function ListaRetenciones({ documentos, verDetalle }: {
             <dl className="min-w-0 sm:text-right">
               <dt className="text-xs text-slate">Retención</dt>
               <dd>
-                <button type="button" onClick={() => void cargarDetalleRetencion(dte, verDetalle)}
+                <button type="button" aria-haspopup="dialog" onClick={(evento) => verDetalle(dte, evento.currentTarget)}
                   className="break-words rounded font-display text-base font-semibold tabular-nums text-navy underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-sky">
                   {monto(dte.retencion, dte.moneda)}
                 </button>
@@ -165,67 +171,5 @@ function ListaRetenciones({ documentos, verDetalle }: {
       {documentos.length > 10 ? <Pagination page={pagina} pageSize={tamano} total={documentos.length}
         onPageChange={setPagina} onPageSizeChange={(valor) => { setTamano(valor); setPagina(1) }} /> : null}
     </div>
-  )
-}
-
-async function cargarDetalleRetencion(dte: DteRetenidoReporte, verDetalle: (detalle: DetalleRetencion) => void) {
-  verDetalle({ dte, cargando: true })
-  try {
-    const consulta = await retencionDocumento(dte.documentoId)
-    const seleccion = new Set(consulta.seleccion)
-    const items = consulta.items.filter((item) => seleccion.has(item.id) && item.importe !== null)
-    verDetalle({ dte, cargando: false, items })
-  } catch {
-    verDetalle({ dte, cargando: false, error: 'No se pudo cargar el detalle de la retención.' })
-  }
-}
-
-function DetalleRetencionModal({ detalle, cerrar }: { detalle: DetalleRetencion; cerrar: () => void }) {
-  return (
-    <FormDialog open title="Detalle de retención" subtitle={detalle.dte.cliente}
-      size="lg" onClose={cerrar} footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
-      <div className="space-y-3">
-        <dl className="grid gap-2 rounded-xl bg-mist px-3 py-2.5 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Fecha de emisión</dt>
-            <dd className="mt-0.5 text-xs font-medium text-ink">{formatIsoDateShort(detalle.dte.fechaEmision)}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Código de generación</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{detalle.dte.codigoGeneracion || 'No consta'}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Número de control</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{detalle.dte.numeroControl}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{detalle.dte.selloRecibido || 'No consta'}</dd></div>
-        </dl>
-        {detalle.cargando ? <p role="status" className="text-sm text-slate">Consultando detalle…</p>
-          : detalle.error ? <p role="alert" className="text-sm text-danger">{detalle.error}</p>
-            : <>
-              <div className="overflow-hidden rounded-xl border border-line">
-                <div className="max-h-[min(55vh,28rem)] overflow-y-auto">
-                  <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto] gap-3 bg-navy px-3 py-2 text-xs font-semibold text-white sm:grid-cols-[minmax(0,1fr)_9rem_8rem]">
-                    <span>Ítem</span><span className="hidden sm:block sm:text-right">Base de retención</span>
-                    <span className="text-right">Retención</span>
-                  </div>
-                  <ul className="divide-y divide-line">
-                    {detalle.items?.map((item) => (
-                      <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_9rem_8rem] sm:items-center sm:gap-3">
-                        <div className="min-w-0">
-                          <p className="text-xs text-slate">Ítem {item.numero}</p>
-                          <p className="break-words text-sm font-medium text-ink">{item.descripcion}</p>
-                          <p className="text-xs text-slate sm:hidden">Base de retención {monto(item.base ?? 0, detalle.dte.moneda)}</p>
-                        </div>
-                        <span className="hidden text-right text-sm tabular-nums text-ink sm:block">{monto(item.base ?? 0, detalle.dte.moneda)}</span>
-                        <span className="text-right font-display text-sm font-semibold tabular-nums text-navy">{monto(item.importe ?? 0, detalle.dte.moneda)}</span>
-                      </li>
-                    ))}
-                    {detalle.items?.length === 0 ? <li className="px-3 py-3 text-sm text-slate">No hay ítems asociados a esta retención.</li> : null}
-                  </ul>
-                </div>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-mist px-3 py-2 font-semibold text-navy">
-                <span>Retención total</span>
-                <span className="font-display tabular-nums">{monto(detalle.dte.retencion, detalle.dte.moneda)}</span>
-              </div>
-            </>}
-      </div>
-    </FormDialog>
   )
 }

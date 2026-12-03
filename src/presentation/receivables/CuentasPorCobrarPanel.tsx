@@ -173,6 +173,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
                   <p className="text-sm font-semibold text-ink">{monto(cobro.importe, moneda)} · {cobro.formaNombre}</p>
                   <p className="break-words text-xs text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
                     {cobro.institucionBancaria ? ` · ${cobro.institucionBancaria}` : ''}
+                    {cobro.cuentaOrigen ? ` · Cuenta origen ${cobro.cuentaOrigen}` : ''}
                     {cobro.referencia ? ` · Referencia ${cobro.referencia}` : ''}
                     {cobro.otroMedio ? ` · ${cobro.otroMedio}` : ''}</p>
                   {cobro.comentario ? <p className="break-words text-xs text-slate">{cobro.comentario}</p> : null}

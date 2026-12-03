@@ -18,6 +18,7 @@ interface UploadPanelProps {
   isReading: boolean
   selectedName: string | null
   savingName?: string | null
+  storedCodes: ReadonlySet<string>
   onFiles: (files: File[]) => void
   onSelect: (fileName: string) => void
   onSaveEntry?: (fileName: string) => void
@@ -25,7 +26,7 @@ interface UploadPanelProps {
   onClear: () => void
 }
 
-const toCardData = (entry: DteFileEntry): DteCardData => ({
+const toCardData = (entry: DteFileEntry, storedCodes: ReadonlySet<string>): DteCardData => ({
   id: entry.fileName,
   tipoDte: entry.document?.identificacion.tipoDte ?? '',
   version: entry.document?.identificacion.version,
@@ -33,6 +34,9 @@ const toCardData = (entry: DteFileEntry): DteCardData => ({
   cliente: entry.document?.receptor.nombre ?? '',
   importe: entry.document?.resumen.totalPagar ?? null,
   nota: entry.error ?? undefined,
+  alreadyStored: entry.document
+    ? storedCodes.has(entry.document.identificacion.codigoGeneracion)
+    : false,
 })
 
 interface DirEntry {
@@ -60,6 +64,7 @@ export function UploadPanel({
   isReading,
   selectedName,
   savingName,
+  storedCodes,
   onFiles,
   onSelect,
   onSaveEntry,
@@ -77,7 +82,7 @@ export function UploadPanel({
 
   const total = entries.length
   const start = (page - 1) * pageSize
-  const cardData = entries.slice(start, start + pageSize).map(toCardData)
+  const cardData = entries.slice(start, start + pageSize).map((entry) => toCardData(entry, storedCodes))
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()

@@ -33,6 +33,7 @@ export interface Cobro {
   formaNombre: string
   institucionBancariaId: number | null
   institucionBancaria: string | null
+  cuentaOrigen: string | null
   importe: number
   fechaUtc: string
   desfaseMinutos: number
@@ -47,6 +48,7 @@ export interface Cobro {
   banco: FormaCobro['banco']
   referenciaObligatoria: boolean
   otroMedioObligatorio: boolean
+  cuentaOrigenObligatoria: boolean
 }
 
 export interface FormaCobro {
@@ -57,6 +59,7 @@ export interface FormaCobro {
   banco: 'noAplica' | 'opcional' | 'obligatorio'
   referenciaObligatoria: boolean
   otroMedioObligatorio: boolean
+  cuentaOrigenObligatoria: boolean
 }
 
 export interface BancoCobro {
@@ -125,6 +128,7 @@ export interface ResultadoFinanciero { resumen: ResumenFinanciero; cobroId: numb
 export interface GuardarCobro {
   formaPagoId: number
   institucionBancariaId: number | null
+  cuentaOrigen: string | null
   importe: number
   fecha: string
   zonaHoraria: string

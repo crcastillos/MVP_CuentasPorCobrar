@@ -68,6 +68,21 @@ export function getDocumentJson(id: number, signal?: AbortSignal): Promise<unkno
   return apiFetch<unknown>(`/api/dte/${id}/json`, {}, signal)
 }
 
+export interface ExistenciasDocumentos {
+  existentes: string[]
+}
+
+/**
+ * Consulta cuáles códigos de generación ya están almacenados en el servidor.
+ * Permite ocultar la acción de guardar antes de intentar la carga.
+ */
+export function checkDocumentsExist(codigosGeneracion: string[], signal?: AbortSignal): Promise<ExistenciasDocumentos> {
+  return apiFetch<ExistenciasDocumentos>('/api/dte/existencias', {
+    method: 'POST',
+    body: JSON.stringify({ codigosGeneracion }),
+  }, signal)
+}
+
 export interface DocumentoGuardado {
   id: number
   tipoDte: string

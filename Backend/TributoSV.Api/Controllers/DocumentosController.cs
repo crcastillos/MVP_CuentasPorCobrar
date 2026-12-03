@@ -85,6 +85,16 @@ public class DocumentosController : ControllerBase
         return Ok(await _documentService.ListAsync(usuarioId, query, ct));
     }
 
+    [HttpPost("existencias")]
+    public async Task<ActionResult<ExistenciasDocumentosDto>> Existencias(
+        [FromBody] VerificarExistenciasRequest request,
+        CancellationToken ct)
+    {
+        var existentes = await _documentService.ExistentesAsync(
+            request.CodigosGeneracion ?? Array.Empty<string>(), ct);
+        return Ok(new ExistenciasDocumentosDto(existentes));
+    }
+
     [HttpGet("{id:long}")]
     public async Task<ActionResult<DocumentoDetalleDto>> Get(long id, CancellationToken ct)
     {

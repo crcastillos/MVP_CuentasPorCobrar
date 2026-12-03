@@ -1,0 +1,108 @@
+import type { ComponentType, SVGProps } from 'react'
+import { CartIcon, CashIcon, ChevronRightIcon, GearIcon } from '../ui/Icons'
+import { PageHeader } from '../ui/Layout'
+
+type VistaModulo = 'cobros' | 'configuraciones'
+
+interface Modulo {
+  id: VistaModulo | 'compras'
+  titulo: string
+  descripcion: string
+  Icono: ComponentType<SVGProps<SVGSVGElement>>
+  acento: 'navy' | 'sky' | 'neutral'
+}
+
+const modulos: Modulo[] = [
+  {
+    id: 'cobros',
+    titulo: 'Cuentas por cobrar',
+    descripcion: 'Registra DTE, consulta saldos, cobros, retenciones, notas de crédito y genera reportes.',
+    Icono: CashIcon,
+    acento: 'navy',
+  },
+  {
+    id: 'compras',
+    titulo: 'Compras',
+    descripcion: 'Registro de compras.',
+    Icono: CartIcon,
+    acento: 'neutral',
+  },
+  {
+    id: 'configuraciones',
+    titulo: 'Configuraciones',
+    descripcion: 'Formas de pago e instituciones bancarias disponibles para toda la aplicación.',
+    Icono: GearIcon,
+    acento: 'sky',
+  },
+]
+
+const acentosIcono: Record<Modulo['acento'], string> = {
+  navy: 'bg-navy/8 text-navy',
+  sky: 'bg-sky-soft text-[#085d8e]',
+  neutral: 'bg-[#f4f7fb] text-slate',
+}
+
+const acentosEnlace: Record<Modulo['acento'], string> = {
+  navy: 'text-navy',
+  sky: 'text-sky',
+  neutral: 'text-slate',
+}
+
+export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void }) {
+  return (
+    <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <PageHeader
+        eyebrow="Menú principal"
+        title="¿Qué deseas gestionar hoy?"
+        description="Selecciona un módulo para comenzar a trabajar."
+      />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {modulos.map((modulo) => {
+          const disponible = modulo.id !== 'compras'
+          const Icono = modulo.Icono
+          return (
+            <button
+              key={modulo.id}
+              type="button"
+              aria-label={modulo.titulo}
+              aria-describedby={`menu-modulo-${modulo.id}-descripcion`}
+              disabled={!disponible}
+              onClick={() => {
+                if (modulo.id !== 'compras') onSelect(modulo.id)
+              }}
+              className={`group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors focus-visible:outline-2 focus-visible:outline-navy ${
+                disponible
+                  ? 'hover:border-navy/40 hover:bg-[#f8fbff]'
+                  : 'cursor-not-allowed opacity-70'
+              }`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-display text-[16px] font-semibold leading-tight text-navy">
+                  {modulo.titulo}
+                </span>
+                <span
+                  id={`menu-modulo-${modulo.id}-descripcion`}
+                  className="mt-1.5 block text-[12px] leading-relaxed text-slate"
+                >
+                  {modulo.descripcion}
+                </span>
+                {disponible ? (
+                  <span className={`mt-3 inline-flex items-center gap-1 text-[12px] font-medium ${acentosEnlace[modulo.acento]} group-hover:underline`}>
+                    Entrar
+                    <ChevronRightIcon className="h-3.5 w-3.5" />
+                  </span>
+                ) : null}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${acentosIcono[modulo.acento]}`}
+              >
+                <Icono className="h-6 w-6" />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </main>
+  )
+}

@@ -1,7 +1,8 @@
 namespace TributoSV.Domain.Payments;
 
 public sealed record ReglaFormaCobro(
-    string Codigo, string Nombre, string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio = false);
+    string Codigo, string Nombre, string Banco, bool ReferenciaObligatoria,
+    bool OtroMedioObligatorio = false, bool CuentaOrigenObligatoria = false);
 
 public static class FormasCobro
 {
@@ -16,7 +17,7 @@ public static class FormasCobro
             new("02", "Tarjeta Débito", Opcional, true),
             new("03", "Tarjeta Crédito", Opcional, true),
             new("04", "Cheque", Obligatorio, true),
-            new("05", "Transferencia-Depósito Bancario", Obligatorio, true),
+            new("05", "Transferencia-Depósito Bancario", Obligatorio, true, false, true),
             new("08", "Dinero electrónico", Opcional, true),
             new("09", "Monedero electrónico", Opcional, true),
             new("11", "Bitcoin", NoAplica, true),

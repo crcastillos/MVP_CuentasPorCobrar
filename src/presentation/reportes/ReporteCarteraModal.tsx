@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useRef, useState } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
 import {
@@ -12,9 +12,13 @@ import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanz
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
-import { DownloadIcon } from '../ui/Icons'
+import { ChevronRightIcon, DownloadIcon } from '../ui/Icons'
+import { DetalleAbonosModal } from './DetalleAbonosModal'
+import { DetalleRetencionModal } from './DetalleRetencionModal'
 
-const columnas = ['Total DTE', 'Abonos', 'Retención aplicada', 'Notas aplicadas', 'Retención en DTE', 'Saldo']
+const columnas = ['Total DTE', 'Abonos', 'Retención aplicada', 'Notas aplicadas', 'Saldo']
+type TipoDetalle = 'abonos' | 'retencion'
+type AbrirDetalle = (tipo: TipoDetalle, documento: DocumentoCartera, origen: HTMLButtonElement) => void
 const control = 'h-8 w-full min-w-0 rounded-lg border border-line bg-white px-2 text-xs text-ink'
 const filtrosIniciales = (): FiltrosReporteCartera => ({
   ...getMonthRange(), ambiente: '01', estado: 'CON_SALDO',
@@ -23,16 +27,47 @@ const filtrosIniciales = (): FiltrosReporteCartera => ({
 export function ReporteCarteraModal({ cerrar }: { cerrar: () => void }) {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [revision, setRevision] = useState(0)
+  const [detalle, setDetalle] = useState<{ tipo: TipoDetalle; documento: DocumentoCartera } | null>(null)
+  const origenDetalle = useRef<HTMLButtonElement | null>(null)
+  const leer = useCallback(async (signal: AbortSignal) => ({
+    consulta: filtros,
+    reporte: await obtenerReporteCartera(filtros, signal),
+  }), [filtros])
+  const consulta = useLecturaFinanciera(leer)
+  const reporte = consulta.data?.consulta === filtros ? consulta.data.reporte : undefined
+  const emisores = [...new Set(reporte?.documentos.map((documento) => documento.emisor).filter(Boolean))]
+  const subtitulo = emisores.length
+    ? `${emisores.length > 1 ? 'Emisores' : 'Emisor'}: ${emisores.join(' · ')}`
+    : undefined
+  const abrirDetalle: AbrirDetalle = (tipo, documento, origen) => {
+    origenDetalle.current = origen
+    setDetalle({ tipo, documento })
+  }
+
+  function cerrarDetalle() {
+    setDetalle(null)
+    window.requestAnimationFrame(() => origenDetalle.current?.focus({ preventScroll: true }))
+  }
+
   return (
-    <FormDialog open title="Cuentas por cobrar" size="xl" onClose={cerrar}>
-      <div className="space-y-3">
-        <FiltrosCartera iniciales={filtros} aplicar={(nuevos) => {
-          setFiltros(nuevos)
-          setRevision((actual) => actual + 1)
-        }} />
-        <ResultadosCartera key={revision} filtros={filtros} />
-      </div>
-    </FormDialog>
+    <>
+      <FormDialog open title="Cuentas por cobrar" subtitle={subtitulo} size="xl" onClose={cerrar} suspended={detalle !== null}>
+        <div className="space-y-3">
+          <FiltrosCartera iniciales={filtros} aplicar={(nuevos) => {
+            setFiltros(nuevos)
+            setRevision((actual) => actual + 1)
+          }} />
+          <ResultadosCartera key={revision} reporte={reporte} errorConsulta={consulta.error}
+            recargar={consulta.recargar} abrirDetalle={abrirDetalle} />
+        </div>
+      </FormDialog>
+      {detalle?.tipo === 'abonos' ? (
+        <DetalleAbonosModal documentoId={detalle.documento.id} numeroControl={detalle.documento.numeroControl}
+          cliente={detalle.documento.cliente} cerrar={cerrarDetalle} />
+      ) : detalle?.tipo === 'retencion' ? (
+        <DetalleRetencionModal dte={{ ...detalle.documento, documentoId: detalle.documento.id }} cerrar={cerrarDetalle} />
+      ) : null}
+    </>
   )
 }
 
@@ -104,12 +139,14 @@ function FiltroPresencia({ id, label, valor, cambiar }: {
   )
 }
 
-function ResultadosCartera({ filtros }: { filtros: FiltrosReporteCartera }) {
-  const leer = useCallback((signal: AbortSignal) => obtenerReporteCartera(filtros, signal), [filtros])
-  const consulta = useLecturaFinanciera(leer)
+function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
+  reporte: ReporteCartera | undefined
+  errorConsulta: string | undefined
+  recargar: () => void
+  abrirDetalle: AbrirDetalle
+}) {
   const [descarga, setDescarga] = useState<'xlsx' | 'pdf' | null>(null)
   const [error, setError] = useState<string>()
-  const reporte = consulta.data
 
   async function descargar(datos: ReporteCartera, formato: 'xlsx' | 'pdf') {
     setDescarga(formato)
@@ -119,17 +156,17 @@ function ResultadosCartera({ filtros }: { filtros: FiltrosReporteCartera }) {
         : await (await import('../../infrastructure/pdf/reporteCarteraPdf')).generarReporteCarteraPdf(datos)
       descargarBlob(archivo, `Cuentas-por-cobrar-${datos.filtros.desde}_${datos.filtros.hasta}.${formato}`)
     } catch (causa) {
-      if (causa instanceof ApiError && causa.codigo === 'REPORTE_ACTUALIZADO') consulta.recargar()
+      if (causa instanceof ApiError && causa.codigo === 'REPORTE_ACTUALIZADO') recargar()
       setError(mensajeError(causa))
     } finally {
       setDescarga(null)
     }
   }
 
-  if (consulta.error) return (
+  if (errorConsulta) return (
     <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-danger" role="alert">{consulta.error}</p>
-      <Button size="sm" variant="secondary" onClick={consulta.recargar}>Reintentar</Button>
+      <p className="text-sm text-danger" role="alert">{errorConsulta}</p>
+      <Button size="sm" variant="secondary" onClick={recargar}>Reintentar</Button>
     </div>
   )
   if (!reporte) return <p role="status" className="text-sm text-slate">Consultando cuentas por cobrar…</p>
@@ -157,7 +194,7 @@ function ResultadosCartera({ filtros }: { filtros: FiltrosReporteCartera }) {
           <div className="font-semibold"><dt className="sr-only">Moneda</dt><dd>{moneda}</dd></div>
           {[...valores(importes), saldoVencido].map((valor, i) => {
             const nombre = columnas[i] ?? 'Saldo vencido'
-            return <div key={nombre} className={i >= 5 ? 'font-semibold' : undefined}>
+            return <div key={nombre} className={i >= columnas.length - 1 ? 'font-semibold' : undefined}>
               <dt className="mr-1 inline text-slate">{nombre}</dt>
               <dd className="inline tabular-nums">{monto(valor, moneda)}</dd>
             </div>
@@ -167,58 +204,117 @@ function ResultadosCartera({ filtros }: { filtros: FiltrosReporteCartera }) {
       <p className="text-[11px] text-slate">{reporte.alcance}</p>
       {reporte.documentos.length === 0
         ? <p className="rounded-lg bg-mist p-3 text-sm text-slate">No hay documentos que coincidan con los filtros.</p>
-        : <TablaCartera key={reporte.version} documentos={reporte.documentos} />}
+        : <TablaCartera key={reporte.version} documentos={reporte.documentos} abrirDetalle={abrirDetalle} />}
     </section>
   )
 }
 
 function valores(i: DocumentoCartera['importes']) {
-  return [i.totalDte, i.abonos, i.retencionAplicada, i.notasAplicadas, i.retencionDte, i.saldo]
+  return [i.totalDte, i.abonos, i.retencionAplicada, i.notasAplicadas, i.saldo]
 }
 
-function TablaCartera({ documentos }: { documentos: DocumentoCartera[] }) {
+function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCartera[]; abrirDetalle: AbrirDetalle }) {
   const [pagina, setPagina] = useState(1)
   const [tamano, setTamano] = useState(10)
+  const [expandido, setExpandido] = useState(false)
   const inicio = (pagina - 1) * tamano
+
+  function renderValor(tipo: 'abonos' | 'retencion' | null, documento: DocumentoCartera, valor: number) {
+    const importe = monto(valor, documento.moneda)
+    if (!tipo) return <span className="whitespace-nowrap">{importe}</span>
+    const etiqueta = tipo === 'abonos' ? 'abonos' : 'retención aplicada'
+    return (
+      <button type="button" aria-haspopup="dialog"
+        aria-label={`Ver ${etiqueta} de ${documento.numeroControl} · ${importe}`}
+        className="cursor-pointer whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-sky focus-visible:outline-sky"
+        onClick={(evento) => abrirDetalle(tipo, documento, evento.currentTarget)}>{importe}</button>
+    )
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <div role="region" aria-label="Detalle de cuentas por cobrar" tabIndex={0} className="overflow-x-auto">
-        <table className="w-full min-w-[910px] text-left text-xs">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-[#f8fbff] px-2 py-1.5 lg:hidden">
+        <span className="text-[11px] text-slate">Vista compacta</span>
+        <Button size="sm" variant="secondary" aria-expanded={expandido}
+          aria-label={expandido ? 'Ocultar columnas adicionales' : 'Mostrar columnas adicionales'}
+          onClick={() => setExpandido((valor) => !valor)}>
+          <ChevronRightIcon className={`h-4 w-4 transition-transform ${expandido ? 'rotate-90' : ''}`} />
+          {expandido ? 'Ocultar columnas' : 'Mostrar columnas'}
+        </Button>
+      </div>
+      <div role="region" aria-label="Detalle de cuentas por cobrar">
+        <table className="w-full text-left text-xs">
           <thead className="bg-navy text-white">
             <tr>
               {['Documento', 'Cliente', 'Estado', ...columnas].map((titulo, i) => (
-                <th key={titulo} scope="col" className={`px-2 py-2 font-semibold ${i >= 3 ? 'text-right' : ''}`}>{titulo}</th>
+                <th key={titulo} scope="col"
+                  className={`px-2 py-2 font-semibold ${i >= 3 ? 'text-right' : ''} ${i >= 2 && i <= 6 ? 'hidden lg:table-cell' : ''}`}>
+                  {titulo}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {documentos.slice(inicio, inicio + tamano).map((d) => (
-              <tr key={d.id} className="align-top even:bg-mist">
-                <th scope="row" className="px-2 py-2 font-medium">
-                  <span className="block break-all font-mono text-[11px] text-navy">{d.numeroControl}</span>
-                  <span className="block text-[11px] font-normal text-slate">
-                    Emite {fecha(d.fechaEmision)}{d.fechaVencimiento ? ` · Vence ${fecha(d.fechaVencimiento)}` : ''}
-                  </span>
-                  <span className="block text-[11px] font-normal text-slate">{d.emisor}</span>
-                </th>
-                <td className="min-w-28 px-2 py-2">
-                  {d.cliente}
-                  {d.identificacionCliente ? <span className="block text-[11px] text-slate">{d.identificacionCliente}</span> : null}
-                </td>
-                <td className="px-2 py-2">
-                  {d.estadoTexto}<span className="block text-[11px] text-slate">{d.condicionTexto}</span>
-                  {d.diasVencido > 0 ? <span className="block text-[11px] font-medium text-danger">{d.diasVencido} d de mora</span> : null}
-                </td>
-                {valores(d.importes).map((valor, i) => (
-                  <td key={columnas[i]} className={`px-2 py-2 text-right tabular-nums ${i === 5 ? 'font-semibold text-navy' : ''}`}>
-                    <span className="whitespace-nowrap">{monto(valor, d.moneda)}</span>
-                    {i === 1 && d.cantidadAbonos > 0 ? (
-                      <span className="block text-[10px] text-slate">{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</span>
-                    ) : null}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {documentos.slice(inicio, inicio + tamano).map((d, index) => {
+              const alterno = index % 2 === 1
+              return (
+                <Fragment key={d.id}>
+                  <tr className={`align-top ${alterno ? 'bg-mist' : ''}`}>
+                    <th scope="row" className="px-2 py-2 font-medium">
+                      <span className="block break-all font-mono text-[11px] text-navy">{d.numeroControl}</span>
+                      <span className="block text-[11px] font-normal text-slate">
+                        Emite {fecha(d.fechaEmision)}{d.fechaVencimiento ? ` · Vence ${fecha(d.fechaVencimiento)}` : ''}
+                      </span>
+                    </th>
+                    <td className="break-words px-2 py-2">
+                      {d.cliente}
+                      {d.identificacionCliente ? <span className="block break-words text-[11px] text-slate">{d.identificacionCliente}</span> : null}
+                    </td>
+                    <td className="hidden px-2 py-2 lg:table-cell">
+                      {d.estadoTexto}<span className="block text-[11px] text-slate">{d.condicionTexto}</span>
+                      {d.diasVencido > 0 ? <span className="block text-[11px] font-medium text-danger">{d.diasVencido} d de mora</span> : null}
+                    </td>
+                    {valores(d.importes).map((valor, i) => (
+                      <td key={columnas[i]}
+                        className={`px-2 py-2 text-right tabular-nums ${i === columnas.length - 1 ? 'font-semibold text-navy' : ''} ${i <= 3 ? 'hidden lg:table-cell' : ''}`}>
+                        {renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor)}
+                        {i === 1 && d.cantidadAbonos > 0 ? (
+                          <span className="block text-[10px] text-slate">{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</span>
+                        ) : null}
+                      </td>
+                    ))}
+                  </tr>
+                  {expandido ? (
+                    <tr className={`lg:hidden ${alterno ? 'bg-mist' : ''}`}>
+                      <td colSpan={3} className="px-2 pb-2 pt-1">
+                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                          <div>
+                            <dt className="text-slate">Estado</dt>
+                            <dd>{d.estadoTexto}{d.condicionTexto ? ` · ${d.condicionTexto}` : ''}{d.diasVencido > 0 ? ` · ${d.diasVencido} d de mora` : ''}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate">Total DTE</dt>
+                            <dd className="tabular-nums">{monto(d.importes.totalDte, d.moneda)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate">Abonos</dt>
+                            <dd>{renderValor('abonos', d, d.importes.abonos)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate">Retención aplicada</dt>
+                            <dd>{renderValor('retencion', d, d.importes.retencionAplicada)}</dd>
+                          </div>
+                          <div>
+                            <dt className="text-slate">Notas aplicadas</dt>
+                            <dd className="tabular-nums">{monto(d.importes.notasAplicadas, d.moneda)}</dd>
+                          </div>
+                        </dl>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>

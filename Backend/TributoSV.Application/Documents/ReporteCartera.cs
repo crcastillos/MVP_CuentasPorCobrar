@@ -18,7 +18,7 @@ public sealed record ImportesCarteraDto(decimal TotalDte, decimal Abonos, decima
     public decimal Saldo => ReglasFinancieras.Saldo(TotalDte, Abonos, RetencionAplicada, NotasAplicadas);
 }
 
-public sealed record DocumentoCarteraDto(long Id, string NumeroControl, string Emisor, string Cliente,
+public sealed record DocumentoCarteraDto(long Id, string NumeroControl, string CodigoGeneracion, string? SelloRecibido, string Emisor, string Cliente,
     string? IdentificacionCliente, DateOnly FechaEmision, DateOnly? FechaVencimiento, string? CondicionPago,
     string Estado, int DiasVencido, string Moneda, int CantidadAbonos, ImportesCarteraDto Importes)
 {
@@ -52,7 +52,7 @@ public sealed record ReporteCarteraDto(FiltrosReporteCartera Filtros, DateOnly F
         "LIQUIDADO" => "Liquidada",
         _ => "Todos",
     };
-    public string Alcance => "El rango filtra por emisión. Saldo = total DTE (con IVA cuando aplica) menos abonos, retenciones y notas de crédito vigentes. La retención declarada en el DTE es informativa.";
+    public string Alcance => "El rango filtra por emisión. Saldo = total DTE (con IVA cuando aplica) menos abonos, retenciones aplicadas y notas de crédito vigentes.";
     public string ResumenFiltros => string.Join(" · ", new[]
     {
         Ambiente, EstadoConsultado,
@@ -81,7 +81,7 @@ public sealed partial class CuentasPorCobrarService
 
         var filas = await consulta.OrderByDescending(d => d.FechaEmision).ThenByDescending(d => d.Id).Select(d => new
         {
-            d.Id, d.NumeroControl, d.FechaEmision, d.TotalPagar, d.ReteRenta,
+            d.Id, d.NumeroControl, d.CodigoGeneracion, d.SelloRecibido, d.FechaEmision, d.TotalPagar, d.ReteRenta,
             Emisor = d.Emisor.Nombre, Cliente = d.Receptor.Nombre,
             Identificacion = d.Receptor.Nit ?? d.Receptor.NumDocumento, Moneda = d.TipoMoneda ?? "USD",
             Condicion = d.CondicionPago == null ? (CondicionPago?)null : d.CondicionPago.Condicion,
@@ -99,7 +99,7 @@ public sealed partial class CuentasPorCobrarService
             var dias = d.Vencimiento is { } vencimiento &&
                 ReglasFinancieras.EstaVencido(importes.Saldo, d.Condicion, vencimiento, corte)
                 ? corte.DayNumber - vencimiento.DayNumber : 0;
-            return new DocumentoCarteraDto(d.Id, d.NumeroControl, d.Emisor, d.Cliente, d.Identificacion,
+            return new DocumentoCarteraDto(d.Id, d.NumeroControl, d.CodigoGeneracion, d.SelloRecibido, d.Emisor, d.Cliente, d.Identificacion,
                 d.FechaEmision, d.Vencimiento, d.Condicion?.ToCodigo(), ReglasFinancieras.EstadoSaldo(importes.Saldo, d.Abonos),
                 dias, d.Moneda, d.CantidadAbonos, importes);
         }).Where(d => CoincideEstado(d, filtros.Estado)

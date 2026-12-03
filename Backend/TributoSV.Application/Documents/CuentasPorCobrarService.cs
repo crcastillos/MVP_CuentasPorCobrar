@@ -57,10 +57,10 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         {
             var regla = FormasCobro.Oficiales[c.FormaPago.Codigo];
             return new CobroDto(c.Id, c.FormaPagoId, c.FormaPago.Codigo, c.FormaPago.Nombre,
-                c.InstitucionBancariaId, c.InstitucionBancaria?.Nombre, c.Importe, c.FechaUtc,
+                c.InstitucionBancariaId, c.InstitucionBancaria?.Nombre, c.CuentaOrigen, c.Importe, c.FechaUtc,
                 c.DesfaseMinutos, c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario,
                 c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion, c.FormaPago.Activo,
-                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio);
+                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio, regla.CuentaOrigenObligatoria);
         }).ToList();
         return new(items, total, page, size);
     }
@@ -108,6 +108,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             var fecha = ReglasFinancieras.FechaEfectiva(request.Fecha, request.ZonaHoraria);
             var referencia = Texto(request.Referencia, 150, "referencia");
             var otro = Texto(request.OtroMedio, 150, "medio de pago");
+            var cuentaOrigen = Texto(request.CuentaOrigen, 150, "cuenta de origen");
             var comentario = Texto(request.Comentario, 500, "comentario");
 
             await _db.BloquearCatalogoCobroAsync(request.FormaPagoId, request.InstitucionBancariaId, ct);
@@ -119,6 +120,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
                 throw new ValidationException("Selecciona la institución bancaria.");
             if (regla.Banco == FormasCobro.NoAplica && request.InstitucionBancariaId is not null)
                 throw new ValidationException("La forma de pago seleccionada no admite una institución bancaria.");
+            if (regla.CuentaOrigenObligatoria && cuentaOrigen is null)
+                throw new ValidationException("Escribe la cuenta de origen de la transferencia.");
             if (request.InstitucionBancariaId is { } bancoId
                 && !await _db.InstitucionesBancarias.AnyAsync(b => b.Id == bancoId
                     && (b.Activo || b.Id == cobro.InstitucionBancariaId), ct))
@@ -152,6 +155,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
             cobro.FormaPagoId = forma.Id;
             cobro.InstitucionBancariaId = request.InstitucionBancariaId;
+            cobro.CuentaOrigen = cuentaOrigen;
             cobro.Importe = request.Importe;
             cobro.FechaUtc = fecha.UtcDateTime;
             cobro.DesfaseMinutos = (short)fecha.Offset.TotalMinutes;
@@ -336,7 +340,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private static object DatosCobro(CobroDocumento c) => new
     {
-        c.Id, c.FormaPagoId, c.InstitucionBancariaId, c.Importe, c.FechaUtc, c.DesfaseMinutos,
+        c.Id, c.FormaPagoId, c.InstitucionBancariaId, c.CuentaOrigen, c.Importe, c.FechaUtc, c.DesfaseMinutos,
         c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario, c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion,
     };
 

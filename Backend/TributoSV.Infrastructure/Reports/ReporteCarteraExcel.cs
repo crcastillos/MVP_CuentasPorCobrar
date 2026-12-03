@@ -5,7 +5,8 @@ namespace TributoSV.Infrastructure.Reports;
 
 public static class ReporteCarteraExcel
 {
-    private const int Columnas = 17;
+    private const int Columnas = 15;
+    private const int PrimeraColumnaImportes = 11;
     private const string FormatoImporte = "#,##0.00;(#,##0.00);0.00";
     private static readonly XLColor Azul = XLColor.FromHtml("#0F2F63");
     private static readonly XLColor Claro = XLColor.FromHtml("#EAF2FB");
@@ -17,7 +18,7 @@ public static class ReporteCarteraExcel
         hoja.ShowGridLines = false;
         hoja.Style.Font.FontSize = 10;
         hoja.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-        double[] anchos = [12, 12, 36, 30, 19, 26, 13, 13, 9, 9, 9, 14, 14, 14, 14, 14, 15];
+        double[] anchos = [12, 12, 36, 30, 19, 13, 13, 9, 9, 9, 14, 14, 14, 14, 15];
         for (var i = 0; i < anchos.Length; i++) hoja.Column(i + 1).Width = anchos[i];
         hoja.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         hoja.PageSetup.FitToPages(1, 0);
@@ -49,9 +50,9 @@ public static class ReporteCarteraExcel
             Texto(hoja, fila, 1, Columnas, "No hay documentos que coincidan con los filtros.");
 
         var encabezado = fila + 1;
-        string[] titulos = ["Emisión", "Vencimiento", "Número de control", "Cliente", "NIT o documento", "Emisor",
+        string[] titulos = ["Emisión", "Vencimiento", "Número de control", "Cliente", "NIT o documento",
             "Condición", "Estado", "Días vencido", "Moneda", "N.º abonos", "Total DTE", "Abonos vigentes", "Retención aplicada",
-            "Notas aplicadas", "Retención en DTE", "Saldo"];
+            "Notas aplicadas", "Saldo"];
         for (var i = 0; i < titulos.Length; i++) hoja.Cell(encabezado, i + 1).Value = titulos[i];
         Cabecera(hoja.Range(encabezado, 1, encabezado, Columnas));
         hoja.Row(encabezado).Height = 27;
@@ -64,12 +65,11 @@ public static class ReporteCarteraExcel
             hoja.Cell(fila, 3).Value = d.NumeroControl;
             hoja.Cell(fila, 4).Value = d.Cliente;
             hoja.Cell(fila, 5).Value = d.IdentificacionCliente;
-            hoja.Cell(fila, 6).Value = d.Emisor;
-            hoja.Cell(fila, 7).Value = d.CondicionTexto;
-            hoja.Cell(fila, 8).Value = d.EstadoTexto;
-            hoja.Cell(fila, 9).Value = d.DiasVencido;
-            hoja.Cell(fila, 10).Value = d.Moneda;
-            hoja.Cell(fila, 11).Value = d.CantidadAbonos;
+            hoja.Cell(fila, 6).Value = d.CondicionTexto;
+            hoja.Cell(fila, 7).Value = d.EstadoTexto;
+            hoja.Cell(fila, 8).Value = d.DiasVencido;
+            hoja.Cell(fila, 9).Value = d.Moneda;
+            hoja.Cell(fila, 10).Value = d.CantidadAbonos;
             Importes(hoja, fila, d.Importes);
             if (fila % 2 == 0) hoja.Range(fila, 1, fila, Columnas).Style.Fill.BackgroundColor = Claro;
             fila++;
@@ -77,8 +77,8 @@ public static class ReporteCarteraExcel
 
         if (reporte.Documentos.Count > 0)
         {
-            hoja.Range(encabezado + 1, 3, fila - 1, 6).Style.Alignment.WrapText = true;
-            hoja.Rows(encabezado + 1, fila - 1).AdjustToContents(3, 6);
+            hoja.Range(encabezado + 1, 3, fila - 1, 5).Style.Alignment.WrapText = true;
+            hoja.Rows(encabezado + 1, fila - 1).AdjustToContents(3, 5);
             hoja.Range(encabezado, 1, fila - 1, Columnas).SetAutoFilter();
             hoja.SheetView.FreezeRows(encabezado);
             hoja.PageSetup.SetRowsToRepeatAtTop(encabezado, encabezado);
@@ -114,13 +114,9 @@ public static class ReporteCarteraExcel
 
     private static void Importes(IXLWorksheet hoja, int fila, ImportesCarteraDto importes)
     {
-        hoja.Cell(fila, 12).Value = importes.TotalDte;
-        hoja.Cell(fila, 13).Value = importes.Abonos;
-        hoja.Cell(fila, 14).Value = importes.RetencionAplicada;
-        hoja.Cell(fila, 15).Value = importes.NotasAplicadas;
-        hoja.Cell(fila, 16).Value = importes.RetencionDte;
-        hoja.Cell(fila, 17).Value = importes.Saldo;
-        hoja.Range(fila, 12, fila, Columnas).Style.NumberFormat.Format = FormatoImporte;
-        hoja.Cell(fila, 17).Style.Font.Bold = true;
+        decimal[] valores = [importes.TotalDte, importes.Abonos, importes.RetencionAplicada, importes.NotasAplicadas, importes.Saldo];
+        for (var i = 0; i < valores.Length; i++) hoja.Cell(fila, PrimeraColumnaImportes + i).Value = valores[i];
+        hoja.Range(fila, PrimeraColumnaImportes, fila, Columnas).Style.NumberFormat.Format = FormatoImporte;
+        hoja.Cell(fila, Columnas).Style.Font.Bold = true;
     }
 }

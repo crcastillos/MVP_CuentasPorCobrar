@@ -230,3 +230,26 @@ export const InfoIcon = (props: IconProps) => (
   </svg>
 )
 
+export const GearIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+)
+
+export const CartIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <circle cx="8" cy="20.6" r="1" />
+    <circle cx="18.6" cy="20.6" r="1" />
+    <path d="M2.4 3.4h1.8l2.6 12a2 2 0 0 0 2 1.6h9.3a2 2 0 0 0 1.9-1.5l1.6-7.3H5.3" />
+  </svg>
+)
+
+export const BankIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M3.6 9.6 12 4.3l8.4 5.3" />
+    <path d="M5.8 10.6v7.2M10 10.6v7.2M14 10.6v7.2M18.2 10.6v7.2" />
+    <path d="M3.6 20.1h16.8" />
+  </svg>
+)
+

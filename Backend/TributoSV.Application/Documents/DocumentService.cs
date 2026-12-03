@@ -205,6 +205,26 @@ public class DocumentService : IDocumentService
         return new PagedResult<DocumentoResumenDto>(items, total, page, pageSize);
     }
 
+    public async Task<IReadOnlyList<string>> ExistentesAsync(
+        IReadOnlyList<string> codigosGeneracion,
+        CancellationToken cancellationToken)
+    {
+        var codigos = codigosGeneracion
+            .Where(codigo => !string.IsNullOrWhiteSpace(codigo))
+            .Select(codigo => codigo.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .Take(500)
+            .ToList();
+
+        if (codigos.Count == 0) return Array.Empty<string>();
+
+        return await _db.Documentos
+            .AsNoTracking()
+            .Where(documento => codigos.Contains(documento.CodigoGeneracion))
+            .Select(documento => documento.CodigoGeneracion)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<DocumentoDetalleDto> GetAsync(long id, string usuarioId, CancellationToken cancellationToken)
     {
         var documento = await _db.Documentos.AsNoTracking()

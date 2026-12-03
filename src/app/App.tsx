@@ -4,14 +4,16 @@ import { useSessionManager } from '../presentation/auth/useSessionManager'
 import { AppHeader } from '../presentation/layout/AppHeader'
 import { ProfileModal } from '../presentation/auth/ProfileModal'
 import { AppFooter } from '../presentation/layout/AppFooter'
-import { SpinnerIcon } from '../presentation/ui/Icons'
+import { MainMenu } from '../presentation/layout/MainMenu'
+import { ChevronLeftIcon, SpinnerIcon } from '../presentation/ui/Icons'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { LeerDte } from '../presentation/documents/screens/LeerDte'
 import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados'
 import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
 import { Reportes } from '../presentation/reportes/Reportes'
 
-type Modulo = 'leer' | 'registrados' | 'reportes' | 'configuraciones'
+type Vista = 'inicio' | 'cobros' | 'configuraciones'
+type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
   const { email, booting } = useAuth()
@@ -30,36 +32,63 @@ export default function App() {
 function AppShell({ email }: { email: string }) {
   const { logout } = useAuth()
   useSessionManager()
-  const [modulo, setModulo] = useState<Modulo>('leer')
+  const [vista, setVista] = useState<Vista>('inicio')
+  const [pestana, setPestana] = useState<PestanaCobros>('leer')
   const [profileOpen, setProfileOpen] = useState(false)
+
+  const volverAlMenu = () => {
+    setVista('inicio')
+    setPestana('leer')
+  }
+
+  const abrirCobros = () => {
+    setVista('cobros')
+    setPestana('leer')
+  }
 
   return (
     <div className="app-backdrop flex min-h-screen flex-col">
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
-      <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Módulos">
-        <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
-          <ModuloButton active={modulo === 'leer'} onClick={() => setModulo('leer')}>
-            Leer DTE
-          </ModuloButton>
-          <ModuloButton active={modulo === 'registrados'} onClick={() => setModulo('registrados')}>
-            DTE Registrados
-          </ModuloButton>
-          <ModuloButton active={modulo === 'reportes'} onClick={() => setModulo('reportes')}>
-            Reportes
-          </ModuloButton>
-          <ModuloButton active={modulo === 'configuraciones'} onClick={() => setModulo('configuraciones')}>
-            Configuraciones
-          </ModuloButton>
-        </div>
-      </nav>
+      {vista === 'inicio' ? (
+        <MainMenu onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista('configuraciones'))} />
+      ) : (
+        <>
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              onClick={volverAlMenu}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-slate transition-colors hover:bg-navy/5 hover:text-navy"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+              Volver al menú principal
+            </button>
+          </div>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
-        {modulo === 'leer' && <LeerDte />}
-        {modulo === 'registrados' && <DteRegistrados />}
-        {modulo === 'reportes' && <Reportes />}
-        {modulo === 'configuraciones' && <ConfiguracionesCobros />}
-      </main>
+          {vista === 'cobros' ? (
+            <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Cuentas por cobrar">
+              <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+                <ModuloButton active={pestana === 'leer'} onClick={() => setPestana('leer')}>
+                  Leer DTE
+                </ModuloButton>
+                <ModuloButton active={pestana === 'registrados'} onClick={() => setPestana('registrados')}>
+                  DTE Registrados
+                </ModuloButton>
+                <ModuloButton active={pestana === 'reportes'} onClick={() => setPestana('reportes')}>
+                  Reportes
+                </ModuloButton>
+              </div>
+            </nav>
+          ) : null}
+
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
+            {vista === 'cobros' && pestana === 'leer' && <LeerDte />}
+            {vista === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
+            {vista === 'cobros' && pestana === 'reportes' && <Reportes />}
+            {vista === 'configuraciones' && <ConfiguracionesCobros />}
+          </main>
+        </>
+      )}
 
       <AppFooter />
 

@@ -69,12 +69,10 @@ export function generarReporteGeneralPdf(reporte: ReporteGeneralVentas): Promise
 function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas, salto: boolean) {
   const importe = (valor: number | null) => valor == null ? 'No disponible'
     : `${grupo.moneda === 'USD' ? '$' : `${grupo.moneda} `}${money(valor)}`
-  const desglose = grupo.desgloseSaldo
   const componentesSaldo = [
-    ['Base sin IVA', desglose.baseSinIva],
-    ['IVA del saldo', desglose.iva],
-    ...(desglose.otrosImportes !== 0 ? [['Otros importes y ajustes', desglose.otrosImportes] as const] : []),
-    ...(desglose.sinDesglose !== 0 ? [['Saldo sin desglose', desglose.sinDesglose] as const] : []),
+    ['Antes de retenciones', grupo.saldoAntesDeRetenciones],
+    ['Menos retenciones', grupo.rentaRetenidaItems],
+    ['Saldo pendiente', grupo.saldoAlCorte],
   ] as const
   const bloques = [
     {
@@ -90,19 +88,17 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
       filas: [
         ['Venta total consultada', grupo.totalPagarDte],
         ['Menos cobros registrados', grupo.cobradoAlCorte],
-        ['Menos retenciones aplicadas', grupo.rentaRetenidaItems],
         ['Menos notas de crédito aplicadas', grupo.notasAplicadasAlSaldo],
-        ['Saldo pendiente', grupo.saldoAlCorte, true],
       ],
     },
     {
       titulo: 'Impuestos y retenciones', estilo: styles.tax, nota: reporte.alcanceFiscal, incluyeDesglose: false,
       filas: [
+        ['Venta total consultada (con IVA)', grupo.totalPagarDte],
         ['IVA de ventas', grupo.ivaVentas],
         ['IVA de notas de crédito', grupo.ivaNotas],
         ['IVA por pagar estimado', grupo.ivaPorPagar, true],
         ['Renta retenida en ítems', grupo.rentaRetenidaItems],
-        ['Renta retenida según los DTE', grupo.rentaRetenidaDte],
       ],
     },
   ] as const
@@ -127,13 +123,12 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
               ))}
             </View>
             {incluyeDesglose ? <View style={styles.breakdown}>
-              <Text style={styles.breakdownTitle}>Composición del saldo pendiente</Text>
+              <Text style={styles.breakdownTitle}>Cálculo del saldo pendiente</Text>
               {componentesSaldo.map(([etiqueta, valor]) => (
                 <View key={etiqueta} style={styles.breakdownRow}>
-                  <Text>{etiqueta}</Text><Text>{importe(valor)}</Text>
+                  <Text>{etiqueta}</Text><Text style={etiqueta === 'Saldo pendiente' ? styles.breakdownTitle : {}}>{importe(valor)}</Text>
                 </View>
               ))}
-              {desglose.nota ? <Text style={styles.note}>{desglose.nota}</Text> : null}
             </View> : null}
           </View>
         </View>
@@ -142,12 +137,12 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
         Datos incompletos en DTE · Sin base de venta {grupo.dteSinBase} · Sin IVA verificable {grupo.dteSinIva}.
       </Text> : null}
       <View wrap={false}>
-        <Text style={styles.section}>Clientes con más compras netas sin IVA</Text>
-        {grupo.clientes.length === 0 ? <Text style={styles.note}>Sin clientes con compras netas positivas y base verificable.</Text> : (
+        <Text style={styles.section}>Ventas netas sin IVA por cliente</Text>
+        {grupo.clientes.length === 0 ? <Text style={styles.note}>No hay ventas netas positivas con base verificable para mostrar.</Text> : (
           <>
             <View style={[styles.row, styles.highlight]}>
               <Text style={styles.rank}>N.º</Text><Text style={styles.metric}>Cliente</Text>
-              <Text style={styles.count}>Ventas</Text><Text style={styles.amount}>Compras netas sin IVA</Text>
+              <Text style={styles.count}>Ventas</Text><Text style={styles.amount}>Venta Neta sin IVA</Text>
             </View>
             {grupo.clientes.map((cliente, indice) => (
               <View key={indice} style={indice % 2 === 0 ? styles.row : [styles.row, styles.stripe]}>

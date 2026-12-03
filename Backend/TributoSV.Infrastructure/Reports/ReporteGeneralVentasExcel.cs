@@ -63,38 +63,32 @@ public static class ReporteGeneralVentasExcel
             Texto(hoja, fila++, reporte.AlcanceCobros, 32);
             Indicador(hoja, fila++, "Venta total consultada", grupo.TotalPagarDte);
             Indicador(hoja, fila++, "Menos cobros registrados", grupo.CobradoAlCorte);
-            Indicador(hoja, fila++, "Menos retenciones aplicadas", grupo.RentaRetenidaItems);
             Indicador(hoja, fila++, "Menos notas de crédito aplicadas", grupo.NotasAplicadasAlSaldo);
+            Indicador(hoja, fila++, "Saldo antes de retenciones", grupo.SaldoAntesDeRetenciones);
+            Indicador(hoja, fila++, "Menos retenciones aplicadas", grupo.RentaRetenidaItems);
             Indicador(hoja, fila++, "Saldo pendiente", grupo.SaldoAlCorte, fondo: VerdeClaro);
-            Subtitulo(hoja, fila++, "Composición del saldo pendiente", VerdeClaro);
-            var desglose = grupo.DesgloseSaldo;
-            Indicador(hoja, fila++, "Base sin IVA", desglose.BaseSinIva);
-            Indicador(hoja, fila++, "IVA del saldo", desglose.Iva);
-            if (desglose.OtrosImportes != 0m) Indicador(hoja, fila++, "Otros importes y ajustes", desglose.OtrosImportes);
-            if (desglose.SinDesglose != 0m) Indicador(hoja, fila++, "Saldo sin desglose", desglose.SinDesglose);
-            if (desglose.Nota is { } nota) Texto(hoja, fila++, nota);
             fila++;
             Subtitulo(hoja, fila++, "Impuestos y retenciones", GrisClaro);
             Texto(hoja, fila++, reporte.AlcanceFiscal, 32);
+            Indicador(hoja, fila++, "Venta total consultada (con IVA)", grupo.TotalPagarDte);
             Indicador(hoja, fila++, "IVA de ventas", grupo.IvaVentas);
             Indicador(hoja, fila++, "IVA de notas de crédito", grupo.IvaNotas);
             Indicador(hoja, fila++, "IVA por pagar estimado", grupo.IvaPorPagar, fondo: GrisClaro);
             Indicador(hoja, fila++, "Renta retenida en ítems", grupo.RentaRetenidaItems);
-            Indicador(hoja, fila++, "Renta retenida según los DTE", grupo.RentaRetenidaDte);
             if (grupo.DteSinBase > 0 || grupo.DteSinIva > 0)
                 Texto(hoja, fila++, $"Datos incompletos en DTE · Sin base de venta {grupo.DteSinBase} · Sin IVA verificable {grupo.DteSinIva}.", 30);
             fila++;
-            Banda(hoja, fila++, "Clientes con más compras netas sin IVA");
+            Banda(hoja, fila++, "Ventas netas sin IVA por cliente");
             if (grupo.Clientes.Count == 0)
             {
-                Texto(hoja, fila++, "Sin clientes con compras netas positivas y base verificable.");
+                Texto(hoja, fila++, "No hay ventas netas positivas con base verificable para mostrar.");
             }
             else
             {
                 hoja.Cell(fila, 1).Value = "Posición";
                 hoja.Cell(fila, 2).Value = "Cliente";
                 hoja.Cell(fila, 3).Value = "Ventas";
-                hoja.Cell(fila, 4).Value = $"Compras sin IVA ({grupo.Moneda})";
+                hoja.Cell(fila, 4).Value = "Venta Neta sin IVA";
                 hoja.Cell(fila, 4).Style.Alignment.WrapText = true;
                 hoja.Row(fila).Height = 18;
                 hoja.Row(fila++).Style.Font.Bold = true;

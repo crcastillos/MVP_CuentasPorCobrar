@@ -118,18 +118,12 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
   const cobros = [
     ['Venta total consultada', grupo.totalPagarDte],
     ['Menos cobros registrados', grupo.cobradoAlCorte],
-    ['Menos retenciones aplicadas', grupo.rentaRetenidaItems],
     ['Menos notas de crédito aplicadas', grupo.notasAplicadasAlSaldo],
   ] as const
-  const desglose = grupo.desgloseSaldo
-  const componentesSaldo = [
-    ['Base sin IVA', desglose.baseSinIva],
-    ['IVA del saldo', desglose.iva],
-  ] as const
   const impuestos = [
+    ['Venta total consultada (con IVA)', grupo.totalPagarDte],
     ['IVA por pagar estimado', grupo.ivaPorPagar],
     ['Renta retenida en ítems', grupo.rentaRetenidaItems],
-    ['Renta retenida según los DTE', grupo.rentaRetenidaDte],
   ] as const
   return (
     <section className="space-y-3 rounded-xl border border-line p-3">
@@ -166,24 +160,20 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
             ))}
           </dl>
           <div className="rounded-md bg-teal-soft px-3 py-2 text-navy">
-            <dl>
-              <dt className="text-[10.5px] font-medium">Saldo pendiente</dt>
-              <dd className="mt-0.5 break-words font-display text-[16px] font-semibold tabular-nums">{importe(grupo.saldoAlCorte)}</dd>
+            <dl aria-label="Cálculo del saldo pendiente" className="space-y-1 text-[10.5px]">
+              <div className="flex flex-wrap justify-between gap-x-2">
+                <dt>Antes de retenciones</dt>
+                <dd className="font-medium tabular-nums">{importe(grupo.saldoAntesDeRetenciones)}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-x-2">
+                <dt>Menos retenciones</dt>
+                <dd className="font-medium tabular-nums">{importe(grupo.rentaRetenidaItems)}</dd>
+              </div>
+              <div className="mt-2 border-t border-teal/20 pt-2">
+                <dt className="font-medium">Saldo pendiente</dt>
+                <dd className="mt-0.5 break-words font-display text-[16px] font-semibold tabular-nums">{importe(grupo.saldoAlCorte)}</dd>
+              </div>
             </dl>
-            <dl aria-label="Composición del saldo pendiente" className="mt-2 space-y-1 border-t border-teal/20 pt-2 text-[10.5px]">
-              {componentesSaldo.map(([etiqueta, valor]) => (
-                <div key={etiqueta} className="flex flex-wrap justify-between gap-x-2">
-                  <dt>{etiqueta}</dt><dd className="font-medium tabular-nums">{importe(valor)}</dd>
-                </div>
-              ))}
-              {desglose.otrosImportes !== 0 ? <div className="flex flex-wrap justify-between gap-x-2">
-                <dt>Otros importes y ajustes</dt><dd className="font-medium tabular-nums">{importe(desglose.otrosImportes)}</dd>
-              </div> : null}
-              {desglose.sinDesglose !== 0 ? <div className="flex flex-wrap justify-between gap-x-2">
-                <dt>Saldo sin desglose</dt><dd className="font-medium tabular-nums">{importe(desglose.sinDesglose)}</dd>
-              </div> : null}
-            </dl>
-            {desglose.nota ? <p className="mt-2 text-[10px] leading-4 text-slate">{desglose.nota}</p> : null}
           </div>
         </div>
       </section>
@@ -203,8 +193,8 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
         Datos incompletos en DTE · Sin base de venta {grupo.dteSinBase} · Sin IVA verificable {grupo.dteSinIva}.
       </p> : null}
       <div>
-        <h5 className="font-display text-[12.5px] font-semibold text-navy">Clientes con más compras netas sin IVA</h5>
-        {grupo.clientes.length === 0 ? <p className="mt-1 text-xs text-slate">Sin clientes con compras netas positivas y base verificable.</p> : (
+        <h5 className="font-display text-[12.5px] font-semibold text-navy">Ventas netas sin IVA por cliente</h5>
+        {grupo.clientes.length === 0 ? <p className="mt-1 text-xs text-slate">No hay ventas netas positivas con base verificable para mostrar.</p> : (
           <ol className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
             {grupo.clientes.map((cliente, indice) => (
               <li key={indice} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 text-sm">

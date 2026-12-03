@@ -11,6 +11,8 @@ MVP de cuentas por cobrar sobre la base de **Tributo SV DTE**: registro de docum
 - Modificación del vencimiento de documentos al crédito, sin cambiar la condición ni la emisión.
 - Asignación inicial de condición a documentos históricos, sin backfill ni alteración del JSON original.
 - Consulta con condición, emisión, días y vencimiento; filtros server-side por condición y rango de vencimiento, con paginación.
+- En **Leer DTE**, la verificación de existencias oculta la acción de guardar cuando el documento ya está almacenado en el servidor.
+- Representación gráfica del DTE con dos variantes: **Estándar** (fiscal) e **Institucional** (con logo INNOVASAL). La vista previa abre la institucional por defecto y ambas se pueden descargar.
 - Persistencia transaccional documento + condición.
 
 No se implementan todavía pagos, abonos, saldos, mora, conciliaciones ni reportes.
@@ -76,11 +78,15 @@ En el backend, la API conecta aplicación e infraestructura. Los casos de uso ac
 - Frontend: `npm install` y `npm run dev` (Vite); el proxy de desarrollo reenvía `/api` a `http://localhost:5000`.
 - Verificación de lógica de condiciones: `npm run payments:check`.
 
+## Menú principal
+
+Tras iniciar sesión, la SPA muestra un **menú principal** con una tarjeta por módulo: **Cuentas por cobrar**, **Configuraciones** y **Compras** (aún sin componentes). Cada módulo permite volver al menú principal. Más detalle en [Menú principal](Documentacion/UI/Menu-Principal.md).
+
 ## Cuentas por cobrar
 
-En **DTE Registrados**, abre una venta para consultar su saldo, registrar o anular cobros y gestionar retenciones. Desde un CCF o su nota de crédito puedes aplicar o retirar el ajuste. En **Configuraciones**, un administrador habilita formas de pago y mantiene el catálogo de instituciones bancarias. [Plan aprobado y criterios de aceptación](Documentacion/PLAN_Implementacion_Pagos_Abonos_y_Retenciones.md)
+En **DTE Registrados**, abre una venta para consultar su saldo, registrar o anular cobros y gestionar retenciones. Al registrar un cobro por **transferencia o depósito bancario** se exige la **cuenta de origen**; para las demás formas de pago es opcional. Desde un CCF o su nota de crédito puedes aplicar o retirar el ajuste. En **Configuraciones**, un administrador habilita formas de pago y mantiene el catálogo de instituciones bancarias. [Plan aprobado y criterios de aceptación](Documentacion/PLAN_Implementacion_Pagos_Abonos_y_Retenciones.md)
 
-Para el despliegue, usa una copia de PostgreSQL y confirma la cadena de conexión de destino antes de aplicar la migración `AgregarCuentasPorCobrar`. Aplica primero el esquema y después publica la API y la SPA. Verifica el saldo de un DTE histórico y los doce códigos CAT-017. Si debes revertir la aplicación después de registrar movimientos, conserva las tablas financieras y el historial.
+Para el despliegue, usa una copia de PostgreSQL y confirma la cadena de conexión de destino antes de aplicar las migraciones `AgregarCuentasPorCobrar` y `AgregarCuentaOrigenCobro`. Aplica primero el esquema y después publica la API y la SPA. Verifica el saldo de un DTE histórico y los doce códigos CAT-017. Si debes revertir la aplicación después de registrar movimientos, conserva las tablas financieras y el historial.
 
 La aceptación local en Windows construye primero la API y luego usa un PostgreSQL aislado con datos sintéticos. El parámetro `-SoloApi` omite la prueba de navegador. Puedes indicar otras ubicaciones de PostgreSQL o Chromium con `-PostgreSqlBin` y `-Chromium`.
 

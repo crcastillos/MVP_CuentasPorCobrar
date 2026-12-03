@@ -22,6 +22,8 @@ export interface DteCardData {
   condicionPago?: PaymentCondition | null
   fechaVencimiento?: string | null
   diasCredito?: number | null
+  /** El documento ya existe en el servidor: no se ofrece la acción de guardar. */
+  alreadyStored?: boolean
 }
 
 interface DteCardProps {
@@ -87,6 +89,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
               ? <Badge tone="warn">Crédito</Badge>
               : <PaymentConditionBadge condition={item.condicionPago} />
           ) : null}
+          {item.alreadyStored ? <Badge tone="teal">Registrado</Badge> : null}
         </span>
         {!registered && item.saldo == null ? (
           <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-navy">
@@ -95,7 +98,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
         ) : null}
       </div>
       <div className={`relative col-start-2 row-start-1 flex items-center gap-1 ${registered ? 'self-start' : 'row-span-2'}`}>
-        {onSave ? (
+        {onSave && !item.alreadyStored ? (
           <IconButton label="Guardar en servidor" onClick={onSave} disabled={saving} tone="teal" revealTone={registered}>
             {saving ? <SpinnerIcon className="size-4" /> : <SaveIcon className="size-4" />}
           </IconButton>

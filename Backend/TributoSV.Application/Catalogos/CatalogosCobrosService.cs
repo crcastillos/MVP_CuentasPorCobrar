@@ -9,7 +9,7 @@ using TributoSV.Domain.Payments;
 namespace TributoSV.Application.Catalogos;
 
 public sealed record FormaCobroDto(long Id, string Codigo, string Nombre, bool Activo,
-    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio);
+    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio, bool CuentaOrigenObligatoria);
 public sealed record BancoCobroDto(long Id, string Nombre, bool Activo, bool EnUso);
 public sealed record CatalogosCobrosDto(IReadOnlyList<FormaCobroDto> Formas, IReadOnlyList<BancoCobroDto> Bancos);
 public sealed record GuardarBancoRequest(string Nombre, bool Activo);
@@ -34,7 +34,7 @@ public sealed class CatalogosCobrosService(IAppDbContext db)
         {
             var regla = FormasCobro.Oficiales[x.Codigo];
             return new FormaCobroDto(x.Id, x.Codigo, regla.Nombre, x.Activo, regla.Banco,
-                regla.ReferenciaObligatoria, regla.OtroMedioObligatorio);
+                regla.ReferenciaObligatoria, regla.OtroMedioObligatorio, regla.CuentaOrigenObligatoria);
         }).ToList(), bancos);
     }
 

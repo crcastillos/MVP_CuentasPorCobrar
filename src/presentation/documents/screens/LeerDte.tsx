@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { useDteWorkspace } from '../hooks/useDteWorkspace'
+import { useDteExistencias } from '../hooks/useDteExistencias'
 import { useGeneratedPdf } from '../hooks/useGeneratedPdf'
 import { UploadPanel } from '../components/UploadPanel'
 import { DocumentSummary } from '../components/DocumentSummary'
 import { Card } from '../../ui/Card'
 import { Button } from '../../ui/Button'
-import { PageHeader } from '../../ui/Layout'
+import { InfoNote, PageHeader } from '../../ui/Layout'
 import { AlertIcon, CheckIcon, FileIcon, SpinnerIcon } from '../../ui/Icons'
 import { AlertDialog } from '../../ui/AlertDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -24,8 +25,10 @@ const PdfPreview = lazy(() =>
 
 export function LeerDte() {
   const workspace = useDteWorkspace()
+  const storedCodes = useDteExistencias(workspace.entries)
   const selected = workspace.selected
   const document = selected?.document ?? null
+  const selectedStored = document ? storedCodes.has(document.identificacion.codigoGeneracion) : false
   const template = document ? getTemplate(document.identificacion.tipoDte, document.identificacion.version) : null
   const pdf = useGeneratedPdf(document && template ? document : null)
 
@@ -114,6 +117,7 @@ export function LeerDte() {
           isReading={workspace.isReading}
           selectedName={workspace.selectedName}
           savingName={saving ? saveTarget?.fileName ?? null : null}
+          storedCodes={storedCodes}
           onFiles={workspace.addFiles}
           onSelect={workspace.select}
           onSaveEntry={abrirGuardado}
@@ -133,19 +137,25 @@ export function LeerDte() {
           <>
             <DocumentSummary entry={selected} />
 
-            <Card className="px-4 py-2.5 sm:px-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[12px] font-medium text-navy">Guardar DTE</p>
-                  <p className="mt-0.5 truncate text-[11px] text-slate">
-                    <span className="font-mono">{selected.fileName}</span> · Se solicitará la condición de pago.
-                  </p>
+            {selectedStored ? (
+              <InfoNote tone="success">
+                Este documento ya está almacenado en el servidor. No es necesario guardarlo de nuevo.
+              </InfoNote>
+            ) : (
+              <Card className="px-4 py-2.5 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium text-navy">Guardar DTE</p>
+                    <p className="mt-0.5 truncate text-[11px] text-slate">
+                      <span className="font-mono">{selected.fileName}</span> · Se solicitará la condición de pago.
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
+                    {saving ? 'Guardando…' : 'Guardar DTE'}
+                  </Button>
                 </div>
-                <Button size="sm" onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
-                  {saving ? 'Guardando…' : 'Guardar DTE'}
-                </Button>
-              </div>
-            </Card>
+              </Card>
+            )}
 
             {pdf.status === 'loading' ? (
               <Card className="flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-12">
@@ -163,7 +173,7 @@ export function LeerDte() {
                 <p className="text-[13px] font-semibold text-navy">No fue posible generar el PDF</p>
                 <p className="max-w-md text-[11.5px] leading-relaxed text-slate">{pdf.error}</p>
               </Card>
-            ) : pdf.status === 'ready' && pdf.url && pdf.blob ? (
+            ) : pdf.status === 'ready' && pdf.estandar && pdf.institucional ? (
               <Card className="overflow-hidden">
                 <Suspense
                   fallback={
@@ -173,8 +183,7 @@ export function LeerDte() {
                   }
                 >
                   <PdfPreview
-                    url={pdf.url}
-                    blob={pdf.blob}
+                    variants={{ estandar: pdf.estandar, institucional: pdf.institucional }}
                     fileName={nombreArchivoPdf(document)}
                     title="Representación gráfica del DTE"
                     subtitle={`${template.name} · ${template.shortName} Ver. ${template.version}`}

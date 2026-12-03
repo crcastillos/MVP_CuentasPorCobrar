@@ -71,6 +71,7 @@ export interface GrupoReporteGeneral {
   totalPagarDte: number
   cobradoAlCorte: number
   notasAplicadasAlSaldo: number
+  saldoAntesDeRetenciones: number
   saldoAlCorte: number
   desgloseSaldo: {
     baseSinIva: number | null
@@ -175,6 +176,8 @@ export interface ImportesCartera {
 export interface DocumentoCartera {
   id: number
   numeroControl: string
+  codigoGeneracion: string
+  selloRecibido: string | null
   emisor: string
   cliente: string
   identificacionCliente: string | null

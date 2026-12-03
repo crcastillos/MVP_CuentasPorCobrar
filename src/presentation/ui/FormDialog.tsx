@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { CloseIcon } from './Icons'
 
 const sizes = {
@@ -17,6 +17,9 @@ const focusableSelector = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+let modalCount = 0
+let originalBodyOverflow = ''
+
 /**
  * Diálogo de formulario accesible: foco inicial, trampa de foco, Escape,
  * cierre por fondo (salvo mientras guarda) y restauración del foco.
@@ -27,6 +30,7 @@ export function FormDialog({
   subtitle,
   size = 'md',
   saving = false,
+  suspended = false,
   onClose,
   footer,
   children,
@@ -36,10 +40,12 @@ export function FormDialog({
   subtitle?: string
   size?: keyof typeof sizes
   saving?: boolean
+  suspended?: boolean
   onClose: () => void
   footer?: ReactNode
   children: ReactNode
 }) {
+  const id = useId()
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
   const onCloseRef = useRef(onClose)
@@ -67,7 +73,7 @@ export function FormDialog({
     })
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return
+      if (event.defaultPrevented || dialogRef.current?.closest('[inert]')) return
       if (event.key === 'Escape') {
         if (!savingRef.current) {
           event.stopPropagation()
@@ -93,13 +99,17 @@ export function FormDialog({
     }
 
     document.addEventListener('keydown', onKeyDown)
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    if (modalCount === 0) {
+      originalBodyOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+    }
+    modalCount += 1
 
     return () => {
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = previousOverflow
+      modalCount -= 1
+      if (modalCount === 0) document.body.style.overflow = originalBodyOverflow
       previousFocusRef.current?.focus()
     }
   }, [open])
@@ -110,6 +120,7 @@ export function FormDialog({
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/45 p-3 backdrop-blur-sm sm:p-6"
       role="presentation"
+      inert={suspended}
       onMouseDown={() => {
         if (!saving) onClose()
       }}
@@ -118,8 +129,8 @@ export function FormDialog({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="form-dialog-title"
-        aria-describedby={subtitle ? 'form-dialog-subtitle' : undefined}
+        aria-labelledby={`${id}-title`}
+        aria-describedby={subtitle ? `${id}-subtitle` : undefined}
         aria-busy={saving}
         tabIndex={-1}
         className={`flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl ${sizes[size]}`}
@@ -127,11 +138,11 @@ export function FormDialog({
       >
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <h2 id="form-dialog-title" className="font-display text-[16px] font-semibold text-navy">
+            <h2 id={`${id}-title`} className="font-display text-[16px] font-semibold text-navy">
               {title}
             </h2>
             {subtitle ? (
-              <p id="form-dialog-subtitle" className="mt-0.5 truncate text-[11.5px] text-slate">
+              <p id={`${id}-subtitle`} className="mt-0.5 break-words text-[11.5px] text-slate">
                 {subtitle}
               </p>
             ) : null}

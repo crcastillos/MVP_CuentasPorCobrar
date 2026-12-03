@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'info'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'info' | 'success'
 type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
@@ -13,6 +13,7 @@ const variants: Record<Variant, string> = {
   dangerSolid:
     'bg-danger text-white border border-danger shadow-[0_10px_20px_-14px_rgba(180,35,24,0.9)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-slate-soft disabled:border-slate-soft',
   info: 'bg-sky-soft text-sky border border-[#c9e4f7] hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
+  success: 'bg-teal-soft text-[#0a7c6c] border border-[#c8ece2] hover:bg-[#d7f2ea] active:bg-[#cdf0e6] disabled:text-slate-soft',
 }
 
 const sizes: Record<Size, string> = {

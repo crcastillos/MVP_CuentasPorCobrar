@@ -460,6 +460,11 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("CuentaOrigen")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("cuenta_origen");
+
                     b.Property<short>("DesfaseMinutos")
                         .HasColumnType("smallint")
                         .HasColumnName("desfase_minutos");

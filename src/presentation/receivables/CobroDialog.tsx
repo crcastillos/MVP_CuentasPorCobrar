@@ -35,6 +35,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
   const [desfase, setDesfase] = useState<number | undefined>(inicial.desfase)
   const [formaId, setFormaId] = useState(cobro?.formaPagoId ?? 0)
   const [banco, setBanco] = useState(cobro?.institucionBancariaId ?? 0)
+  const [cuentaOrigen, setCuentaOrigen] = useState(cobro?.cuentaOrigen ?? '')
   const [importe, setImporte] = useState(cobro ? String(cobro.importe) : '')
   const [referencia, setReferencia] = useState(cobro?.referencia ?? '')
   const [otro, setOtro] = useState(cobro?.otroMedio ?? '')
@@ -55,6 +56,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
   const formaOriginal: FormaCobro | undefined = cobro ? {
     id: cobro.formaPagoId, codigo: cobro.formaCodigo, nombre: cobro.formaNombre, activo: cobro.formaActiva,
     banco: cobro.banco, referenciaObligatoria: cobro.referenciaObligatoria, otroMedioObligatorio: cobro.otroMedioObligatorio,
+    cuentaOrigenObligatoria: cobro.cuentaOrigenObligatoria,
   } : undefined
   const forma = formas.find((item) => item.id === formaId) ?? (formaOriginal?.id === formaId ? formaOriginal : undefined)
   const bancos = catalogos.data?.bancos ?? []
@@ -87,6 +89,10 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
       setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'Indica un importe positivo dentro del saldo disponible.')
       return
     }
+    if (forma.cuentaOrigenObligatoria && !cuentaOrigen.trim()) {
+      setError('Escribe la cuenta de origen de la transferencia.')
+      return
+    }
     if (selecciona && retencionNueva <= 0) {
       setError('Selecciona ítems con una retención positiva o continúa sin retención.')
       return
@@ -109,8 +115,8 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
         cobro ? 'Guardar cambios' : 'Registrar cobro')) return
 
       const data: GuardarCobro = {
-        formaPagoId: formaId, institucionBancariaId: banco || null, importe: importeNumero,
-        fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
+        formaPagoId: formaId, institucionBancariaId: banco || null, cuentaOrigen: cuentaOrigen.trim() || null,
+        importe: importeNumero, fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
         referencia: referencia.trim() || null, otroMedio: otro.trim() || null, comentario: comentario.trim() || null,
         retencion: selecciona ? seleccion : null,
       }
@@ -179,6 +185,13 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
               </select>
             </Field>
           ) : null}
+          <Field label="Cuenta de origen" htmlFor="cobro-cuenta-origen"
+            required={forma?.cuentaOrigenObligatoria}
+            hint={forma?.cuentaOrigenObligatoria ? 'Obligatoria para transferencias y depósitos bancarios.' : undefined}>
+            <input id="cobro-cuenta-origen" className={controlFinanciero} maxLength={150}
+              required={forma?.cuentaOrigenObligatoria} value={cuentaOrigen}
+              onChange={(e) => setCuentaOrigen(e.target.value)} />
+          </Field>
           <Field label="Referencia" htmlFor="cobro-referencia" required={forma?.referenciaObligatoria}>
             <input id="cobro-referencia" className={controlFinanciero} maxLength={150}
               required={forma?.referenciaObligatoria} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
