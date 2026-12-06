@@ -16,6 +16,7 @@ import { formatIsoDateLong, PAYMENT_CONDITION_LABELS } from '../../payments/paym
 import { getTemplate } from '../../../application/documents/registry'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { uploadDocument } from '../../../infrastructure/http/dte'
+import { ClienteDesdeVenta } from '../../clientes/ClienteDesdeVenta'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 
@@ -38,6 +39,7 @@ export function LeerDte() {
   const [saveResult, setSaveResult] = useState<{
     kind: 'success' | 'duplicate' | 'cancelled'
     message: string
+    ventaId?: number
   } | null>(null)
   const [duplicateName, setDuplicateName] = useState<string | null>(null)
   const [pendingDuplicateRemove, setPendingDuplicateRemove] = useState<string | null>(null)
@@ -71,6 +73,7 @@ export function LeerDte() {
           : ''
         setSaveResult({
           kind: 'success',
+          ventaId: ['01', '03'].includes(saved.tipoDte) ? saved.id : undefined,
           message: `«${target.fileName}» se guardó con condición de pago ${condicion}${vencimiento}.`,
         })
       } catch (err) {
@@ -196,8 +199,10 @@ export function LeerDte() {
       </div>
     </div>
 
+      {saveResult?.ventaId ? <ClienteDesdeVenta key={saveResult.ventaId} id={saveResult.ventaId}
+        mensaje={saveResult.message} cerrar={() => setSaveResult(null)} /> : null}
       <AlertDialog
-        open={saveResult !== null}
+        open={saveResult !== null && !saveResult.ventaId}
         title={
           saveResult?.kind === 'success'
             ? 'DTE guardado'

@@ -8,6 +8,7 @@ import { Button } from '../ui/Button'
 import { PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
+import { CatalogosMaestrosPanel } from './CatalogosMaestrosPanel'
 import {
   BankIcon, CashIcon, ChevronRightIcon, CreditCardIcon, FileIcon, InfoIcon, SparkIcon,
 } from '../ui/Icons'
@@ -15,7 +16,7 @@ import {
   confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera,
 } from './finanzasUi'
 
-type Seccion = 'formas' | 'bancos'
+type Seccion = 'formas' | 'bancos' | 'maestros'
 
 interface DatosCatalogos {
   admin: boolean
@@ -45,6 +46,13 @@ const secciones: DefinicionSeccion[] = [
     Icono: BankIcon,
     acento: 'bg-sky-soft text-[#085d8e]',
   },
+  {
+    id: 'maestros',
+    titulo: 'Catálogos maestros',
+    descripcion: 'Consulta y administra los catálogos de referencia del receptor DTE.',
+    Icono: FileIcon,
+    acento: 'bg-teal-soft text-teal',
+  },
 ]
 
 const iconosForma: Record<string, typeof CashIcon> = {
@@ -68,6 +76,7 @@ type EditorBanco = { tipo: 'nuevo' } | { tipo: 'editar'; banco: BancoCobro }
 
 export function ConfiguracionesCobros() {
   const [seccion, setSeccion] = useState<Seccion | null>(null)
+  const [guardandoMaestro, setGuardandoMaestro] = useState(false)
   const activa = secciones.find((item) => item.id === seccion) ?? null
 
   return (
@@ -108,19 +117,22 @@ export function ConfiguracionesCobros() {
       {activa ? (
         <FormDialog
           open
-          size="lg"
+          size={activa.id === 'maestros' ? 'xl' : 'lg'}
+          saving={guardandoMaestro}
           title={activa.titulo}
           subtitle={activa.descripcion}
           onClose={() => setSeccion(null)}
         >
-          <PanelConfiguracion seccion={activa.id} />
+          {activa.id === 'maestros'
+            ? <CatalogosMaestrosPanel ocupado={guardandoMaestro} setOcupado={setGuardandoMaestro} />
+            : <PanelConfiguracion seccion={activa.id} />}
         </FormDialog>
       ) : null}
     </div>
   )
 }
 
-function PanelConfiguracion({ seccion }: { seccion: Seccion }) {
+function PanelConfiguracion({ seccion }: { seccion: Exclude<Seccion, 'maestros'> }) {
   const leer = useCallback(async (signal: AbortSignal) => {
     const usuario = await getMe()
     const admin = usuario.roles.includes('Admin')

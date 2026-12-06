@@ -36,9 +36,16 @@ public interface IAppDbContext
     DbSet<FormaPago> FormasPago { get; }
     DbSet<ActividadEconomica> ActividadesEconomicas { get; }
     DbSet<CatalogoImportacion> CatalogoImportaciones { get; }
+    DbSet<Pais> Paises { get; }
+    DbSet<TipoPersona> TiposPersona { get; }
+    DbSet<DomicilioFiscal> DomiciliosFiscales { get; }
+    DbSet<CatalogoMaestro> CatalogosMaestros { get; }
+    DbSet<Cliente> Clientes { get; }
+    DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted);
     Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct);
     Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct);
+    Task BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct);
 }

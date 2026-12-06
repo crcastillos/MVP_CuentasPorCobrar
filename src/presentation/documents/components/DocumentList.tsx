@@ -19,6 +19,7 @@ export function DocumentList({
   onSelect,
   onSaldo,
   onSave,
+  accionCliente,
   onDelete,
   onPageChange,
   onPageSizeChange,
@@ -39,6 +40,7 @@ export function DocumentList({
   onSelect: (item: DteCardData) => void
   onSaldo?: (item: DteCardData) => void
   onSave?: (item: DteCardData) => void
+  accionCliente?: (item: DteCardData) => (() => void) | undefined
   onDelete: (item: DteCardData) => void
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
@@ -97,6 +99,7 @@ export function DocumentList({
               saving={savingId === item.id}
               deleting={deletingId === item.id}
               onSave={onSave ? () => onSave(item) : undefined}
+              onGuardarCliente={accionCliente?.(item)}
               onSelect={() => onSelect(item)}
               onSaldo={onSaldo ? () => onSaldo(item) : undefined}
               onDelete={() => onDelete(item)}

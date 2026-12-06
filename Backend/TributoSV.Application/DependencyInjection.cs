@@ -13,6 +13,8 @@ public static class DependencyInjection
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<ICatalogoService, CatalogoService>();
         services.AddScoped<CatalogosCobrosService>();
+        services.AddScoped<CatalogosMaestrosService>();
+        services.AddScoped<TributoSV.Application.Clientes.ClientesService>();
         services.AddScoped<CuentasPorCobrarService>();
         return services;
     }

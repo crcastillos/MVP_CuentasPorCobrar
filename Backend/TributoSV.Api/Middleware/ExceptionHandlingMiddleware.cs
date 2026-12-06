@@ -52,6 +52,7 @@ public class ExceptionHandlingMiddleware
         {
             type = "about:blank", title, status, detail,
             codigo = (exception as ConflictException)?.Codigo,
+            campo = (exception as ValidationException)?.Errors.FirstOrDefault()?.PropertyName,
         });
     }
 }

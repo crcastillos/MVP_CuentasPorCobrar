@@ -26,6 +26,8 @@ import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
 import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
 import { CuentasPorCobrarPanel } from '../../receivables/CuentasPorCobrarPanel'
+import { ClienteDialog } from '../../clientes/ClienteDialog'
+import { receptorDeVenta, ventasSinCliente, type ClienteVenta } from '../../../infrastructure/http/clientes'
 import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { deleteConfirmText } from '../deleteMessages'
@@ -86,6 +88,10 @@ export function DteRegistrados() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [ventasPendientes, setVentasPendientes] = useState<number[]>([])
+  const [edicionCliente, setEdicionCliente] = useState<{ id: number; venta: ClienteVenta } | null>(null)
+  const [errorCliente, setErrorCliente] = useState('')
+  const [revisionClientes, setRevisionClientes] = useState(0)
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
@@ -113,6 +119,47 @@ export function DteRegistrados() {
   const intentRef = useRef<'search' | 'nav'>('nav')
   const firstDraft = useRef(true)
   const aperturaActual = useRef<AbortController | null>(null)
+  const aperturaCliente = useRef<AbortController | null>(null)
+
+  useEffect(() => () => aperturaCliente.current?.abort(), [])
+
+  useEffect(() => {
+    const ids = new Set(items.filter((item) => ['01', '03'].includes(item.tipoDte)).map((item) => item.id))
+    if (selectedId !== null) ids.add(selectedId)
+    if (!ids.size) return
+    const controller = new AbortController()
+    void ventasSinCliente([...ids], controller.signal).then((resultado) => {
+      if (!controller.signal.aborted) {
+        setVentasPendientes(resultado)
+        setErrorCliente('')
+      }
+    }).catch((causa: unknown) => {
+      if (!controller.signal.aborted) {
+        setVentasPendientes([])
+        setErrorCliente(causa instanceof Error ? causa.message : 'No se pudo consultar el maestro de clientes.')
+      }
+    })
+    return () => controller.abort()
+  }, [items, selectedId, revisionClientes, refreshKey])
+
+  async function abrirCliente(id: number) {
+    aperturaCliente.current?.abort()
+    const controller = new AbortController()
+    aperturaCliente.current = controller
+    setErrorCliente('')
+    try {
+      const venta = await receptorDeVenta(id, controller.signal)
+      if (controller.signal.aborted) return
+      if (venta.existe) {
+        setVentasPendientes((actuales) => actuales.filter((actual) => actual !== id))
+        return
+      }
+      setEdicionCliente({ id, venta })
+    } catch (causa) {
+      if (!controller.signal.aborted)
+        setErrorCliente(causa instanceof Error ? causa.message : 'No se pudo abrir la ficha del receptor.')
+    }
+  }
 
   const document = entry?.document ?? null
   const pdf = useGeneratedPdf(document)
@@ -548,6 +595,7 @@ export function DteRegistrados() {
         </div>
       </Card>
 
+      {errorCliente ? <p role="alert" className="text-sm text-danger">{errorCliente}</p> : null}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 xl:col-span-4">
           <Card className="overflow-hidden">
@@ -586,6 +634,8 @@ export function DteRegistrados() {
                 </div>
               }
               onSelect={onSelectCard}
+              accionCliente={(item) => ventasPendientes.includes(Number(item.id))
+                ? () => void abrirCliente(Number(item.id)) : undefined}
               onSaldo={setConsultaSaldo}
               onDelete={onDeleteCard}
               onPageChange={setPage}
@@ -608,7 +658,9 @@ export function DteRegistrados() {
             </Card>
           ) : (
             <>
-              <DocumentSummary entry={entry} />
+              <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
+                ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
+                : undefined} />
               {selectedTarget ? (
                 <PaymentTermsCard
                   condicionPago={selectedTarget.condicionPago}
@@ -648,6 +700,12 @@ export function DteRegistrados() {
         </div>
       </div>
 
+      {edicionCliente ? <ClienteDialog key={edicionCliente.id} venta={edicionCliente.venta} documentoId={edicionCliente.id}
+        cerrar={() => setEdicionCliente(null)} guardado={() => {
+          setVentasPendientes([])
+          setRevisionClientes((revision) => revision + 1)
+          setEdicionCliente(null)
+        }} /> : null}
       {consultaSaldo ? (
         <FormDialog open title="Resumen de la venta" size="lg" onClose={() => setConsultaSaldo(null)}
           subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}

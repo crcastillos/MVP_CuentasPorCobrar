@@ -1,8 +1,8 @@
 import type { ComponentType, SVGProps } from 'react'
-import { CartIcon, CashIcon, ChevronRightIcon, GearIcon } from '../ui/Icons'
+import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 
-type VistaModulo = 'cobros' | 'configuraciones'
+type VistaModulo = 'cobros' | 'configuraciones' | 'clientes'
 
 interface Modulo {
   id: VistaModulo | 'compras'
@@ -13,6 +13,13 @@ interface Modulo {
 }
 
 const modulos: Modulo[] = [
+  {
+    id: 'clientes',
+    titulo: 'Clientes',
+    descripcion: 'Consulta y administra las fichas de clientes.',
+    Icono: ResumenGeneralIcon,
+    acento: 'sky',
+  },
   {
     id: 'cobros',
     titulo: 'Cuentas por cobrar',
@@ -30,7 +37,7 @@ const modulos: Modulo[] = [
   {
     id: 'configuraciones',
     titulo: 'Configuraciones',
-    descripcion: 'Formas de pago e instituciones bancarias disponibles para toda la aplicación.',
+    descripcion: 'Administra formas de pago, instituciones bancarias y catálogos maestros.',
     Icono: GearIcon,
     acento: 'sky',
   },

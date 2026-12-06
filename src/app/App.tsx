@@ -11,8 +11,9 @@ import { LeerDte } from '../presentation/documents/screens/LeerDte'
 import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados'
 import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
 import { Reportes } from '../presentation/reportes/Reportes'
+import { ClientesPanel } from '../presentation/clientes/ClientesPanel'
 
-type Vista = 'inicio' | 'cobros' | 'configuraciones'
+type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes'
 type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
@@ -51,7 +52,7 @@ function AppShell({ email }: { email: string }) {
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
       {vista === 'inicio' ? (
-        <MainMenu onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista('configuraciones'))} />
+        <MainMenu onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista(modulo))} />
       ) : (
         <>
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
@@ -86,6 +87,7 @@ function AppShell({ email }: { email: string }) {
             {vista === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
             {vista === 'cobros' && pestana === 'reportes' && <Reportes />}
             {vista === 'configuraciones' && <ConfiguracionesCobros />}
+            {vista === 'clientes' && <ClientesPanel />}
           </main>
         </>
       )}

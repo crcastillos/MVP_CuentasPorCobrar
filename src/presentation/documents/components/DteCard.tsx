@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { IconButton } from '../../ui/Button'
 import { Badge } from '../../ui/Card'
-import { CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
+import { CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, ResumenGeneralIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
 import { money } from '../../../shared/format'
 import { formatIsoDateShort, paymentTermsSummary } from '../../payments/paymentTermsDisplay'
 import type { PaymentCondition } from '../../../domain/payments/paymentTypes'
@@ -33,12 +33,13 @@ interface DteCardProps {
   saving?: boolean
   deleting: boolean
   onSave?: () => void
+  onGuardarCliente?: () => void
   onSelect: () => void
   onDelete: () => void
   onSaldo?: () => void
 }
 
-export function DteCard({ item, registered = false, selected, saving = false, deleting, onSave, onSelect, onDelete, onSaldo }: DteCardProps) {
+export function DteCard({ item, registered = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
   const [copied, setCopied] = useState(false)
   const moneda = item.moneda ?? 'USD'
   const importe = (valor: number) => `${moneda === 'USD' ? '$' : `${moneda} `}${money(valor)}`
@@ -103,6 +104,9 @@ export function DteCard({ item, registered = false, selected, saving = false, de
             {saving ? <SpinnerIcon className="size-4" /> : <SaveIcon className="size-4" />}
           </IconButton>
         ) : null}
+        {onGuardarCliente ? <IconButton label="Guardar como cliente" onClick={onGuardarCliente} tone="teal" revealTone>
+          <ResumenGeneralIcon className="size-4" />
+        </IconButton> : null}
         <IconButton label="Copiar identificador" title={copied ? 'Copiado' : 'Copiar identificador'}
               onClick={() => void copiar()} tone="sky" revealTone={registered}>
           {copied ? <CheckIcon className="size-4 text-teal" /> : <CopyIcon className="size-4" />}

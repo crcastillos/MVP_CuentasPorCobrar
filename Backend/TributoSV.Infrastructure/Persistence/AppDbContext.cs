@@ -41,6 +41,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<FormaPago> FormasPago { get; set; } = null!;
     public DbSet<ActividadEconomica> ActividadesEconomicas { get; set; } = null!;
     public DbSet<CatalogoImportacion> CatalogoImportaciones { get; set; } = null!;
+    public DbSet<Pais> Paises { get; set; } = null!;
+    public DbSet<TipoPersona> TiposPersona { get; set; } = null!;
+    public DbSet<DomicilioFiscal> DomiciliosFiscales { get; set; } = null!;
+    public DbSet<CatalogoMaestro> CatalogosMaestros { get; set; } = null!;
+    public DbSet<Cliente> Clientes { get; set; } = null!;
+    public DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; set; } = null!;
 
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<OneTimeCode> OneTimeCodes { get; set; } = null!;
@@ -62,6 +68,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             await Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT id FROM instituciones_bancarias WHERE id = {id} FOR SHARE", ct);
     }
+
+    public async Task BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct)
+        => await Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT codigo FROM catalogos_maestros WHERE codigo = {codigo} FOR UPDATE", ct);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

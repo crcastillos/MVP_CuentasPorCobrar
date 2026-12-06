@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 import { Badge, Card } from '../../ui/Card'
 import { getTemplate } from '../../../application/documents/registry'
@@ -5,7 +6,7 @@ import { formatDate, formatNit, money } from '../../../shared/format'
 import { nombreCondicionOperacion, TIPO_DTE_LABELS } from '../../../infrastructure/catalogs/dteLabels'
 import { AlertIcon, ShieldIcon } from '../../ui/Icons'
 
-export function DocumentSummary({ entry }: { entry: DteFileEntry }) {
+export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry; accionReceptor?: ReactNode }) {
   const document = entry.document
   if (!document) return null
   const template = getTemplate(document.identificacion.tipoDte, document.identificacion.version)
@@ -52,6 +53,7 @@ export function DocumentSummary({ entry }: { entry: DteFileEntry }) {
           <dd className="truncate font-mono text-[10.5px] text-slate">
             {receptor.tipoDocumento === '13' ? 'DUI' : 'NIT'} {receptor.numDocumento ?? receptor.nit ?? '—'}
           </dd>
+          {accionReceptor ? <dd className="mt-2">{accionReceptor}</dd> : null}
         </div>
 
         <div className="min-w-0">
