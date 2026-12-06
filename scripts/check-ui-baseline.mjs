@@ -283,8 +283,37 @@ const medirEnPagina = () => {
     return rect.top < window.innerHeight && rect.bottom > 0
   })
 
-  const primerItem = [...document.querySelectorAll('main li')].find(esVisible)
+  const primerItem = [...document.querySelectorAll('main ul li')].find(
+    (elemento) => !elemento.closest('[role="dialog"]') && esVisible(elemento),
+  )
   const primerResultadoTop = primerItem ? Math.round(primerItem.getBoundingClientRect().top) : null
+
+  // Contenedores con scroll propio fuera de diálogos: mide el scroll anidado de la lista.
+  const scrollsAnidados = [...document.querySelectorAll('main *')].filter((elemento) => {
+    if (elemento.closest('[role="dialog"]') || !esVisible(elemento)) return false
+    const estilo = getComputedStyle(elemento)
+    return (
+      (estilo.overflowY === 'auto' || estilo.overflowY === 'scroll') &&
+      elemento.scrollHeight > elemento.clientHeight + 1
+    )
+  }).length
+
+  // En pantallas con diálogo, el documento no crece: mide el scroll interno del modal.
+  const dialogo = document.querySelector('[role="dialog"]')
+  let altoDialogo = null
+  let excesoScrollModal = 0
+  if (dialogo) {
+    altoDialogo = Math.round(dialogo.getBoundingClientRect().height)
+    for (const elemento of dialogo.querySelectorAll('*')) {
+      const estilo = getComputedStyle(elemento)
+      if (
+        (estilo.overflowY === 'auto' || estilo.overflowY === 'scroll') &&
+        elemento.scrollHeight > elemento.clientHeight
+      ) {
+        excesoScrollModal = Math.max(excesoScrollModal, elemento.scrollHeight - elemento.clientHeight)
+      }
+    }
+  }
 
   const parsear = (valor) => {
     const coincidencia = valor.match(/rgba?\(([^)]+)\)/)
@@ -366,6 +395,9 @@ const medirEnPagina = () => {
     enfocablesTotales: enfocables.length,
     enfocablesEnPantalla: enPantalla.length,
     primerResultadoTop,
+    scrollsAnidados,
+    altoDialogo,
+    excesoScrollModal,
     textosRevisados,
     fallosContraste: unicos.length,
     textosBajoContraste,
@@ -430,7 +462,9 @@ function crearCapturador(page, viewport) {
       capturas.push({ clave, viewport: viewport.nombre, archivo: `${nombre}.png` })
       console.log(
         `  · ${nombre}: ${medida.enfocablesEnPantalla}/${medida.enfocablesTotales} enfocables` +
-          `, alto ${medida.altoDocumento}px, contraste ${medida.fallosContraste} fallos`,
+          `, alto ${medida.altoDocumento}px, anidados ${medida.scrollsAnidados}` +
+          (medida.altoDialogo ? `, modal ${medida.altoDialogo}px (+${medida.excesoScrollModal})` : '') +
+          `, contraste ${medida.fallosContraste} fallos`,
       )
     } catch (error) {
       avisar(`${clave} (${viewport.nombre}): ${error instanceof Error ? error.message : String(error)}`)

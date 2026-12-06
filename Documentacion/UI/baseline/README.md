@@ -54,7 +54,9 @@ El resumen de cada lote debe citarse en el reporte de desviaciones.
 | `enfocablesEnPantalla` | Controles enfocables y visibles dentro del viewport | Carga cognitiva de la vista inicial |
 | `enfocablesTotales` | Controles enfocables de la página | Densidad total de la pantalla |
 | `altoDocumento` / `saltosDeLinea` | Altura del documento y viewports necesarios | Uso del espacio y scroll |
-| `primerResultadoTop` | `top` del primer `<li>` visible en el viewport | Cuánto tarda en aparecer contenido útil |
+| `primerResultadoTop` | `top` de la primera fila de resultados (`main ul li`) | Cuánto tarda en aparecer contenido útil |
+| `scrollsAnidados` | Contenedores con scroll propio fuera de diálogos | Detecta la trampa de scroll de la lista |
+| `altoDialogo` / `excesoScrollModal` | Alto del diálogo visible y exceso de scroll de su contenido | Mide flujos largos dentro de modales |
 | `desbordeHorizontal` | `scrollWidth > innerWidth` | Roturas responsive |
 | `fallosContraste` / `textosBajoContraste` | Pares de color/fondo únicos bajo WCAG 1.4.3 y textos afectados | Accesibilidad de color |
 | `peoresContrastes` | Los 12 peores pares, con ejemplo de texto | Priorización de tokens |
