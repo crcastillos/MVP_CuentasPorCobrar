@@ -12,7 +12,8 @@
     "payments:check": "tsx --tsconfig tsconfig.scripts.json scripts/check-payment-terms.ts",
     "session:check": "tsx --tsconfig tsconfig.scripts.json scripts/check-session.ts",
     "session:browser": "node scripts/check-session-browser.mjs",
-    "session:api": "node scripts/check-session-api.mjs"
+    "session:api": "node scripts/check-session-api.mjs",
+    "ui:baseline": "node scripts/check-ui-baseline.mjs"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.0",

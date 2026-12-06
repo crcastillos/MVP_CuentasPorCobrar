@@ -2,12 +2,17 @@ param(
     [string] $PostgreSqlBin = 'C:/Program Files/PostgreSQL/17/bin',
     [string] $Chromium = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Debug',
-    [switch] $SoloApi
+    [switch] $SoloApi,
+    [switch] $Baseline
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
+
+if ($Baseline -and $SoloApi) {
+    throw 'Usa -SoloApi o -Baseline, no ambos: el baseline de UI necesita la SPA en ejecución.'
+}
 
 function Get-PuertoLocal {
     $socket = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -90,17 +95,24 @@ try {
     Invoke-Paso 'Creación de la base de aceptación' {
         & (Join-Path $PostgreSqlBin 'createdb.exe') -h 127.0.0.1 -p $pgPort -U postgres cobros_acceptance
     }
-    Invoke-Paso 'Migración al esquema anterior' { dotnet ef database update 20261128213624_ReforzarSesiones @ef }
-    $backend = Start-Backend 'anterior'
-    Wait-Servicio "$base/health" $backend
-    Invoke-Paso 'Carga del DTE histórico' { node scripts/check-cobros-api.mjs --historico }
-    Stop-Process -Id $backend.Id
-    $backend.WaitForExit()
-    $backend = $null
+    if ($Baseline) {
+        # El baseline no necesita el DTE histórico: aplica el esquema completo y arranca la API una sola vez.
+        Invoke-Paso 'Migración completa del esquema' { dotnet ef database update @ef }
+        $backend = Start-Backend 'baseline'
+        Wait-Servicio "$base/health" $backend
+    } else {
+        Invoke-Paso 'Migración al esquema anterior' { dotnet ef database update 20261128213624_ReforzarSesiones @ef }
+        $backend = Start-Backend 'anterior'
+        Wait-Servicio "$base/health" $backend
+        Invoke-Paso 'Carga del DTE histórico' { node scripts/check-cobros-api.mjs --historico }
+        Stop-Process -Id $backend.Id
+        $backend.WaitForExit()
+        $backend = $null
 
-    Invoke-Paso 'Migración de cuentas por cobrar' { dotnet ef database update @ef }
-    $backend = Start-Backend 'actual'
-    Wait-Servicio "$base/health" $backend
+        Invoke-Paso 'Migración de cuentas por cobrar' { dotnet ef database update @ef }
+        $backend = Start-Backend 'actual'
+        Wait-Servicio "$base/health" $backend
+    }
     if (!$SoloApi) {
         if (!(Test-Path -LiteralPath $Chromium)) { throw 'Indica el ejecutable de Chromium con -Chromium o usa -SoloApi.' }
         $env:COBROS_TEST_CHROMIUM = $Chromium
@@ -120,7 +132,11 @@ try {
         $vite = Start-Process @opciones
         Wait-Servicio $env:COBROS_TEST_FRONTEND_URL $vite
     }
-    Invoke-Paso 'Pruebas de aceptación' { node scripts/check-cobros-api.mjs }
+    if ($Baseline) {
+        Invoke-Paso 'Baseline de UI' { node scripts/check-ui-baseline.mjs }
+    } else {
+        Invoke-Paso 'Pruebas de aceptación' { node scripts/check-cobros-api.mjs }
+    }
 } catch {
     Get-ChildItem -LiteralPath $work -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Output $_.Name
