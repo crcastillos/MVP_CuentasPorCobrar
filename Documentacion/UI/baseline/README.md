@@ -65,6 +65,13 @@ El resumen de cada lote debe citarse en el reporte de desviaciones.
 Tamaños: escritorio 1360×900, tablet 1024×768, móvil 390×844 (con `isMobile`).
 Zona horaria de la sesión: `America/El_Salvador`.
 
+## Verificación de teclado y foco
+
+`resumen.json` incluye `verificaciones`: con flecha abajo en el menú de cuenta
+el foco debe ir a «Mi perfil»; Escape debe cerrar el menú y devolver el foco al
+disparador; el diálogo «Mi perfil» debe recibir el foco al abrir y devolverlo al
+cerrar. Se comprueba en los tres tamaños.
+
 ## Datos de ejemplo
 
 - Marcador de cliente: `Línea base UI`.

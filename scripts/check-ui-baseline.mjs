@@ -59,6 +59,7 @@ const hoy = new Intl.DateTimeFormat('en-CA', {
 const avisos = []
 const metricas = []
 const capturas = []
+const verificaciones = []
 
 function avisar(mensaje) {
   avisos.push(mensaje)
@@ -350,6 +351,8 @@ const medirEnPagina = () => {
   const elementos = [...document.querySelectorAll('body *')].slice(0, 4000)
   for (const elemento of elementos) {
     if (elemento.closest('svg')) continue
+    // Los controles deshabilitados están exentos de contraste (WCAG 1.4.3).
+    if (elemento.closest('button:disabled, [disabled], [aria-disabled="true"]')) continue
     const textoPropio = [...elemento.childNodes]
       .filter((nodo) => nodo.nodeType === 3 && nodo.textContent.trim().length > 0)
       .map((nodo) => nodo.textContent.trim())
@@ -504,7 +507,7 @@ function crearCapturador(page, viewport) {
   }
 }
 
-async function recorrer(page, capturar, semilla) {
+async function recorrer(page, capturar, semilla, viewportNombre) {
   const credito = semilla.creados.find((item) => item.condicion === 'CREDITO') ?? semilla.creados[0]
   const contado = semilla.creados.find((item) => item.condicion === 'CONTADO') ?? semilla.creados[0]
 
@@ -521,6 +524,20 @@ async function recorrer(page, capturar, semilla) {
   await page.locator('#login-password').fill(credenciales.password)
   await page.locator('button[type=submit]').click()
   await page.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).waitFor({ timeout: 20000 })
+
+  // Verificación de teclado del menú de cuenta: flecha abajo abre y enfoca, Escape cierra y devuelve el foco.
+  await page.locator('header button[aria-expanded]').focus()
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(250)
+  const menuFoco = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? null)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(250)
+  const menuEscape = await page.evaluate(() => ({
+    expandido: document.activeElement?.getAttribute('aria-expanded') ?? null,
+    texto: document.activeElement?.textContent?.trim() ?? null,
+  }))
+  verificaciones.push({ viewport: viewportNombre, menuFoco, menuEscape })
+
   await capturar('menu')
 
   await page.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).click()
@@ -608,11 +625,15 @@ async function recorrer(page, capturar, semilla) {
 
   await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
   await intentar('mi perfil', async () => {
-    await page.locator('header button[aria-haspopup="menu"]').click()
+    await page.locator('header button[aria-expanded]').click()
     await page.getByRole('button', { name: 'Mi perfil', exact: true }).click()
     const dialogo = page.getByRole('dialog', { name: 'Mi perfil' })
     await dialogo.waitFor({ timeout: 20000 })
     await page.waitForTimeout(900)
+    const modalFoco = await page.evaluate(() => ({
+      etiqueta: document.activeElement?.getAttribute('aria-label') ?? null,
+      texto: document.activeElement?.textContent?.trim() ?? null,
+    }))
     await capturar('perfil')
     await dialogo.getByRole('button', { name: 'Contraseña', exact: true }).click()
     await page.waitForTimeout(500)
@@ -623,7 +644,15 @@ async function recorrer(page, capturar, semilla) {
       await page.waitForTimeout(900)
       await capturar('perfil-smtp')
     }
-    await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await dialogo.waitFor({ state: 'hidden', timeout: 5000 })
+    await page.waitForTimeout(250)
+    const modalCierre = await page.evaluate(() => ({
+      etiqueta: document.activeElement?.getAttribute('aria-label') ?? null,
+      expandido: document.activeElement?.getAttribute('aria-expanded') ?? null,
+      texto: document.activeElement?.textContent?.trim() ?? null,
+    }))
+    verificaciones.push({ viewport: viewportNombre, modalFoco, modalCierre })
   })
 }
 
@@ -653,7 +682,7 @@ async function main() {
       const page = await contexto.newPage()
       page.setDefaultTimeout(15000)
       try {
-        await recorrer(page, crearCapturador(page, viewport), semilla)
+        await recorrer(page, crearCapturador(page, viewport), semilla, viewport.nombre)
       } catch (error) {
         avisar(
           `recorrido ${viewport.nombre} interrumpido: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
@@ -683,6 +712,7 @@ async function main() {
     totalCapturas: capturas.length,
     capturas,
     metricas,
+    verificaciones,
     avisos,
   }
 
