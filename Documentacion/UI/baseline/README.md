@@ -59,6 +59,7 @@ El resumen de cada lote debe citarse en el reporte de desviaciones.
 | `altoDialogo` / `excesoScrollModal` | Alto del diálogo visible y exceso de scroll de su contenido | Mide flujos largos dentro de modales |
 | `desbordeHorizontal` | `scrollWidth > innerWidth` | Roturas responsive |
 | `fallosContraste` / `textosBajoContraste` | Pares de color/fondo únicos bajo WCAG 1.4.3 y textos afectados | Accesibilidad de color |
+| `controlesSinNombre` | Controles visibles sin nombre accesible (ni etiqueta, ni aria-label, ni aria-labelledby, ni title) | Detecta campos que un lector de pantalla no puede anunciar |
 | `peoresContrastes` | Los 12 peores pares, con ejemplo de texto | Priorización de tokens |
 
 Tamaños: escritorio 1360×900, tablet 1024×768, móvil 390×844 (con `isMobile`).

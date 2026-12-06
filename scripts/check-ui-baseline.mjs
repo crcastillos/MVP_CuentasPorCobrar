@@ -385,6 +385,30 @@ const medirEnPagina = () => {
   }
   const unicos = [...pares.values()].sort((a, b) => a.ratio - b.ratio)
 
+  // Nombre accesible mínimo de los controles de formulario visibles.
+  const controles = [...document.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(esVisible)
+  const controlesSinNombre = []
+  for (const control of controles) {
+    const aria = (control.getAttribute('aria-label') ?? '').trim()
+    const referenciado = (control.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .join(' ')
+      .trim()
+    const etiquetas = control.labels?.length
+      ? [...control.labels].map((etiqueta) => etiqueta.textContent.trim()).join(' ').trim()
+      : ''
+    const titulo = (control.getAttribute('title') ?? '').trim()
+    if (!aria && !referenciado && !etiquetas && !titulo) {
+      controlesSinNombre.push({
+        etiqueta: control.tagName.toLowerCase(),
+        tipo: control.getAttribute('type') ?? '',
+        pista: control.getAttribute('placeholder') ?? '',
+      })
+    }
+  }
+
   return {
     titulo: document.title,
     ruta: location.pathname + location.search,
@@ -401,6 +425,8 @@ const medirEnPagina = () => {
     textosRevisados,
     fallosContraste: unicos.length,
     textosBajoContraste,
+    controlesFormulario: controles.length,
+    controlesSinNombre,
     peoresContrastes: unicos.slice(0, 12),
     saltosDeLinea: Math.max(0, Math.round(document.documentElement.scrollHeight / window.innerHeight * 10) / 10 - 1),
   }
@@ -413,6 +439,7 @@ const viewports = [
     alto: 900,
     capturas: [
       'login',
+      'login-otp',
       'menu',
       'leer-vacio',
       'leer-archivos',
@@ -424,6 +451,9 @@ const viewports = [
       'configuraciones',
       'configuraciones-formas',
       'clientes',
+      'perfil',
+      'perfil-password',
+      'perfil-smtp',
     ],
   },
   {
@@ -438,6 +468,7 @@ const viewports = [
     alto: 844,
     capturas: [
       'login',
+      'login-otp',
       'menu',
       'leer-archivos',
       'registrados-lista',
@@ -463,6 +494,7 @@ function crearCapturador(page, viewport) {
       console.log(
         `  · ${nombre}: ${medida.enfocablesEnPantalla}/${medida.enfocablesTotales} enfocables` +
           `, alto ${medida.altoDocumento}px, anidados ${medida.scrollsAnidados}` +
+          `, sin nombre ${medida.controlesSinNombre.length}` +
           (medida.altoDialogo ? `, modal ${medida.altoDialogo}px (+${medida.excesoScrollModal})` : '') +
           `, contraste ${medida.fallosContraste} fallos`,
       )
@@ -479,6 +511,11 @@ async function recorrer(page, capturar, semilla) {
   await page.goto(frontend.href, { waitUntil: 'domcontentloaded' })
   await page.locator('#login-email').waitFor({ timeout: 20000 })
   await capturar('login')
+
+  await page.getByRole('button', { name: 'Código (OTP)', exact: true }).click()
+  await page.waitForTimeout(400)
+  await capturar('login-otp')
+  await page.getByRole('button', { name: 'Contraseña', exact: true }).click()
 
   await page.locator('#login-email').fill(credenciales.email)
   await page.locator('#login-password').fill(credenciales.password)
@@ -568,6 +605,26 @@ async function recorrer(page, capturar, semilla) {
   await page.getByRole('heading', { name: 'Clientes' }).waitFor({ timeout: 20000 })
   await page.waitForTimeout(900)
   await capturar('clientes')
+
+  await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
+  await intentar('mi perfil', async () => {
+    await page.locator('header button[aria-haspopup="menu"]').click()
+    await page.getByRole('button', { name: 'Mi perfil', exact: true }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Mi perfil' })
+    await dialogo.waitFor({ timeout: 20000 })
+    await page.waitForTimeout(900)
+    await capturar('perfil')
+    await dialogo.getByRole('button', { name: 'Contraseña', exact: true }).click()
+    await page.waitForTimeout(500)
+    await capturar('perfil-password')
+    const pestanaSmtp = dialogo.getByRole('button', { name: 'SMTP', exact: true })
+    if (await pestanaSmtp.count()) {
+      await pestanaSmtp.click()
+      await page.waitForTimeout(900)
+      await capturar('perfil-smtp')
+    }
+    await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).click()
+  })
 }
 
 async function main() {
