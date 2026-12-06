@@ -21,7 +21,7 @@ export function Steps({ current, items }: { current: number; items: string[] }) 
             <span className={`whitespace-nowrap text-[11px] ${active ? 'font-medium text-navy' : done ? 'text-[#0a7c6c]' : 'text-slate'}`}>
               {label}
             </span>
-            {index < items.length - 1 ? <span className="text-[10px] text-slate-soft">→</span> : null}
+            {index < items.length - 1 ? <span className="text-[10px] text-slate">→</span> : null}
           </li>
         )
       })}
@@ -29,24 +29,3 @@ export function Steps({ current, items }: { current: number; items: string[] }) 
   )
 }
 
-export function StepHeading({
-  number,
-  title,
-  description,
-}: {
-  number: number
-  title: string
-  description?: string
-}) {
-  return (
-    <div className="mb-2 flex items-start gap-2">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-navy text-[10px] font-semibold text-white">
-        {number}
-      </span>
-      <div className="min-w-0">
-        <h2 className="font-display text-[13px] font-semibold leading-tight text-navy">{title}</h2>
-        {description ? <p className="mt-0.5 text-[11px] leading-snug text-slate">{description}</p> : null}
-      </div>
-    </div>
-  )
-}

@@ -199,7 +199,10 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
           })}
         </dl>
       ))}
-      <p className="text-[11px] text-slate">{reporte.alcance}</p>
+      <details className="text-xs text-slate">
+        <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+        <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
+      </details>
       {reporte.documentos.length === 0
         ? <EmptyState title="No hay documentos que coincidan con los filtros." className="rounded-lg bg-mist p-3" />
         : <TablaCartera key={reporte.version} documentos={reporte.documentos} abrirDetalle={abrirDetalle} />}
@@ -232,7 +235,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
   return (
     <div className="overflow-hidden rounded-lg border border-line">
       <div className="flex items-center justify-between gap-2 border-b border-line bg-[#f8fbff] px-2 py-1.5 lg:hidden">
-        <span className="text-[11px] text-slate">Vista compacta</span>
+        <span className="text-xs text-slate">Vista compacta</span>
         <Button size="sm" variant="secondary" aria-expanded={expandido}
           aria-label={expandido ? 'Ocultar columnas adicionales' : 'Mostrar columnas adicionales'}
           onClick={() => setExpandido((valor) => !valor)}>
@@ -259,25 +262,25 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
                 <Fragment key={d.id}>
                   <tr className={`align-top ${alterno ? 'bg-mist' : ''}`}>
                     <th scope="row" className="px-2 py-2 font-medium">
-                      <span className="block break-all font-mono text-[11px] text-navy">{d.numeroControl}</span>
-                      <span className="block text-[11px] font-normal text-slate">
+                      <span className="block break-all font-mono text-xs text-navy">{d.numeroControl}</span>
+                      <span className="block text-xs font-normal text-slate">
                         Emite {fecha(d.fechaEmision)}{d.fechaVencimiento ? ` · Vence ${fecha(d.fechaVencimiento)}` : ''}
                       </span>
                     </th>
                     <td className="break-words px-2 py-2">
                       {d.cliente}
-                      {d.identificacionCliente ? <span className="block break-words text-[11px] text-slate">{d.identificacionCliente}</span> : null}
+                      {d.identificacionCliente ? <span className="block break-words text-xs text-slate">{d.identificacionCliente}</span> : null}
                     </td>
                     <td className="hidden px-2 py-2 lg:table-cell">
-                      {d.estadoTexto}<span className="block text-[11px] text-slate">{d.condicionTexto}</span>
-                      {d.diasVencido > 0 ? <span className="block text-[11px] font-medium text-danger">{d.diasVencido} d de mora</span> : null}
+                      {d.estadoTexto}<span className="block text-xs text-slate">{d.condicionTexto}</span>
+                      {d.diasVencido > 0 ? <span className="block text-xs font-medium text-danger">{d.diasVencido} días de mora</span> : null}
                     </td>
                     {valores(d.importes).map((valor, i) => (
                       <td key={columnas[i]}
                         className={`px-2 py-2 text-right tabular-nums ${i === columnas.length - 1 ? 'font-semibold text-navy' : ''} ${i <= 3 ? 'hidden lg:table-cell' : ''}`}>
                         {renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor)}
                         {i === 1 && d.cantidadAbonos > 0 ? (
-                          <span className="block text-[10px] text-slate">{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</span>
+                          <span className="block text-xs text-slate">{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</span>
                         ) : null}
                       </td>
                     ))}
@@ -285,7 +288,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
                   {expandido ? (
                     <tr className={`lg:hidden ${alterno ? 'bg-mist' : ''}`}>
                       <td colSpan={3} className="px-2 pb-2 pt-1">
-                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
+                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                           <div>
                             <dt className="text-slate">Estado</dt>
                             <dd>{d.estadoTexto}{d.condicionTexto ? ` · ${d.condicionTexto}` : ''}{d.diasVencido > 0 ? ` · ${d.diasVencido} d de mora` : ''}</dd>

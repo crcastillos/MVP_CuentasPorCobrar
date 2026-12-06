@@ -93,8 +93,8 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
           <h3 className="font-display text-[14px] font-semibold text-navy">
             {formatIsoDateShort(reporte.filtros.desde)} a {formatIsoDateShort(reporte.filtros.hasta)}
           </h3>
-          <p className="text-[10.5px] text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
-          <p className="break-words text-[10.5px] text-slate">
+          <p className="text-xs text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
+          <p className="break-words text-xs text-slate">
             Emisor {reporte.filtros.emisor || 'todos'} · Cliente {reporte.filtros.cliente || 'todos'} · DTE {reporte.filtros.numeroControl || 'todos'}
           </p>
         </div>
@@ -108,7 +108,10 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
         </div>
       </div>
       {errorDescarga ? <ErrorState message={errorDescarga} size="sm" /> : null}
-      <p className="text-[10.5px] leading-relaxed text-slate">{reporte.alcance}</p>
+      <details className="text-xs text-slate">
+        <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+        <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
+      </details>
       <section aria-label="Retención total del período"
         className="grid gap-3 rounded-xl bg-navy px-4 py-3 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">

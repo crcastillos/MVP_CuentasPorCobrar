@@ -74,8 +74,8 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
           <h3 className="font-display text-[14px] font-semibold text-navy">
             {formatIsoDateShort(reporte.filtros.desde)} a {formatIsoDateShort(reporte.filtros.hasta)}
           </h3>
-          <p className="text-[10.5px] text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
-          <p className="break-words text-[10.5px] text-slate">
+          <p className="text-xs text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
+          <p className="break-words text-xs text-slate">
             Cliente {reporte.clienteSeleccionado ?? reporte.filtros.cliente ?? (reporte.filtros.clienteId ? 'no disponible' : 'todos')}
             {' · '}NIT {reporte.filtros.nitCliente || 'todos'} · DTE {reporte.filtros.numeroControl || 'todos'}
           </p>
@@ -93,7 +93,10 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
       {consulta.error ? <ErrorState message={consulta.error} size="sm" /> : null}
       {reporte.grupos.length === 0 ? <EmptyState title="No hay DTE que coincidan con los filtros." size="sm" /> : (
         <>
-          <p className="text-[10.5px] leading-relaxed text-slate">{reporte.alcance}</p>
+          <details className="text-xs text-slate">
+            <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+            <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
+          </details>
           {reporte.grupos.map((grupo) => <Indicadores key={`${grupo.emisorId}:${grupo.moneda}`} grupo={grupo}
             alcanceCobros={reporte.alcanceCobros} alcanceFiscal={reporte.alcanceFiscal} />)}
         </>
@@ -127,19 +130,19 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
     <section className="space-y-3 rounded-xl border border-line p-3">
       <header>
         <h4 className="break-words font-display text-[13px] font-semibold text-navy">{grupo.emisor || 'Emisor sin nombre'} · {grupo.moneda}</h4>
-        <p className="text-[10.5px] text-slate">
+        <p className="text-xs text-slate">
           {grupo.nit ? `NIT ${grupo.nit} · ` : ''}{grupo.ventas} {grupo.ventas === 1 ? 'venta' : 'ventas'} · {grupo.notas} {grupo.notas === 1 ? 'nota de crédito' : 'notas de crédito'}
         </p>
       </header>
       <section aria-label="Ventas del período sin IVA" className="space-y-2 rounded-lg border border-line bg-mist p-2.5">
         <h5 className="flex flex-wrap items-center gap-2 font-display text-[12.5px] font-semibold text-navy">
           Ventas del período
-          <span className="rounded-full bg-white px-2 py-0.5 font-sans text-[10.5px] font-medium text-navy">Sin IVA</span>
+          <span className="rounded-full bg-white px-2 py-0.5 font-sans text-xs font-medium text-navy">Sin IVA</span>
         </h5>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {ventas.map(([etiqueta, valor]) => (
             <div key={etiqueta} className="min-w-0 rounded-md bg-white px-2.5 py-1.5 text-navy last:col-span-2 last:bg-navy last:text-white sm:last:col-span-1">
-              <dt className="text-[10.5px] leading-4">{etiqueta}</dt>
+              <dt className="text-xs leading-4">{etiqueta}</dt>
               <dd className="mt-0.5 break-words font-display text-[14px] font-semibold tabular-nums">{importe(valor)}</dd>
             </div>
           ))}
@@ -147,7 +150,7 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
       </section>
       <section aria-label="Cobros y saldo al corte" className="space-y-2 rounded-lg border border-teal/25 bg-teal-soft/40 p-2.5">
         <h5 className="font-display text-[12.5px] font-semibold text-navy">Cobros y saldo al corte</h5>
-        <p className="text-[10.5px] leading-relaxed text-slate">{alcanceCobros}</p>
+        <p className="text-xs leading-relaxed text-slate">{alcanceCobros}</p>
         <div className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]">
           <dl className="divide-y divide-line rounded-md bg-white px-2.5">
             {cobros.map(([etiqueta, valor]) => (
@@ -158,7 +161,7 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
             ))}
           </dl>
           <div className="rounded-md bg-teal-soft px-3 py-2 text-navy">
-            <dl aria-label="Cálculo del saldo pendiente" className="space-y-1 text-[10.5px]">
+            <dl aria-label="Cálculo del saldo pendiente" className="space-y-1 text-xs">
               <div className="flex flex-wrap justify-between gap-x-2">
                 <dt>Antes de retenciones</dt>
                 <dd className="font-medium tabular-nums">{importe(grupo.saldoAntesDeRetenciones)}</dd>
@@ -192,14 +195,14 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
         <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-3">
           {impuestos.map(([etiqueta, valor]) => (
             <div key={etiqueta} className="min-w-0 rounded-md border border-line px-2.5 py-1.5">
-              <dt className="text-[10.5px] leading-4 text-slate">{etiqueta}</dt>
+              <dt className="text-xs leading-4 text-slate">{etiqueta}</dt>
               <dd className="mt-0.5 break-words font-display text-[14px] font-semibold tabular-nums text-navy">{importe(valor)}</dd>
             </div>
           ))}
         </dl>
-        <p className="text-[10.5px] leading-relaxed text-slate">{alcanceFiscal}</p>
+        <p className="text-xs leading-relaxed text-slate">{alcanceFiscal}</p>
       </section>
-      {grupo.dteSinBase || grupo.dteSinIva ? <p className="text-[10.5px] text-slate">
+      {grupo.dteSinBase || grupo.dteSinIva ? <p className="text-xs text-slate">
         Datos incompletos en DTE · Sin base de venta {grupo.dteSinBase} · Sin IVA verificable {grupo.dteSinIva}.
       </p> : null}
       <div>

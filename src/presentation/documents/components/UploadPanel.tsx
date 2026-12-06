@@ -8,7 +8,7 @@ import { LoadingDialog } from '../../ui/LoadingDialog'
 import { DocumentList } from './DocumentList'
 import { type DteCardData } from './DteCard'
 import { FolderIcon, SpinnerIcon, UploadIcon, FileIcon } from '../../ui/Icons'
-import { deleteConfirmText } from '../deleteMessages'
+import { removeFromListConfirmText } from '../deleteMessages'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 
 interface UploadPanelProps {
@@ -204,10 +204,10 @@ export function UploadPanel({
         <>
           <div className="flex items-center justify-between border-t border-line px-4 pb-2 pt-3 sm:px-5">
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-slate">
-              Cargados ({entries.length})
+              Archivos cargados ({entries.length})
             </p>
             <p className="text-xs text-slate">
-              {entries.filter((entry) => !entry.error).length} con plantilla
+              {entries.filter((entry) => !entry.error).length} listos para guardar
             </p>
           </div>
           <DocumentList
@@ -237,8 +237,8 @@ export function UploadPanel({
 
       <ConfirmDialog
         open={pendingRemove !== null}
-        title={deleteConfirmText.title}
-        message={deleteConfirmText.message}
+        title={removeFromListConfirmText.title}
+        message={removeFromListConfirmText.message}
         onCancel={() => setPendingRemove(null)}
         onConfirm={() => {
           if (pendingRemove) onRemove(pendingRemove)
@@ -255,7 +255,7 @@ export function UploadPanel({
 
       <ConfirmActionDialog
         open={pendingFiles !== null}
-        title={`¿Cargar ${pendingFiles?.length ?? 0} archivo(s)?`}
+        title={`¿Cargar ${pendingFiles?.length ?? 0} ${(pendingFiles?.length ?? 0) === 1 ? 'archivo' : 'archivos'}?`}
         message="Se leerán y validarán los archivos seleccionados. Solo se procesarán los .json."
         confirmLabel="Cargar"
         cancelLabel="Cancelar"

@@ -290,8 +290,7 @@ export function PaymentConditionDialog({
 
         {condicion === 'CONTADO' ? (
           <p className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] leading-relaxed text-slate">
-            El pago de contado solo registra la condición del documento. El registro efectivo de pagos se habilitará en una
-            etapa posterior.
+            El pago de contado registra la condición del documento. Los cobros se registran después, desde Cuenta por cobrar.
           </p>
         ) : null}
 

@@ -64,7 +64,6 @@ export function ClientesPanel() {
     </Card>
     {!datos && !consulta.error ? <LoadingState label="Cargando clientes…" /> : null}
     {datos ? <>
-      <nav aria-label="Paginación superior">{paginacion}</nav>
       {datos.items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {datos.items.map((cliente) => <Card key={cliente.id} className="[&_h2]:break-words">
           <CardHeader title={cliente.datos.nombre ?? ''} description={cliente.datos.nombreComercial ?? undefined}
@@ -72,14 +71,20 @@ export function ClientesPanel() {
           <div className="space-y-2 p-4">
             <p className="text-sm text-slate">Identificación {cliente.datos.numeroDocumento}{cliente.datos.nrc ? ` · NRC ${cliente.datos.nrc}` : ''}</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setEditor(cliente)}>Ver y editar</Button>
+              <Button variant="secondary" size="sm" onClick={() => setEditor(cliente)}>Abrir ficha</Button>
               {admin ? <Button variant="secondary" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
                 {cliente.activo ? 'Desactivar' : 'Reactivar'}
               </Button> : null}
             </div>
           </div>
         </Card>)}
-      </div> : <EmptyState title={buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'} />}
+      </div> : (
+        <EmptyState
+          title={buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'}
+          description={buscar || activo ? 'Ajusta la búsqueda o el filtro de estado.' : 'Crea el primer cliente para asociarlo a tus ventas.'}
+          action={buscar || activo ? undefined : <Button size="sm" onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>}
+        />
+      )}
       <nav aria-label="Paginación inferior">{paginacion}</nav>
     </> : null}
     {editor ? <ClienteDialog key={editor === 'nuevo' ? 'nuevo' : editor.id} cliente={editor === 'nuevo' ? undefined : editor}

@@ -88,7 +88,7 @@ export function ConfiguracionesCobros() {
         description="Selecciona una tarjeta para administrar sus opciones en una ventana independiente."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {secciones.map(({ id, titulo, descripcion, Icono, acento }) => (
           <button
             key={id}
@@ -289,7 +289,7 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
                     </span>
                     {banco.enUso ? (
                       <span className="inline-flex items-center rounded-full bg-sky-soft px-2 py-0.5 text-[10.5px] font-semibold text-[#085d8e]">
-                        Vinculada a cobros
+                        En uso: no se puede eliminar
                       </span>
                     ) : null}
                   </div>

@@ -170,13 +170,4 @@ export function InfoNote({
   )
 }
 
-/** Barra de herramientas compacta para listados y reportes. */
-export function Toolbar({
-  children,
-  className = '',
-}: {
-  children: ReactNode
-  className?: string
-}) {
-  return <div className={`flex flex-wrap items-center justify-between gap-2 ${className}`}>{children}</div>
-}
+/** Nota informativa/éxito/advertencia/error de una línea. */

@@ -53,7 +53,7 @@ export function AppHeader({
             <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-navy">
               INNOVASAL <span className="text-link">Finanzas</span>
             </p>
-            <p className="hidden text-[11px] text-slate sm:block">Gestión de documentos tributarios electrónicos</p>
+            <p className="hidden text-[11px] text-slate sm:block">Cuentas por cobrar y documentos tributarios</p>
           </div>
         </div>
 

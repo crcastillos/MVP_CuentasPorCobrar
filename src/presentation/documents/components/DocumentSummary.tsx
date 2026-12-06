@@ -33,7 +33,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
           <p className="text-[10px] font-medium uppercase tracking-[0.09em] text-slate">Total a pagar</p>
           <p className="font-display text-[20px] font-semibold leading-tight text-navy">${money(resumen.totalPagar)}</p>
           <p className="text-[10.5px] text-slate" title="Condición declarada en el JSON original del DTE">
-            Operación: {nombreCondicionOperacion(resumen.condicionOperacion) ?? '—'}
+            Condición declarada: {nombreCondicionOperacion(resumen.condicionOperacion) ?? '—'}
           </p>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
       ) : (
         <div className="mx-4 mb-4 flex items-center gap-2 rounded-lg border border-teal/20 bg-teal-soft px-3 py-2 text-[11.5px] text-[#0a7c6c] sm:mx-5">
           <ShieldIcon className="h-4 w-4 shrink-0" />
-          Estructura validada: identificación, emisor, receptor, ítems y resumen.
+          DTE válido: incluye identificación, emisor, receptor, ítems y resumen.
         </div>
       )}
     </Card>

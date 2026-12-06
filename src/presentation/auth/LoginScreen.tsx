@@ -144,7 +144,7 @@ export function LoginScreen() {
           </span>
           <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
           <p className="mt-1 max-w-[320px] text-[12px] leading-relaxed text-slate">
-            Inicia sesión para cargar, guardar y consultar tus documentos tributarios electrónicos.
+            Accede para registrar DTE, gestionar cobros y consultar reportes.
           </p>
         </div>
 
@@ -304,12 +304,13 @@ export function LoginScreen() {
               <Field label="Código de 8 dígitos" htmlFor="recovery-otp" labelStyle="plain">
                 <OtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
               </Field>
-              <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain">
+              <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain"
+                hint="Mínimo 8 caracteres, con mayúscula, minúscula y número.">
                 <input
                   id="recovery-password"
                   className={inputClass}
                   type="password"
-                  placeholder="Mínimo 8 caracteres, mayúscula, minúscula y número"
+                  placeholder="Mínimo 8 caracteres"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required

@@ -10,7 +10,7 @@ export function AppFooter() {
           </span>
           <span className="font-display text-[12px] font-semibold whitespace-nowrap text-navy">INNOVASAL Finanzas</span>
           <span className="hidden text-slate-soft sm:inline">·</span>
-          <span className="hidden truncate sm:inline">Representación gráfica de documentos tributarios electrónicos</span>
+          <span className="hidden truncate sm:inline">Cuentas por cobrar · Documentos tributarios electrónicos</span>
         </div>
         <div className="flex shrink-0 items-center gap-2.5 text-xs text-slate">
           <span className="whitespace-nowrap">El Salvador</span>

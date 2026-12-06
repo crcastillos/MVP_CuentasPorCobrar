@@ -29,7 +29,7 @@ export function Reportes() {
         title="Reportes"
         description="Consulta y descarga información de ventas, cobros y retenciones."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <TarjetaReporte titulo="Resumen de venta" detalle="Saldo, cobros y retenciones de una venta."
           Icono={ReporteVentaIcon} abrir={() => setAbierto('venta')} />
         <TarjetaReporte titulo="Resumen general de ventas" detalle="Ingresos, clientes e indicadores fiscales por período."
@@ -67,9 +67,9 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
       <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-soft text-navy"><Icono className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[14px] font-semibold text-navy">{titulo}</span>
-        <span className="mt-1 block text-[11.5px] leading-snug text-slate">{detalle}</span>
+        <span className="mt-1 block text-xs leading-snug text-slate">{detalle}</span>
       </span>
-      <span className="text-[11px] font-medium text-link group-hover:underline">Abrir reporte →</span>
+      <span className="text-xs font-medium text-link group-hover:underline">Abrir reporte →</span>
     </button>
   )
 }
@@ -148,7 +148,7 @@ function SelectorVenta({ filtros, aplicar, elegir }: {
               <select id="reporte-venta-condicion" className={controlFinanciero} value={borrador.condicionPago}
                 onChange={(e) => setBorrador({ ...borrador, condicionPago: e.target.value })}>
                 <option value="">Todas</option><option value="CONTADO">Contado</option>
-                <option value="CREDITO">Crédito</option><option value="PENDIENTE">Sin asignar</option>
+                <option value="CREDITO">Crédito</option><option value="PENDIENTE">Pendiente de asignación</option>
               </select>
             </Field>
           </div>
@@ -264,7 +264,7 @@ function VistaReporte({ id }: { id: number }) {
           { label: 'Notas de crédito', value: monto(r.totalNotas, moneda) },
         ]}
       />
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2.5 text-[11px] sm:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2.5 text-xs sm:grid-cols-5">
         <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
         <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
         <Dato etiqueta="Condición" valor={reporte.condicion} />

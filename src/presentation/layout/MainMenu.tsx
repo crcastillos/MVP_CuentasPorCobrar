@@ -63,7 +63,7 @@ export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void 
         title="¿Qué deseas gestionar hoy?"
         description="Selecciona un módulo para comenzar a trabajar."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {modulos.map((modulo) => {
           const disponible = modulo.id !== 'compras'
           const Icono = modulo.Icono
@@ -98,7 +98,11 @@ export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void 
                     Entrar
                     <ChevronRightIcon className="h-3.5 w-3.5" />
                   </span>
-                ) : null}
+                ) : (
+                  <span className="mt-3 inline-flex items-center rounded-full bg-mist px-2 py-0.5 text-[11px] font-medium text-slate">
+                    Próximamente
+                  </span>
+                )}
               </span>
               <span
                 aria-hidden="true"

@@ -30,7 +30,7 @@ export function PaymentTermsCard({
     <Card className="overflow-hidden">
       <CardHeader
         title="Condición de pago"
-        description="Datos administrativos; no modifica el JSON original."
+        description="Dato interno de gestión; el archivo original no cambia."
         action={
           pendiente && onAssign ? (
             <Button size="sm" onClick={onAssign} disabled={busy}>

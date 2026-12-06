@@ -83,11 +83,11 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
     setError(null)
     const desfaseValido = opcionesDesfase.length === 1 ? opcionesDesfase[0] : desfase
     if (desfaseValido === undefined || !opcionesDesfase.includes(desfaseValido)) {
-      setError('Elige una hora válida y confirma su desfase.')
+      setError('La hora no es válida para la zona de la venta. Selecciona una hora y su desfase UTC.')
       return
     }
     if (!forma || !Number.isFinite(importeNumero) || importeNumero <= 0 || importeNumero > maximo) {
-      setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'Indica un importe positivo dentro del saldo disponible.')
+      setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'El importe debe ser mayor que 0 y no superar el saldo disponible.')
       return
     }
     if (forma.cuentaOrigenObligatoria && !cuentaOrigen.trim()) {
