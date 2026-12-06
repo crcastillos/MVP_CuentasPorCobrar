@@ -10,6 +10,7 @@ import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort as fecha } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { ChevronRightIcon, DownloadIcon } from '../ui/Icons'
@@ -164,12 +165,9 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
   }
 
   if (errorConsulta) return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-danger" role="alert">{errorConsulta}</p>
-      <Button size="sm" variant="secondary" onClick={recargar}>Reintentar</Button>
-    </div>
+    <ErrorState message={errorConsulta} onRetry={recargar} />
   )
-  if (!reporte) return <p role="status" className="text-sm text-slate">Consultando cuentas por cobrar…</p>
+  if (!reporte) return <LoadingState label="Consultando cuentas por cobrar…" />
 
   return (
     <section aria-label="Resultados de cuentas por cobrar" className="space-y-2 border-t border-line pt-2">
@@ -188,7 +186,7 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
           </Button>
         </div>
       </div>
-      {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
+      {error ? <ErrorState message={error} size="sm" /> : null}
       {reporte.totales.map(({ moneda, importes, saldoVencido }) => (
         <dl key={moneda} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-mist px-3 py-2 text-xs text-navy">
           <div className="font-semibold"><dt className="sr-only">Moneda</dt><dd>{moneda}</dd></div>
@@ -203,7 +201,7 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
       ))}
       <p className="text-[11px] text-slate">{reporte.alcance}</p>
       {reporte.documentos.length === 0
-        ? <p className="rounded-lg bg-mist p-3 text-sm text-slate">No hay documentos que coincidan con los filtros.</p>
+        ? <EmptyState title="No hay documentos que coincidan con los filtros." className="rounded-lg bg-mist p-3" />
         : <TablaCartera key={reporte.version} documentos={reporte.documentos} abrirDetalle={abrirDetalle} />}
     </section>
   )

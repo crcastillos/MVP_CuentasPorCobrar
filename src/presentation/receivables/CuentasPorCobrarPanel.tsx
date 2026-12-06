@@ -8,6 +8,7 @@ import {
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { ErrorState, LoadingState } from '../ui/States'
 import { KpiStrip } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
@@ -245,9 +246,9 @@ function Dato({ titulo, valor }: { titulo: string; valor: string }) {
 }
 
 function Lectura({ mensaje, reintentar }: { mensaje?: string; reintentar: () => void }) {
-  return mensaje ? <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-danger">{mensaje}</p>
-    <Button size="sm" variant="secondary" onClick={reintentar}>Reintentar</Button></div>
-    : <p role="status" className="text-sm text-slate">Cargando información financiera…</p>
+  return mensaje
+    ? <ErrorState message={mensaje} onRetry={reintentar} />
+    : <LoadingState label="Cargando información financiera…" />
 }
 
 function AuditoriaValor({ titulo, valor }: { titulo: string; valor: unknown }) {

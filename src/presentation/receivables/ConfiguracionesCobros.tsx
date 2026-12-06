@@ -5,6 +5,7 @@ import {
   type BancoCobro, type CatalogosCobros,
 } from '../../infrastructure/http/cobros'
 import { Button } from '../ui/Button'
+import { ErrorState, LoadingState } from '../ui/States'
 import { PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
@@ -171,7 +172,7 @@ function PanelConfiguracion({ seccion }: { seccion: Exclude<Seccion, 'maestros'>
   if (!datos) {
     return consulta.error
       ? <EstadoError mensaje={consulta.error} reintentar={consulta.recargar} />
-      : <p role="status" className="text-sm text-slate">Cargando catálogos…</p>
+      : <LoadingState label="Cargando catálogos…" />
   }
 
   return (
@@ -186,12 +187,7 @@ function PanelConfiguracion({ seccion }: { seccion: Exclude<Seccion, 'maestros'>
 }
 
 function EstadoError({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2">
-      <p role="alert" className="text-sm text-danger">{mensaje}</p>
-      <Button size="sm" variant="secondary" onClick={reintentar}>Reintentar</Button>
-    </div>
-  )
+  return <ErrorState message={mensaje} onRetry={reintentar} variant="boxed" />
 }
 
 function FormasPanel({ datos, ocupado, cambiar }: {

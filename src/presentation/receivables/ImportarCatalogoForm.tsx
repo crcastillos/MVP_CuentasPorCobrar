@@ -5,6 +5,7 @@ import {
 } from '../../infrastructure/http/catalogosMaestros'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Card'
+import { ErrorState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { controlFinanciero, mensajeError } from './finanzasUi'
 
@@ -148,7 +149,7 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
           </div>
         </>
       ) : null}
-      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
+      {error ? <ErrorState message={error} /> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" disabled={ocupado || !vista || (pendientes.length > 0 && !puedeRevisar)}>
           {pendientes.length ? 'Actualizar vista previa' : 'Confirmar importación'}

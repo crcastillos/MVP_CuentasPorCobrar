@@ -5,6 +5,7 @@ import {
   distritosDeMunicipio, guardarCliente, revisarClienteVenta, type Cliente, type ClienteVenta, type DatosCliente,
 } from '../../infrastructure/http/clientes'
 import { Button } from '../ui/Button'
+import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { Select2 } from '../ui/Select2'
@@ -127,7 +128,9 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
 
   return <FormDialog open title={cliente ? 'Editar cliente' : 'Guardar como cliente'} size="lg"
     onClose={cerrar} saving={ocupado}>
-    {!consulta.data ? <p role="status" className="text-sm text-slate">{consulta.error ?? 'Cargando catálogos…'}</p> : (
+    {!consulta.data ? (consulta.error
+      ? <ErrorState message={consulta.error} />
+      : <LoadingState label="Cargando catálogos…" />) : (
       <form onSubmit={(e) => void guardar(e)} className="space-y-4">
         {coincidencias.length ? <div className="rounded-lg bg-warn-soft p-3 text-sm" role="status">
           <p className="font-semibold">Revisa las fichas que coinciden antes de guardar</p>

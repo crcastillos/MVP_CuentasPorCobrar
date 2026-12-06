@@ -12,6 +12,8 @@ import { useGeneratedPdf } from '../hooks/useGeneratedPdf'
 import { DocumentSummary } from '../components/DocumentSummary'
 import { Card, CardHeader } from '../../ui/Card'
 import { Button } from '../../ui/Button'
+import { Field } from '../../ui/Field'
+import { ErrorState } from '../../ui/States'
 import { CollapsibleSection, PageHeader, SectionHeader } from '../../ui/Layout'
 import { Modal } from '../../ui/Modal'
 import { FormDialog } from '../../ui/FormDialog'
@@ -489,24 +491,27 @@ export function DteRegistrados() {
 
         <div className="space-y-3 px-4 pb-3 sm:px-5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Field label="Cliente">
+            <Field label="Cliente" htmlFor="filtro-cliente">
               <input
+                id="filtro-cliente"
                 className={inputClass}
                 placeholder="Nombre o NIT"
                 value={draft.cliente ?? ''}
                 onChange={(e) => setCampo('cliente', e.target.value)}
               />
             </Field>
-            <Field label="Número de DTE">
+            <Field label="Número de DTE" htmlFor="filtro-numero-control">
               <input
+                id="filtro-numero-control"
                 className={inputClass}
                 placeholder="Ej. DTE-03-M001…"
                 value={draft.numeroControl ?? ''}
                 onChange={(e) => setCampo('numeroControl', e.target.value)}
               />
             </Field>
-            <Field label="Condición de pago">
+            <Field label="Condición de pago" htmlFor="filtro-condicion">
               <select
+                id="filtro-condicion"
                 className={inputClass}
                 value={draft.condicionPago ?? ''}
                 onChange={(e) => setCampo('condicionPago', e.target.value)}
@@ -524,40 +529,45 @@ export function DteRegistrados() {
             summary={`Emisión ${formatIsoDateShort(draft.fechaDesde)}–${formatIsoDateShort(draft.fechaHasta)}${draft.codigoGeneracion ? ' · Código de generación' : ''}`}
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Código de generación">
+              <Field label="Código de generación" htmlFor="filtro-codigo-generacion">
                 <input
+                  id="filtro-codigo-generacion"
                   className={inputClass}
                   placeholder="Ej. 628433F1…"
                   value={draft.codigoGeneracion ?? ''}
                   onChange={(e) => setCampo('codigoGeneracion', e.target.value)}
                 />
               </Field>
-              <Field label="Emisión desde">
+              <Field label="Emisión desde" htmlFor="filtro-emision-desde">
                 <input
+                  id="filtro-emision-desde"
                   className={inputClass}
                   type="date"
                   value={draft.fechaDesde ?? ''}
                   onChange={(e) => setCampo('fechaDesde', e.target.value)}
                 />
               </Field>
-              <Field label="Emisión hasta">
+              <Field label="Emisión hasta" htmlFor="filtro-emision-hasta">
                 <input
+                  id="filtro-emision-hasta"
                   className={inputClass}
                   type="date"
                   value={draft.fechaHasta ?? ''}
                   onChange={(e) => setCampo('fechaHasta', e.target.value)}
                 />
               </Field>
-              <Field label="Vence desde">
+              <Field label="Vence desde" htmlFor="filtro-vencimiento-desde">
                 <input
+                  id="filtro-vencimiento-desde"
                   className={inputClass}
                   type="date"
                   value={draft.vencimientoDesde ?? ''}
                   onChange={(e) => setCampo('vencimientoDesde', e.target.value)}
                 />
               </Field>
-              <Field label="Vence hasta">
+              <Field label="Vence hasta" htmlFor="filtro-vencimiento-hasta">
                 <input
+                  id="filtro-vencimiento-hasta"
                   className={inputClass}
                   type="date"
                   value={draft.vencimientoHasta ?? ''}
@@ -595,7 +605,7 @@ export function DteRegistrados() {
         </div>
       </Card>
 
-      {errorCliente ? <p role="alert" className="text-sm text-danger">{errorCliente}</p> : null}
+      {errorCliente ? <ErrorState message={errorCliente} /> : null}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5 xl:col-span-4">
           <Card className="overflow-hidden">
@@ -816,15 +826,6 @@ export function DteRegistrados() {
         onClose={() => setTermsAlert(null)}
       />
     </div>
-  )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">{label}</span>
-      {children}
-    </label>
   )
 }
 

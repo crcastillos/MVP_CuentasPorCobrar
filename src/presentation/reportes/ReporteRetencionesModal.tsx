@@ -10,6 +10,7 @@ import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection } from '../ui/Layout'
 import { FormDialog } from '../ui/FormDialog'
 import { DownloadIcon } from '../ui/Icons'
@@ -66,12 +67,9 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
   const [errorDescarga, setErrorDescarga] = useState<string>()
   const reporte = consulta.data
   if (consulta.error) return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-danger" role="alert">{consulta.error}</p>
-      <Button size="sm" variant="secondary" onClick={consulta.recargar}>Reintentar</Button>
-    </div>
+    <ErrorState message={consulta.error} onRetry={consulta.recargar} />
   )
-  if (!reporte) return <p role="status" className="text-sm text-slate">Consultando retenciones…</p>
+  if (!reporte) return <LoadingState label="Consultando retenciones…" />
 
   async function descargar(datos: ReporteRetenciones, formato: 'xlsx' | 'pdf') {
     setDescarga(formato)
@@ -109,7 +107,7 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
           </Button>
         </div>
       </div>
-      {errorDescarga ? <p className="text-[11.5px] text-danger" role="alert">{errorDescarga}</p> : null}
+      {errorDescarga ? <ErrorState message={errorDescarga} size="sm" /> : null}
       <p className="text-[10.5px] leading-relaxed text-slate">{reporte.alcance}</p>
       <section aria-label="Retención total del período"
         className="grid gap-3 rounded-xl bg-navy px-4 py-3 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -127,7 +125,7 @@ function ResultadoRetenciones({ filtros, verDetalle }: {
         </dl>
       </section>
       {reporte.documentos.length === 0
-        ? <p className="text-sm text-slate">No hay DTE con retención para los filtros consultados.</p>
+        ? <EmptyState title="No hay DTE con retención para los filtros consultados." />
         : <ListaRetenciones key={reporte.version} documentos={reporte.documentos} verDetalle={verDetalle} />}
     </section>
   )

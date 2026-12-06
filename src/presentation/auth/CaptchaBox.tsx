@@ -8,10 +8,12 @@ export interface CaptchaValue {
 }
 
 export function CaptchaBox({
+  inputId,
   value,
   onChange,
   disabled,
 }: {
+  inputId?: string
   value: CaptchaValue
   onChange: (value: CaptchaValue) => void
   disabled?: boolean
@@ -61,6 +63,7 @@ export function CaptchaBox({
         </button>
       </div>
       <input
+        id={inputId}
         className="rounded-lg border border-line px-3 py-2 text-[13px] text-ink focus:border-navy/40 focus:outline-none"
         placeholder="Escribe los caracteres de la imagen"
         value={value.answer}

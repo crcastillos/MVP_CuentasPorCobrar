@@ -9,6 +9,7 @@ import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection } from '../ui/Layout'
 import { FormDialog } from '../ui/FormDialog'
 import { DownloadIcon } from '../ui/Icons'
@@ -48,11 +49,8 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
   const [descarga, setDescarga] = useState<'xlsx' | 'pdf' | null>(null)
   const [error, setError] = useState<string>()
   const reporte = consulta.data
-  if (consulta.error && !reporte) return <div className="flex flex-wrap items-center gap-2">
-    <p role="alert" className="text-sm text-danger">{consulta.error}</p>
-    <Button variant="secondary" size="sm" onClick={consulta.recargar}>Reintentar</Button>
-  </div>
-  if (!reporte) return <p role="status" className="text-sm text-slate">Consultando el período…</p>
+  if (consulta.error && !reporte) return <ErrorState message={consulta.error} onRetry={consulta.recargar} />
+  if (!reporte) return <LoadingState label="Consultando el período…" />
 
   async function descargar(datos: ReporteGeneralVentas, formato: 'xlsx' | 'pdf') {
     setDescarga(formato)
@@ -91,9 +89,9 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
           </Button>
         </div>
       </div>
-      {error ? <p role="alert" className="text-[11.5px] text-danger">{error}</p> : null}
-      {consulta.error ? <p role="alert" className="text-[11.5px] text-danger">{consulta.error}</p> : null}
-      {reporte.grupos.length === 0 ? <p className="text-[11.5px] text-slate">No hay DTE que coincidan con los filtros.</p> : (
+      {error ? <ErrorState message={error} size="sm" /> : null}
+      {consulta.error ? <ErrorState message={consulta.error} size="sm" /> : null}
+      {reporte.grupos.length === 0 ? <EmptyState title="No hay DTE que coincidan con los filtros." size="sm" /> : (
         <>
           <p className="text-[10.5px] leading-relaxed text-slate">{reporte.alcance}</p>
           {reporte.grupos.map((grupo) => <Indicadores key={`${grupo.emisorId}:${grupo.moneda}`} grupo={grupo}
@@ -194,7 +192,7 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
       </p> : null}
       <div>
         <h5 className="font-display text-[12.5px] font-semibold text-navy">Ventas netas sin IVA por cliente</h5>
-        {grupo.clientes.length === 0 ? <p className="mt-1 text-xs text-slate">No hay ventas netas positivas con base verificable para mostrar.</p> : (
+        {grupo.clientes.length === 0 ? <EmptyState title="No hay ventas netas positivas con base verificable para mostrar." size="sm" className="mt-1" /> : (
           <ol className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
             {grupo.clientes.map((cliente, indice) => (
               <li key={indice} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 text-sm">

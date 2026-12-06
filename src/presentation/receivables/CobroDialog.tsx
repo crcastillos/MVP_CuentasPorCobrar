@@ -5,6 +5,7 @@ import {
   type Cobro, type FormaCobro, type GuardarCobro, type ResumenFinanciero, type ResultadoFinanciero,
 } from '../../infrastructure/http/cobros'
 import { Button } from '../ui/Button'
+import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { RetencionCampos } from './RetencionCampos'
@@ -156,7 +157,9 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
             </Field>
             {selecciona && retencion.data
               ? <RetencionCampos consulta={retencion.data} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
-              : selecciona ? <p role="status" className="text-sm text-slate">{retencion.error ?? 'Cargando ítems…'}</p> : null}
+              : selecciona ? (retencion.error
+                ? <ErrorState message={retencion.error} />
+                : <LoadingState label="Cargando ítems…" />) : null}
           </>
         ) : resumen.tieneRetencion ? <p className="text-sm text-slate">Retención vigente {monto(resumen.totalRetenido, moneda)}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -219,7 +222,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
           <textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
             value={comentario} onChange={(e) => setComentario(e.target.value)} />
         </Field>
-        {error || catalogos.error ? <p role="alert" className="text-sm text-danger">{error ?? catalogos.error}</p> : null}
+        {error || catalogos.error ? <ErrorState message={error ?? catalogos.error ?? ''} /> : null}
       </form>
     </FormDialog>
   )

@@ -4,6 +4,7 @@ import { cambiarEstadoCliente, listarClientes, type Cliente } from '../../infras
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Card'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
 import { confirmarCambio, controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
@@ -59,9 +60,9 @@ export function ClientesPanel() {
           </select>
         </Field>
       </div>
-      {error || consulta.error ? <p role="alert" className="mt-3 text-sm text-danger">{error || consulta.error}</p> : null}
+      {error || consulta.error ? <ErrorState message={error || consulta.error || ''} className="mt-3" /> : null}
     </Card>
-    {!datos && !consulta.error ? <p role="status" className="text-sm text-slate">Cargando clientes…</p> : null}
+    {!datos && !consulta.error ? <LoadingState label="Cargando clientes…" /> : null}
     {datos ? <>
       <nav aria-label="Paginación superior">{paginacion}</nav>
       {datos.items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -78,7 +79,7 @@ export function ClientesPanel() {
             </div>
           </div>
         </Card>)}
-      </div> : <p className="text-sm text-slate">{buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'}</p>}
+      </div> : <EmptyState title={buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'} />}
       <nav aria-label="Paginación inferior">{paginacion}</nav>
     </> : null}
     {editor ? <ClienteDialog key={editor === 'nuevo' ? 'nuevo' : editor.id} cliente={editor === 'nuevo' ? undefined : editor}

@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
+import { Field } from '../ui/Field'
 import { ShieldIcon } from '../ui/Icons'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
 import { OtpInput } from './OtpInput'
@@ -187,7 +188,7 @@ export function LoginScreen() {
 
               {method === 'password' ? (
                 <form onSubmit={submitPassword} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="login-email">
+                  <Field label="Correo electrónico" htmlFor="login-email" labelStyle="plain">
                     <input
                       id="login-email"
                       className={inputClass}
@@ -198,7 +199,7 @@ export function LoginScreen() {
                       required
                     />
                   </Field>
-                  <Field label="Contraseña" htmlFor="login-password">
+                  <Field label="Contraseña" htmlFor="login-password" labelStyle="plain">
                     <input
                       id="login-password"
                       className={inputClass}
@@ -220,7 +221,7 @@ export function LoginScreen() {
                 </form>
               ) : !sent ? (
                 <form onSubmit={requestLoginOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="otp-email">
+                  <Field label="Correo electrónico" htmlFor="otp-email" labelStyle="plain">
                     <input
                       id="otp-email"
                       className={inputClass}
@@ -231,8 +232,8 @@ export function LoginScreen() {
                       required
                     />
                   </Field>
-                  <Field label="CAPTCHA">
-                    <CaptchaBox value={captcha} onChange={setCaptcha} disabled={busy} />
+                  <Field label="CAPTCHA" htmlFor="otp-captcha" labelStyle="plain">
+                    <CaptchaBox inputId="otp-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
                   </Field>
                   <SubmitButton busy={busy} idle="Enviar código" />
                   <button
@@ -245,11 +246,11 @@ export function LoginScreen() {
                 </form>
               ) : (
                 <form onSubmit={submitOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico">
-                    <input className={inputClass} value={email} readOnly />
+                  <Field label="Correo electrónico" htmlFor="otp-email-readonly" labelStyle="plain">
+                    <input id="otp-email-readonly" className={inputClass} value={email} readOnly />
                   </Field>
-                  <Field label="Código de 8 dígitos">
-                    <OtpInput value={otp} onChange={setOtp} disabled={busy} />
+                  <Field label="Código de 8 dígitos" htmlFor="otp-codigo" labelStyle="plain">
+                    <OtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
                   </Field>
                   <p className="text-center text-[11px] text-slate">
                     Vence en <span className="font-medium text-navy">{mmss}</span>
@@ -275,7 +276,7 @@ export function LoginScreen() {
               <p className="text-[12px] text-slate">
                 Recupera tu contraseña con un código enviado a tu correo.
               </p>
-              <Field label="Correo electrónico" htmlFor="recovery-email">
+              <Field label="Correo electrónico" htmlFor="recovery-email" labelStyle="plain">
                 <input
                   id="recovery-email"
                   className={inputClass}
@@ -286,8 +287,8 @@ export function LoginScreen() {
                   required
                 />
               </Field>
-              <Field label="CAPTCHA">
-                <CaptchaBox value={captcha} onChange={setCaptcha} disabled={busy} />
+              <Field label="CAPTCHA" htmlFor="recovery-captcha" labelStyle="plain">
+                <CaptchaBox inputId="recovery-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
               </Field>
               <SubmitButton busy={busy} idle="Enviar código" />
               <button
@@ -300,10 +301,10 @@ export function LoginScreen() {
             </form>
           ) : (
             <form onSubmit={submitReset} className="flex flex-col gap-4">
-              <Field label="Código de 8 dígitos">
-                <OtpInput value={otp} onChange={setOtp} disabled={busy} />
+              <Field label="Código de 8 dígitos" htmlFor="recovery-otp" labelStyle="plain">
+                <OtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
               </Field>
-              <Field label="Nueva contraseña" htmlFor="recovery-password">
+              <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain">
                 <input
                   id="recovery-password"
                   className={inputClass}
@@ -336,17 +337,6 @@ export function LoginScreen() {
           El Salvador · Facturación electrónica · Acceso restringido
         </p>
       </div>
-    </div>
-  )
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-[11px] font-medium text-slate" htmlFor={htmlFor}>
-        {label}
-      </label>
-      {children}
     </div>
   )
 }

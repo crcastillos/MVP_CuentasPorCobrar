@@ -9,6 +9,7 @@ import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { controlFinanciero, mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Badge } from '../ui/Card'
 import { Button } from '../ui/Button'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
@@ -40,13 +41,13 @@ export function Reportes() {
       </div>
       {abierto === 'venta' ? <ReporteVentaModal cerrar={() => setAbierto(null)} abrirGeneral={() => setAbierto('general')} /> : null}
       {abierto === 'general' ? (
-        <Suspense fallback={<p className="mt-3 text-sm text-slate" role="status">Abriendo resumen…</p>}>
+        <Suspense fallback={<LoadingState label="Abriendo resumen…" className="mt-3" />}>
           <ReporteGeneralModal cerrar={() => setAbierto(null)} />
         </Suspense>
       ) : null}
       {abierto === 'retenciones' ? <ReporteRetencionesModal cerrar={() => setAbierto(null)} /> : null}
       {abierto === 'cartera' ? (
-        <Suspense fallback={<p className="mt-3 text-sm text-slate" role="status">Abriendo cuentas por cobrar…</p>}>
+        <Suspense fallback={<LoadingState label="Abriendo cuentas por cobrar…" className="mt-3" />}>
           <ReporteCarteraModal cerrar={() => setAbierto(null)} />
         </Suspense>
       ) : null}
@@ -170,9 +171,9 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
   }, signal), [filtros, page, size])
   const consulta = useLecturaFinanciera(leer)
   if (consulta.error) return <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} />
-  if (!consulta.data) return <p role="status" className="text-sm text-slate">Buscando ventas…</p>
+  if (!consulta.data) return <LoadingState label="Buscando ventas…" />
   const { items, total } = consulta.data
-  if (total === 0) return <p className="text-sm text-slate">No hay ventas que coincidan con la búsqueda.</p>
+  if (total === 0) return <EmptyState title="No hay ventas que coincidan con la búsqueda." />
   return (
     <div className="overflow-hidden rounded-xl border border-line">
       <ul aria-label="Ventas registradas" className="divide-y divide-line">
@@ -217,7 +218,7 @@ function VistaReporte({ id }: { id: number }) {
   const [error, setError] = useState<string>()
   const reporte = consulta.data
   if (!reporte) return consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} />
-    : <p role="status" className="text-sm text-slate">Preparando resumen…</p>
+    : <LoadingState label="Preparando resumen…" />
 
   const r = reporte.resumen
   const moneda = r.moneda
@@ -286,7 +287,7 @@ function VistaReporte({ id }: { id: number }) {
           <DownloadIcon className="h-4 w-4" />{descarga === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
         </Button>
       </div>
-      {error ? <p role="alert" className="text-[11.5px] text-danger">{error}</p> : null}
+      {error ? <ErrorState message={error} size="sm" /> : null}
       {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
     </div>
   )
@@ -297,6 +298,5 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 }
 
 function ErrorLectura({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {
-  return <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-sm text-danger">{mensaje}</p>
-    <Button size="sm" variant="secondary" onClick={reintentar}>Reintentar</Button></div>
+  return <ErrorState message={mensaje} onRetry={reintentar} />
 }

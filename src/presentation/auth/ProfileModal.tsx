@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
+import { Field } from '../ui/Field'
 import { OtpInput } from './OtpInput'
 import { useAuth } from './AuthContext'
 import { formatCountdown, IDLE_TIMEOUT_MS, nextAccessRefreshDelayMs } from '../../application/session/session'
@@ -198,11 +199,11 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
 
         {tab === 'datos' ? (
           <div className="flex flex-col gap-3">
-            <Field label="Correo electrónico">
-              <input className={inputClass} value={me?.email ?? ''} readOnly />
+            <Field label="Correo electrónico" htmlFor="perfil-email">
+              <input id="perfil-email" className={inputClass} value={me?.email ?? ''} readOnly />
             </Field>
-            <Field label="Nombre completo">
-              <input className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            <Field label="Nombre completo" htmlFor="perfil-nombre">
+              <input id="perfil-nombre" className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
             </Field>
             {session ? (
               <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5 text-[11px] leading-relaxed text-slate">
@@ -241,8 +242,8 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
               </>
             ) : (
               <>
-                <Field label="Código de 8 dígitos">
-                  <OtpInput value={otp} onChange={setOtp} disabled={busyPassword} />
+                <Field label="Código de 8 dígitos" htmlFor="perfil-otp">
+                  <OtpInput id="perfil-otp" value={otp} onChange={setOtp} disabled={busyPassword} />
                 </Field>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="text-slate">
@@ -265,8 +266,9 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
                     </Button>
                   ) : null}
                 </div>
-                <Field label="Nueva contraseña">
+                <Field label="Nueva contraseña" htmlFor="perfil-nueva-password">
                   <input
+                    id="perfil-nueva-password"
                     className={inputClass}
                     type="password"
                     value={newPassword}
@@ -305,33 +307,36 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
               Servidor SMTP externo usado para enviar los códigos OTP. La contraseña se guarda cifrada.
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label="Host">
-                <input className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
+              <Field label="Host" htmlFor="perfil-smtp-host">
+                <input id="perfil-smtp-host" className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
               </Field>
-              <Field label="Puerto">
+              <Field label="Puerto" htmlFor="perfil-smtp-puerto">
                 <input
+                  id="perfil-smtp-puerto"
                   className={inputClass}
                   type="number"
                   value={smtp.port}
                   onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })}
                 />
               </Field>
-              <Field label="Usuario">
-                <input className={inputClass} value={smtp.username} onChange={(e) => setSmtp({ ...smtp, username: e.target.value })} />
+              <Field label="Usuario" htmlFor="perfil-smtp-usuario">
+                <input id="perfil-smtp-usuario" className={inputClass} value={smtp.username} onChange={(e) => setSmtp({ ...smtp, username: e.target.value })} />
               </Field>
-              <Field label="Contraseña (dejar vacío para conservar)">
+              <Field label="Contraseña (dejar vacío para conservar)" htmlFor="perfil-smtp-password">
                 <input
+                  id="perfil-smtp-password"
                   className={inputClass}
                   type="password"
                   value={smtp.password ?? ''}
                   onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
                 />
               </Field>
-              <Field label="Remitente (nombre)">
-                <input className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
+              <Field label="Remitente (nombre)" htmlFor="perfil-smtp-remitente-nombre">
+                <input id="perfil-smtp-remitente-nombre" className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
               </Field>
-              <Field label="Remitente (correo)">
+              <Field label="Remitente (correo)" htmlFor="perfil-smtp-remitente-correo">
                 <input
+                  id="perfil-smtp-remitente-correo"
                   className={inputClass}
                   value={smtp.fromEmail}
                   onChange={(e) => setSmtp({ ...smtp, fromEmail: e.target.value })}
@@ -364,11 +369,3 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">{label}</span>
-      {children}
-    </div>
-  )
-}

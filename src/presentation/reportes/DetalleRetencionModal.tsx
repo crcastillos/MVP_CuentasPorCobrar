@@ -3,6 +3,7 @@ import { retencionDocumento } from '../../infrastructure/http/cobros'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
+import { ErrorState, LoadingState } from '../ui/States'
 import { FormDialog } from '../ui/FormDialog'
 
 interface DocumentoDetalleRetencion {
@@ -34,11 +35,8 @@ export function DetalleRetencionModal({ dte, cerrar }: { dte: DocumentoDetalleRe
           <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
             <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{dte.selloRecibido || 'No consta'}</dd></div>
         </dl>
-        {!consulta.error && !consulta.data ? <p role="status" className="text-sm text-slate">Consultando detalle…</p>
-          : consulta.error ? <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-danger">{consulta.error}</p>
-            <Button variant="secondary" size="sm" onClick={consulta.recargar}>Reintentar</Button>
-          </div>
+        {!consulta.error && !consulta.data ? <LoadingState label="Consultando detalle…" />
+          : consulta.error ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
             : <>
               <div className="overflow-hidden rounded-xl border border-line">
                 <div className="max-h-[min(55vh,28rem)] overflow-y-auto">

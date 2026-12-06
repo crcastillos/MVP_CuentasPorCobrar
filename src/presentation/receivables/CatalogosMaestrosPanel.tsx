@@ -7,6 +7,7 @@ import {
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Card'
+import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { ChevronLeftIcon } from '../ui/Icons'
 import { ImportarCatalogoForm, SelectDepartamento } from './ImportarCatalogoForm'
@@ -73,11 +74,8 @@ export function CatalogosMaestrosPanel({ ocupado, setOcupado }: EstadoGuardado) 
 
 function EstadoLectura({ error, reintentar }: { error?: string; reintentar: () => void }) {
   return error
-    ? <div className="flex items-center gap-3">
-        <p role="alert" className="text-sm text-danger">{error}</p>
-        <Button size="sm" variant="secondary" onClick={reintentar}>Reintentar</Button>
-      </div>
-    : <p role="status" className="text-sm text-slate">Cargando catálogos…</p>
+    ? <ErrorState message={error} onRetry={reintentar} />
+    : <LoadingState label="Cargando catálogos…" />
 }
 
 function EditarEncabezado({ catalogo, ocupado, setOcupado, cancelar, guardado }: EstadoGuardado & {
