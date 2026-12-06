@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 const focusableSelector = [
   'button:not(:disabled)',
@@ -25,8 +25,8 @@ export function useDialogFocus<T extends HTMLElement>({
   open: boolean
   onClose: () => void
   saving?: boolean
-  /** Elemento que abrió el diálogo; si se indica, recibe el foco al cerrar. */
-  returnFocusTo?: HTMLElement | null
+  /** Elemento o referencia que abrió el diálogo; recibe el foco al cerrar. */
+  returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
 }) {
   const dialogRef = useRef<T | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -41,7 +41,10 @@ export function useDialogFocus<T extends HTMLElement>({
   useEffect(() => {
     if (!open) return
 
-    previousFocusRef.current = returnFocusTo
+    const destino = returnFocusTo && 'current' in returnFocusTo
+      ? returnFocusTo.current
+      : returnFocusTo
+    previousFocusRef.current = destino
       ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
     const getFocusable = () =>

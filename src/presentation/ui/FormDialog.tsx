@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react'
+import { useId, type ReactNode, type RefObject } from 'react'
 import { CloseIcon } from './Icons'
 import { useDialogFocus } from './useDialogFocus'
 
@@ -32,7 +32,7 @@ export function FormDialog({
   saving?: boolean
   suspended?: boolean
   onClose: () => void
-  returnFocusTo?: HTMLElement | null
+  returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
   footer?: ReactNode
   children: ReactNode
 }) {

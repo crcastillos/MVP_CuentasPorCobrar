@@ -131,20 +131,39 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
       </div>
 
       <KpiStrip
-        items={[
-          { label: soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
-          { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
-          { label: soloConsulta ? 'Total abonado' : 'Cobros vigentes', value: monto(info.totalCobrado, moneda), tone: 'teal' },
-          { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
-        ]}
-        className="sm:grid-cols-4"
+        items={soloConsulta
+          ? [
+              { label: 'Saldo a la fecha', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
+              { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
+              { label: 'Total abonado', value: monto(info.totalCobrado, moneda), tone: 'teal' },
+              { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
+            ]
+          : [
+              { label: 'Saldo pendiente', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
+              { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
+              { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
+            ]}
+        className={soloConsulta ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}
       />
-      <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-[11.5px] sm:grid-cols-4">
-        <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
-        {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
-        <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
-        <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
-      </dl>
+      {soloConsulta ? (
+        <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-[11.5px] sm:grid-cols-4">
+          <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
+          {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
+          <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
+          <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
+        </dl>
+      ) : (
+        <details className="rounded-lg border border-line px-3 py-2">
+          <summary className="cursor-pointer text-xs font-medium text-link">Detalle financiero</summary>
+          <dl className="mt-2 grid grid-cols-2 gap-3 text-[11.5px] sm:grid-cols-3">
+            <Dato titulo="Cobros vigentes" valor={monto(info.totalCobrado, moneda)} />
+            <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
+            {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
+            <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
+            <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
+          </dl>
+        </details>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {soloConsulta ? null : info.condicionPago === null ? (
           <Button size="sm" onClick={asignar}>Asignar condición</Button>
@@ -345,7 +364,7 @@ function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, 
       ) : null}
       <p className="text-sm text-navy">Saldo resultante {monto(saldo, moneda)}</p>
       {estadoCambio || error ? <p role="alert" className="text-sm text-danger">
-        {estadoCambio ? 'Cambió la retención de esta venta. Cierra y vuelve a abrir la opción de retención.' : error}
+        {estadoCambio ? 'La retención cambió mientras editabas. Cierra y vuelve a abrir «Gestionar retención» para ver los importes actualizados.' : error}
       </p> : null}
     </form>
   </FormDialog>

@@ -23,7 +23,7 @@ import { Steps } from '../../ui/Steps'
 import { DocumentList } from '../components/DocumentList'
 import { EmptySearchIllustration } from '../components/EmptySearchIllustration'
 import { type DteCardData } from '../components/DteCard'
-import { AlertIcon, CheckIcon, FileIcon, FilterIcon, RefreshIcon, SearchIcon, SpinnerIcon } from '../../ui/Icons'
+import { AlertIcon, CheckIcon, ChevronLeftIcon, FileIcon, FilterIcon, RefreshIcon, SearchIcon, SpinnerIcon } from '../../ui/Icons'
 import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
 import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
@@ -48,9 +48,9 @@ const inputClass =
 
 const PASOS = ['Selecciona un DTE', 'Revisa el resumen', 'Visualiza la representación']
 
-const EMPTY_TITLE = 'No se encontraron registros'
+const EMPTY_TITLE = 'Ningún DTE coincide con la búsqueda'
 const EMPTY_MESSAGE =
-  'No hay registros que coincidan con los criterios de búsqueda actuales. Intenta modificar los filtros o realizar una nueva búsqueda.'
+  'Prueba otro cliente, número o rango de fechas. Los filtros activos aparecen arriba.'
 
 interface QueryState {
   filters: DocumentFilters
@@ -97,6 +97,7 @@ export function DteRegistrados() {
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
+  const [verListaMovil, setVerListaMovil] = useState(true)
   const saldoTrigger = useRef<HTMLButtonElement | null>(null)
   const [emptyAlertOpen, setEmptyAlertOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
@@ -412,7 +413,10 @@ export function DteRegistrados() {
   const onSelectCard = useCallback(
     (card: DteCardData) => {
       const item = items.find((i) => i.id === card.id)
-      if (item) void abrir(item)
+      if (item) {
+        setVerListaMovil(false)
+        void abrir(item)
+      }
     },
     [items, abrir],
   )
@@ -480,23 +484,28 @@ export function DteRegistrados() {
       <PageHeader
         eyebrow="Documentos"
         title="DTE registrados"
-        description="Consulta tus documentos, revisa su condición de pago y gestiona los cobros."
+        description="Busca un DTE, revisa su estado y registra cobros."
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-        <Steps current={currentStep} items={PASOS} />
-        <span className="text-[11px] text-slate" role="status">
-          {loading ? 'Buscando…' : `${total} documento${total === 1 ? '' : 's'}`}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-slate" role="status">
+          {loading ? 'Buscando…' : `${total} DTE${total === 1 ? '' : 's'}`}
         </span>
+        <details className="text-xs text-slate">
+          <summary className="cursor-pointer font-medium text-link">Cómo funciona</summary>
+          <div className="mt-2 rounded-lg border border-line bg-white px-3 py-2">
+            <Steps current={currentStep} items={PASOS} />
+          </div>
+        </details>
       </div>
 
       <Card className="overflow-hidden">
         <SectionHeader
           title="Buscar y filtrar"
-          description="Búsqueda rápida; los filtros avanzados están disponibles si los necesitas."
+          description="La búsqueda se aplica al escribir. Los filtros avanzados quedan plegados."
           action={
             <Button variant="ghost" size="sm" onClick={verPendientes}>
-              Ver pendientes
+              Ver pendientes de asignación
             </Button>
           }
         />
@@ -528,10 +537,10 @@ export function DteRegistrados() {
                 value={draft.condicionPago ?? ''}
                 onChange={(e) => setCampo('condicionPago', e.target.value)}
               >
-                <option value="">Todas</option>
+                <option value="">Todas las condiciones</option>
                 <option value="CONTADO">Contado</option>
                 <option value="CREDITO">Crédito</option>
-                <option value="PENDIENTE">Pendientes de asignación</option>
+                <option value="PENDIENTE">Pendiente de asignación</option>
               </select>
             </Field>
           </div>
@@ -618,15 +627,15 @@ export function DteRegistrados() {
       </Card>
 
       {errorCliente ? <ErrorState message={errorCliente} /> : null}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5 xl:col-span-4">
+      <div className={`grid grid-cols-1 items-start gap-4 ${entry ? 'lg:grid-cols-12' : ''}`}>
+        <div className={`${entry && !verListaMovil ? 'hidden lg:block' : ''} ${entry ? 'lg:col-span-5 xl:col-span-4' : ''}`}>
           <Card className="overflow-hidden">
             <CardHeader
               title="Resultados"
-              description={loading ? 'Buscando…' : `${total} documento${total === 1 ? '' : 's'}`}
+              description={loading ? 'Buscando…' : `${total} DTE encontrado${total === 1 ? '' : 's'}`}
               action={
                 <Button variant="secondary" size="sm" onClick={actualizar}>
-                  Actualizar
+                  Actualizar lista
                 </Button>
               }
             />
@@ -668,21 +677,27 @@ export function DteRegistrados() {
               onRetry={actualizar}
             />
           </Card>
+          {!entry ? (
+            <Card className="mt-4 flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-[#f8fbff] text-navy">
+                <FileIcon className="h-4.5 w-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-display text-[14px] font-semibold text-navy">Selecciona un DTE para continuar</h2>
+                <p className="mt-0.5 text-xs text-slate">
+                  Elige un documento de la lista para revisar su resumen, condición de pago y representación gráfica.
+                </p>
+              </div>
+            </Card>
+          ) : null}
         </div>
 
-        <div className="space-y-4 lg:col-span-7 xl:col-span-8">
-          {!entry ? (
-            <Card className="flex min-h-[240px] flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-[#f8fbff] text-navy">
-                <FileIcon className="h-6 w-6" />
-              </span>
-              <h2 className="font-display text-[15px] font-semibold text-navy">Selecciona un DTE para continuar</h2>
-              <p className="max-w-md text-[11.5px] leading-relaxed text-slate">
-                Elige un documento de la lista para revisar su resumen, condición de pago y representación gráfica.
-              </p>
-            </Card>
-          ) : (
-            <>
+        {entry ? (
+          <div className={`space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
+            <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
+              <ChevronLeftIcon className="h-4 w-4" />
+              Volver a resultados
+            </Button>
               <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
                 ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
                 : undefined} />
@@ -720,9 +735,8 @@ export function DteRegistrados() {
                   <p className="mt-1.5 text-[11px] text-danger">{pdf.error}</p>
                 ) : null}
               </Card>
-            </>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {edicionCliente ? <ClienteDialog key={edicionCliente.id} venta={edicionCliente.venta} documentoId={edicionCliente.id}
@@ -733,7 +747,7 @@ export function DteRegistrados() {
         }} /> : null}
       {consultaSaldo ? (
         <FormDialog open title="Resumen de la venta" size="lg" onClose={cerrarConsultaSaldo}
-          returnFocusTo={saldoTrigger.current}
+          returnFocusTo={saldoTrigger}
           subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}
           footer={<Button variant="secondary" onClick={() => setConsultaSaldo(null)}>Cerrar</Button>}>
           <CuentasPorCobrarPanel id={Number(consultaSaldo.id)} tipo={consultaSaldo.tipoDte} soloConsulta />

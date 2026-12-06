@@ -88,7 +88,7 @@ export function DocumentList({
 
   return (
     <>
-      <div className="max-h-[520px] overflow-y-auto p-4">
+      <div className="max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto">
         <ul className={registered ? 'space-y-3' : 'space-y-1.5'}>
           {items.map((item) => (
             <DteCard
