@@ -98,7 +98,7 @@ export function useDialogFocus<T extends HTMLElement>({
       if (modalCount === 0) document.body.style.overflow = originalBodyOverflow
       previousFocusRef.current?.focus()
     }
-  }, [open])
+  }, [open, returnFocusTo])
 
   return dialogRef
 }
