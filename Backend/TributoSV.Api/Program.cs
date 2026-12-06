@@ -84,7 +84,8 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 // Siembra roles y (opcional) administrador inicial
 await IdentitySeeder.SeedAsync(app.Services);
 
-// Siembra catálogos desde seed/catalogs.json (si existe)
+// Siembra catálogos desde seed/catalogs.json (si existe). Omite tablas ausentes
+// para permitir iniciar la API contra un esquema anterior.
 await CatalogSeeder.SeedAsync(app.Services);
 
 app.Run();

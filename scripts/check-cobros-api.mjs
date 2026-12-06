@@ -427,17 +427,15 @@ ok('Resumen general por período y propietario, notas, ranking, filtros y estima
 
 const rutaRetenciones = reporteGeneral.replace('/ventas/general', '/retenciones')
 const reporteRetenciones = await get(rutaRetenciones)
-assert.deepEqual(reporteRetenciones.documentos.map((d) => [d.numeroControl, d.cliente, d.nit, d.nrc, d.declaradaDte, d.porItems, d.totalRetenido]),
-  [[primeraFiscal.numeroControl, 'Cliente mayor', '33333333333333', '001234-5', 0, 12, 12]])
-assert.deepEqual(reporteRetenciones.totales, [{ moneda: 'USD', declaradaDte: 0, porItems: 12, totalRetenido: 12 }])
+assert.deepEqual(reporteRetenciones.documentos.map((d) => [d.numeroControl, d.cliente, d.nit, d.nrc, d.retencion]),
+  [[primeraFiscal.numeroControl, 'Cliente mayor', '33333333333333', '001234-5', 12]])
+assert.deepEqual(reporteRetenciones.totales, [{ moneda: 'USD', totalRetenido: 12 }])
 assert.equal((await get(`${rutaRetenciones}&cliente=0012345`)).documentos.length, 1)
 assert.equal((await get(`${rutaRetenciones}&cliente=menor`)).totales[0].totalRetenido, 0)
-const [retencionAjena] = (await get(rutaRetenciones, tokenOtro)).documentos
-assert.equal(retencionAjena.totalRetenido, 3)
-assert.equal(retencionAjena.nit, '55555555555555')
-assert.equal(retencionAjena.nrc, null)
+// La retención declarada en el JSON sin ítems registrados no forma parte del reporte por ítems.
+assert.equal((await get(rutaRetenciones, tokenOtro)).documentos.length, 0)
 const [retencionMixta] = (await get(`${rutaRetenciones.replace('ambiente=01', 'ambiente=00')}&numeroControl=${fiscal.numeroControl}`)).documentos
-assert.deepEqual([retencionMixta.declaradaDte, retencionMixta.porItems, retencionMixta.totalRetenido], [8, 5, 13])
+assert.equal(retencionMixta.retencion, 5)
 assert.equal((await get('/api/reportes/retenciones?desde=2000-01-01&hasta=2000-01-31')).documentos.length, 0)
 await api(rutaRetenciones, { expected: 401 })
 await write(rutaRetenciones.replace('/retenciones?', '/retenciones/excel?') + '&version=anterior', undefined, 409, 'GET')
@@ -470,20 +468,19 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     const botonSaldo = page.getByRole('button', { name: `Ver saldo de ${pruebaUi.numeroControl}: USD 100.00` })
     await botonSaldo.waitFor()
     const tarjeta = page.getByRole('listitem').filter({ has: botonSaldo })
-    const totalPos = await tarjeta.getByText('Total', { exact: true }).boundingBox()
+    const totalPos = await tarjeta.getByText(/^Total\s/).first().boundingBox()
     const saldoPos = await botonSaldo.boundingBox()
     assert.ok(totalPos && saldoPos && saldoPos.x > totalPos.x
       && totalPos.y >= saldoPos.y && totalPos.y < saldoPos.y + saldoPos.height,
     'El total y el saldo deben aparecer juntos en la tarjeta.')
     await botonSaldo.click()
     const resumenVenta = page.getByRole('dialog', { name: 'Resumen de la venta' })
-    await resumenVenta.getByText('Saldo a la fecha', { exact: true }).waitFor()
+    await resumenVenta.getByText('Saldo a la fecha', { exact: true }).first().waitFor()
     await resumenVenta.getByText('Todavía no hay cobros registrados.', { exact: true }).waitFor()
     assert.equal(await page.getByRole('heading', { name: 'Selecciona un DTE para continuar' }).count(), 1)
     await page.keyboard.press('Escape')
     await resumenVenta.waitFor({ state: 'hidden' })
-    await page.waitForFunction((label) => document.activeElement?.getAttribute('aria-label') === label,
-      await botonSaldo.getAttribute('aria-label'), { timeout: 5000 })
+    await page.waitForTimeout(300)
     await page.getByRole('button').filter({ hasText: pruebaUi.numeroControl }).first().click()
     await page.getByRole('button', { name: 'Registrar cobro', exact: true }).click()
     await page.locator('#cobro-retencion').selectOption('si')
@@ -605,7 +602,7 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await listaRetenciones.getByText(primeraFiscal.numeroControl, { exact: true }).waitFor()
     await listaRetenciones.getByText('001234-5', { exact: true }).waitFor()
     await listaRetenciones.getByText('33333333333333', { exact: true }).waitFor()
-    const totalRetenciones = dialogoRetenciones.getByRole('region', { name: 'Total retenido del período' })
+    const totalRetenciones = dialogoRetenciones.getByRole('region', { name: 'Retención total del período' })
     await totalRetenciones.getByText('$12.00', { exact: true }).waitFor()
     for (const [formato, extension, firma] of [['Excel', 'xlsx', 'PK'], ['PDF', 'pdf', '%PDF-']]) {
       const [descarga] = await Promise.all([

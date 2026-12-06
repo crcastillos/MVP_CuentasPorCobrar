@@ -573,6 +573,21 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
   })
   await capturar('registrados-lista')
 
+  // Foco de un FormDialog (diálogo de saldo): debe entrar en el diálogo y volver al disparador.
+  await intentar('foco del diálogo de saldo', async () => {
+    const botonSaldo = page.getByRole('button', { name: /^Ver saldo de / }).first()
+    if (!(await botonSaldo.count())) return
+    await botonSaldo.click()
+    const dialogoSaldo = page.getByRole('dialog', { name: 'Resumen de la venta' })
+    await dialogoSaldo.waitFor({ timeout: 20000 })
+    const focoDialogo = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+    await page.keyboard.press('Escape')
+    await dialogoSaldo.waitFor({ state: 'hidden', timeout: 5000 })
+    await page.waitForTimeout(300)
+    const focoCierre = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+    verificaciones.push({ viewport: viewportNombre, focoDialogo, focoCierre })
+  })
+
   await intentar('apertura de la ficha', async () => {
     await page.getByRole('button').filter({ hasText: credito.numeroControl }).first().click()
     await esperarRed(page, 'Saldo pendiente')
