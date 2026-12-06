@@ -363,7 +363,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
         ) : null}
 
         {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
-        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-sky">{notice}</p> : null}
+        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-link">{notice}</p> : null}
       </div>
     </Modal>
   )

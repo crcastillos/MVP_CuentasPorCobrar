@@ -224,7 +224,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
     return (
       <button type="button" aria-haspopup="dialog"
         aria-label={`Ver ${etiqueta} de ${documento.numeroControl} · ${importe}`}
-        className="cursor-pointer whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-sky focus-visible:outline-sky"
+        className="cursor-pointer whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-link focus-visible:outline-sky"
         onClick={(evento) => abrirDetalle(tipo, documento, evento.currentTarget)}>{importe}</button>
     )
   }

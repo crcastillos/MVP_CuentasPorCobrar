@@ -105,7 +105,7 @@ export function UploadDetailDialog({
           )}
         </section>
 
-        <p className="rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11px] leading-relaxed text-sky">
+        <p className="rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11px] leading-relaxed text-link">
           Solo se procesan archivos <code className="font-mono">.json</code>. Los archivos descartados no afectan tu
           carga y puedes ignorarlos.
         </p>

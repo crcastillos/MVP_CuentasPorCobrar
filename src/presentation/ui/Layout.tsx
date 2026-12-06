@@ -17,7 +17,7 @@ export function PageHeader({
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sky">{eyebrow}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-link">{eyebrow}</p>
         ) : null}
         <h1 className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy sm:text-[23px]">
           {title}
@@ -114,7 +114,7 @@ export type KpiTone = 'navy' | 'sky' | 'teal' | 'warn' | 'danger'
 
 const kpiTones: Record<KpiTone, string> = {
   navy: 'text-navy',
-  sky: 'text-sky',
+  sky: 'text-link',
   teal: 'text-teal',
   warn: 'text-warn',
   danger: 'text-danger',
@@ -154,7 +154,7 @@ export function InfoNote({
   action?: ReactNode
 }) {
   const tones = {
-    info: 'border-sky/20 bg-sky-soft text-sky',
+    info: 'border-sky/20 bg-sky-soft text-link',
     success: 'border-teal/20 bg-teal-soft text-[#0a7c6c]',
     warning: 'border-warn/20 bg-warn-soft text-warn',
     danger: 'border-danger/20 bg-danger-soft text-danger',

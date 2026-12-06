@@ -65,7 +65,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
       </dl>
 
       <details className="mx-4 mb-3 rounded-lg border border-line bg-[#fbfdff] px-3 py-2 sm:mx-5">
-        <summary className="cursor-pointer text-[11px] font-medium text-sky">Ver datos completos</summary>
+        <summary className="cursor-pointer text-[11px] font-medium text-link">Ver datos completos</summary>
         <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-[10px] font-medium uppercase tracking-[0.08em] text-slate">Código de generación</dt>

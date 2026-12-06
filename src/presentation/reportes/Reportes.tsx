@@ -69,7 +69,7 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
         <span className="block font-display text-[14px] font-semibold text-navy">{titulo}</span>
         <span className="mt-1 block text-[11.5px] leading-snug text-slate">{detalle}</span>
       </span>
-      <span className="text-[11px] font-medium text-sky group-hover:underline">Abrir reporte →</span>
+      <span className="text-[11px] font-medium text-link group-hover:underline">Abrir reporte →</span>
     </button>
   )
 }

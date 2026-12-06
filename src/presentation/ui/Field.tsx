@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react'
 
 const estilosEtiqueta = {
-  default: 'text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft',
-  plain: 'text-[11px] font-medium text-slate',
+  default: 'text-xs font-medium uppercase tracking-[0.06em] text-slate',
+  plain: 'text-xs font-medium text-slate',
 }
 
 /** Label + hint + error accesibles para los controles del formulario. */
@@ -47,12 +47,12 @@ export function Field({
       {etiqueta}
       {children}
       {hint ? (
-        <p id={hintId} className="text-[11px] leading-relaxed text-slate">
+        <p id={hintId} className="text-xs leading-relaxed text-slate">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-[11px] leading-relaxed text-danger">
+        <p id={errorId} role="alert" className="text-xs leading-relaxed text-danger">
           {error}
         </p>
       ) : null}

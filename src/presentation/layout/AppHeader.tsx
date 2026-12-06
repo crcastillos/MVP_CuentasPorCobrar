@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { ShieldIcon } from '../ui/Icons'
 
 export function AppHeader({
@@ -11,6 +11,36 @@ export function AppHeader({
   onProfile?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const triggerId = useId()
+  const menuId = useId()
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+
+  const cerrar = (devolverFoco = false) => {
+    setOpen(false)
+    if (devolverFoco) window.requestAnimationFrame(() => triggerRef.current?.focus())
+  }
+
+  const enfocarItem = (delta: number) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+    if (!items.length) return
+    const actual = items.indexOf(document.activeElement as HTMLButtonElement)
+    const siguiente = actual === -1 ? 0 : (actual + delta + items.length) % items.length
+    items[siguiente].focus()
+  }
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      cerrar(true)
+      return
+    }
+    if (!open) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      enfocarItem(event.key === 'ArrowDown' ? 1 : -1)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-30 border-b border-line/80 bg-white/85 backdrop-blur-md">
@@ -21,19 +51,28 @@ export function AppHeader({
           </span>
           <div className="leading-tight">
             <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-navy">
-              INNOVASAL <span className="text-sky">Finanzas</span>
+              INNOVASAL <span className="text-link">Finanzas</span>
             </p>
             <p className="hidden text-[11px] text-slate sm:block">Gestión de documentos tributarios electrónicos</p>
           </div>
         </div>
 
         {email ? (
-          <div className="relative">
+          <div className="relative" onKeyDown={onMenuKeyDown}>
             <button
+              ref={triggerRef}
+              id={triggerId}
               type="button"
               onClick={() => setOpen((current) => !current)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  setOpen(true)
+                  window.requestAnimationFrame(() => window.requestAnimationFrame(() => enfocarItem(0)))
+                }
+              }}
               className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-[12px] text-navy hover:bg-navy/5"
-              aria-haspopup="menu"
+              aria-controls={menuId}
               aria-expanded={open}
             >
               <span className="hidden max-w-[240px] truncate text-[11px] text-slate sm:inline">{email}</span>
@@ -45,14 +84,22 @@ export function AppHeader({
                 <button
                   type="button"
                   className="fixed inset-0 z-10 cursor-default"
+                  tabIndex={-1}
                   aria-label="Cerrar menú"
-                  onClick={() => setOpen(false)}
+                  onClick={() => cerrar()}
                 />
-                <div className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-line bg-white p-1 shadow-lg">
+                <div
+                  ref={menuRef}
+                  id={menuId}
+                  role="group"
+                  aria-labelledby={triggerId}
+                  className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-line bg-white p-1 shadow-lg"
+                >
                   <button
                     type="button"
                     onClick={() => {
-                      setOpen(false)
+                      cerrar()
+                      triggerRef.current?.focus()
                       onProfile?.()
                     }}
                     className="w-full rounded-lg px-3 py-2 text-left text-[12px] text-navy hover:bg-navy/5"
@@ -62,7 +109,7 @@ export function AppHeader({
                   <button
                     type="button"
                     onClick={() => {
-                      setOpen(false)
+                      cerrar()
                       onLogout?.()
                     }}
                     className="w-full rounded-lg px-3 py-2 text-left text-[12px] text-danger hover:bg-danger-soft"

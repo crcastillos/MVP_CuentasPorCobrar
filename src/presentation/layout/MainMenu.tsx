@@ -51,7 +51,7 @@ const acentosIcono: Record<Modulo['acento'], string> = {
 
 const acentosEnlace: Record<Modulo['acento'], string> = {
   navy: 'text-navy',
-  sky: 'text-sky',
+  sky: 'text-link',
   neutral: 'text-slate',
 }
 

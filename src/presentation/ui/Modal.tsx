@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { CloseIcon } from './Icons'
+import { useDialogFocus } from './useDialogFocus'
 
 export function Modal({
   open,
@@ -14,14 +15,7 @@ export function Modal({
   onClose: () => void
   children: ReactNode
 }) {
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose })
 
   if (!open) return null
 
@@ -32,9 +26,11 @@ export function Modal({
       onMouseDown={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         className="flex max-h-[94vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl"
         onMouseDown={(event) => event.stopPropagation()}
       >

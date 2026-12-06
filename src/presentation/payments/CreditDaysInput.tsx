@@ -61,7 +61,7 @@ export function CreditDaysInput({
 
       {dueDate ? (
         <p className="flex items-center gap-1.5 rounded-lg border border-line bg-[#f8fbff] px-3 py-2 text-[11.5px] text-slate">
-          <CalendarIcon className="h-4 w-4 shrink-0 text-sky" />
+          <CalendarIcon className="h-4 w-4 shrink-0 text-link" />
           <span>
             Fecha de vencimiento calculada:{' '}
             <strong className="font-medium text-navy">{formatIsoDateLong(dueDate)}</strong>

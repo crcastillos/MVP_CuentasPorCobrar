@@ -12,7 +12,7 @@ export function AppFooter() {
           <span className="hidden text-slate-soft sm:inline">·</span>
           <span className="hidden truncate sm:inline">Representación gráfica de documentos tributarios electrónicos</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2.5 text-[10.5px] text-slate-soft sm:text-[11px]">
+        <div className="flex shrink-0 items-center gap-2.5 text-xs text-slate">
           <span className="whitespace-nowrap">El Salvador</span>
           <span className="h-1 w-1 rounded-full bg-slate-soft/60" />
           <span className="font-mono">v1.0</span>

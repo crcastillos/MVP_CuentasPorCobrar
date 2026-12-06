@@ -13,7 +13,7 @@ export function Steps({ current, items }: { current: number; items: string[] }) 
                   ? 'border-navy bg-navy text-white'
                   : done
                     ? 'border-teal bg-teal-soft text-[#0a7c6c]'
-                    : 'border-line bg-white text-slate-soft'
+                    : 'border-line bg-white text-slate'
               }`}
             >
               {done ? '✓' : step}

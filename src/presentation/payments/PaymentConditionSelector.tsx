@@ -24,7 +24,7 @@ export function PaymentConditionSelector({
 
   return (
     <fieldset className="min-w-0" disabled={disabled}>
-      <legend className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">
+      <legend className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
         Condición de pago <span className="text-danger">*</span>
       </legend>
 
@@ -51,7 +51,7 @@ export function PaymentConditionSelector({
               />
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-navy">
-                  <Icon className="h-4 w-4 text-sky" />
+                  <Icon className="h-4 w-4 text-link" />
                   {PAYMENT_CONDITION_LABELS[option]}
                 </span>
                 <span className="mt-1 block text-[11px] leading-relaxed text-slate">

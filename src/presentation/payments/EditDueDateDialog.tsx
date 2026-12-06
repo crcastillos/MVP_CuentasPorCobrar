@@ -103,15 +103,15 @@ export function EditDueDateDialog({
     >
       <div className="space-y-4">
         <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">Documento</p>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Documento</p>
           <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink">{documentLabel ?? fileName ?? '—'}</p>
           <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
-              <dt className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">Fecha de emisión</dt>
+              <dt className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Fecha de emisión</dt>
               <dd className="mt-0.5 text-[12px] font-medium text-ink">{formatIsoDateLong(fechaEmision)}</dd>
             </div>
             <div>
-              <dt className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">Vencimiento actual</dt>
+              <dt className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Vencimiento actual</dt>
               <dd className="mt-0.5 text-[12px] font-medium text-ink">
                 {fechaVencimientoActual ? formatIsoDateLong(fechaVencimientoActual) : '—'}
               </dd>
@@ -137,7 +137,7 @@ export function EditDueDateDialog({
 
         {nuevaFecha ? (
           <p className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-[11.5px] text-slate">
-            <CalendarIcon className="h-4 w-4 shrink-0 text-sky" />
+            <CalendarIcon className="h-4 w-4 shrink-0 text-link" />
             <span>
               Nuevo vencimiento: <strong className="font-medium text-navy">{formatIsoDateLong(nuevaFecha)}</strong>
               {diasNuevos !== null ? ` · ${diasNuevos} día${diasNuevos === 1 ? '' : 's'} de crédito` : null}

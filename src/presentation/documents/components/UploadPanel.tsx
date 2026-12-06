@@ -203,10 +203,10 @@ export function UploadPanel({
       {entries.length > 0 ? (
         <>
           <div className="flex items-center justify-between border-t border-line px-4 pb-2 pt-3 sm:px-5">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-soft">
+            <p className="text-xs font-medium uppercase tracking-[0.08em] text-slate">
               Cargados ({entries.length})
             </p>
-            <p className="text-[11px] text-slate-soft">
+            <p className="text-xs text-slate">
               {entries.filter((entry) => !entry.error).length} con plantilla
             </p>
           </div>
@@ -230,7 +230,7 @@ export function UploadPanel({
           />
         </>
       ) : !isReading ? (
-        <p className="px-4 pb-4 text-[11.5px] leading-relaxed text-slate-soft sm:px-5">
+        <p className="px-4 pb-4 text-xs leading-relaxed text-slate sm:px-5">
           Aún no hay documentos. Carga los JSON originales de tus DTE.
         </p>
       ) : null}

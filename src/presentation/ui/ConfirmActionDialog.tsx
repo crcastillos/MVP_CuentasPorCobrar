@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useId } from 'react'
 import { UploadIcon } from './Icons'
 import { Button } from './Button'
+import { useDialogFocus } from './useDialogFocus'
 
 export function ConfirmActionDialog({
   open,
@@ -19,14 +20,8 @@ export function ConfirmActionDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onCancel()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, onCancel])
+  const id = useId()
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose: onCancel })
 
   if (!open) return null
 
@@ -37,20 +32,22 @@ export function ConfirmActionDialog({
       onMouseDown={onCancel}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="confirm-action-title"
-        aria-describedby="confirm-action-message"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-message`}
+        tabIndex={-1}
         className="w-full max-w-[420px] rounded-2xl border border-line bg-white p-6 text-center shadow-2xl sm:p-8"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sky-soft text-sky">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-sky-soft text-link">
           <UploadIcon className="h-7 w-7" />
         </span>
-        <h2 id="confirm-action-title" className="mt-4 font-display text-[17px] font-semibold text-navy">
+        <h2 id={`${id}-title`} className="mt-4 font-display text-[17px] font-semibold text-navy">
           {title}
         </h2>
-        <p id="confirm-action-message" className="mt-2 text-[12.5px] leading-relaxed text-slate">
+        <p id={`${id}-message`} className="mt-2 text-[12.5px] leading-relaxed text-slate">
           {message}
         </p>
         <div className="mt-5 flex items-center justify-center gap-2">

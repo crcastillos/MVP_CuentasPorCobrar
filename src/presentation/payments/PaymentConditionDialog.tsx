@@ -180,7 +180,7 @@ export function PaymentConditionDialog({
     >
       <div className="space-y-4">
         <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">Documento</p>
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Documento</p>
           <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink">{documentLabel ?? fileName ?? '—'}</p>
           <p className="mt-1 text-[11.5px] text-slate">
             Fecha de emisión: <span className="font-medium text-navy">{formatIsoDateLong(fechaEmision)}</span>
@@ -199,7 +199,7 @@ export function PaymentConditionDialog({
         {condicion === 'CREDITO' ? (
           <div className="space-y-3">
             <fieldset className="min-w-0" disabled={saving}>
-              <legend className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">
+              <legend className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
                 ¿Cómo defines el vencimiento?
               </legend>
               <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">

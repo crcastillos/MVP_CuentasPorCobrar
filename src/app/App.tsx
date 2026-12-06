@@ -68,7 +68,7 @@ function AppShell({ email }: { email: string }) {
 
           {vista === 'cobros' ? (
             <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Cuentas por cobrar">
-              <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist">
+              <div className="flex gap-1 overflow-x-auto border-b border-line">
                 <ModuloButton active={pestana === 'leer'} onClick={() => setPestana('leer')}>
                   Leer DTE
                 </ModuloButton>

@@ -150,12 +150,12 @@ export function LoginScreen() {
 
         <div className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]">
           {sessionNotice ? (
-            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11.5px] leading-relaxed text-sky">
+            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11.5px] leading-relaxed text-link">
               <p>{sessionNotice}</p>
               <button
                 type="button"
                 onClick={clearNotice}
-                className="shrink-0 text-sky/70 hover:text-sky"
+                className="shrink-0 text-link hover:text-link/80"
                 aria-label="Cerrar aviso"
               >
                 ✕
@@ -214,7 +214,7 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-[11.5px] text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
@@ -239,7 +239,7 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-[11.5px] text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
@@ -264,7 +264,7 @@ export function LoginScreen() {
                       setCaptcha(EMPTY_CAPTCHA)
                       resetFeedback()
                     }}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-[11.5px] text-link hover:underline"
                   >
                     Reenviar código
                   </button>
@@ -294,7 +294,7 @@ export function LoginScreen() {
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-sky hover:underline"
+                className="text-center text-[11.5px] text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
@@ -322,7 +322,7 @@ export function LoginScreen() {
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-sky hover:underline"
+                className="text-center text-[11.5px] text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
@@ -330,10 +330,10 @@ export function LoginScreen() {
           )}
 
           {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-sky">{notice}</p> : null}
+          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-link">{notice}</p> : null}
         </div>
 
-        <p className="mt-5 text-center text-[11px] text-slate-soft">
+        <p className="mt-5 text-center text-xs text-slate">
           El Salvador · Facturación electrónica · Acceso restringido
         </p>
       </div>

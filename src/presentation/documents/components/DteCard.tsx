@@ -123,7 +123,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
           {item.cliente || 'Sin cliente'}
         </div>
         {item.fechaEmision && item.condicionPago !== undefined ? (
-          <div className={registered ? 'text-xs text-slate' : 'mt-0.5 truncate text-[10.5px] text-slate-soft'}>
+          <div className={registered ? 'text-xs text-slate' : 'mt-0.5 truncate text-xs text-slate'}>
             Emite {formatIsoDateShort(item.fechaEmision)} ·{' '}
             {paymentTermsSummary({
               condicionPago: item.condicionPago,

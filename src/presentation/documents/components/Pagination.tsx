@@ -36,7 +36,7 @@ export function Pagination({
         </PageBtn>
         {numbers.map((n, index) =>
           n === '…' ? (
-            <span key={`e-${index}`} className="px-1 text-[11px] text-slate-soft">
+            <span key={`e-${index}`} className="px-1 text-xs text-slate">
               …
             </span>
           ) : (
