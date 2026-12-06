@@ -36,7 +36,7 @@ interface DteCardProps {
   onGuardarCliente?: () => void
   onSelect: () => void
   onDelete: () => void
-  onSaldo?: () => void
+  onSaldo?: (trigger: HTMLButtonElement) => void
 }
 
 export function DteCard({ item, registered = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
@@ -151,8 +151,9 @@ export function DteCard({ item, registered = false, selected, saving = false, de
           {onSaldo && item.saldo != null ? (
             <button type="button" aria-haspopup="dialog"
               onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true })
-                onSaldo()
+                const trigger = event.currentTarget
+                trigger.focus({ preventScroll: true })
+                onSaldo(trigger)
               }}
               aria-label={`Ver saldo de ${item.identificador}: ${moneda} ${money(item.saldo)}`}
               className="pointer-events-auto ml-auto inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-sky/60 bg-sky-soft px-2 text-xs font-semibold text-navy transition-colors hover:border-sky hover:bg-sky/15 focus-visible:outline-2 focus-visible:outline-navy">

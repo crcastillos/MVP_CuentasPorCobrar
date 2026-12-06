@@ -20,10 +20,13 @@ export function useDialogFocus<T extends HTMLElement>({
   open,
   onClose,
   saving = false,
+  returnFocusTo = null,
 }: {
   open: boolean
   onClose: () => void
   saving?: boolean
+  /** Elemento que abrió el diálogo; si se indica, recibe el foco al cerrar. */
+  returnFocusTo?: HTMLElement | null
 }) {
   const dialogRef = useRef<T | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -38,7 +41,8 @@ export function useDialogFocus<T extends HTMLElement>({
   useEffect(() => {
     if (!open) return
 
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    previousFocusRef.current = returnFocusTo
+      ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
 
     const getFocusable = () =>
       Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(focusableSelector) ?? []).filter(

@@ -38,7 +38,7 @@ export function DocumentList({
   registered?: boolean
   emptyState?: ReactNode
   onSelect: (item: DteCardData) => void
-  onSaldo?: (item: DteCardData) => void
+  onSaldo?: (item: DteCardData, trigger: HTMLButtonElement) => void
   onSave?: (item: DteCardData) => void
   accionCliente?: (item: DteCardData) => (() => void) | undefined
   onDelete: (item: DteCardData) => void
@@ -101,7 +101,7 @@ export function DocumentList({
               onSave={onSave ? () => onSave(item) : undefined}
               onGuardarCliente={accionCliente?.(item)}
               onSelect={() => onSelect(item)}
-              onSaldo={onSaldo ? () => onSaldo(item) : undefined}
+              onSaldo={onSaldo ? (trigger) => onSaldo(item, trigger) : undefined}
               onDelete={() => onDelete(item)}
             />
           ))}

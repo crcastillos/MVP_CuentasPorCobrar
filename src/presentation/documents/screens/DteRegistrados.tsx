@@ -97,6 +97,7 @@ export function DteRegistrados() {
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
+  const saldoTrigger = useRef<HTMLButtonElement | null>(null)
   const [emptyAlertOpen, setEmptyAlertOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -241,6 +242,17 @@ export function DteRegistrados() {
       if (!apertura.signal.aborted)
         setError(err instanceof Error ? err.message : 'No fue posible abrir el documento.')
     }
+  }, [])
+
+  const cerrarConsultaSaldo = useCallback(() => {
+    const etiqueta = saldoTrigger.current?.getAttribute('aria-label') ?? null
+    setConsultaSaldo(null)
+    window.requestAnimationFrame(() => {
+      const destino = etiqueta
+        ? window.document.querySelector<HTMLButtonElement>(`button[aria-label="${CSS.escape(etiqueta)}"]`)
+        : saldoTrigger.current
+      destino?.focus({ preventScroll: true })
+    })
   }, [])
 
   const eliminar = useCallback(
@@ -646,7 +658,10 @@ export function DteRegistrados() {
               onSelect={onSelectCard}
               accionCliente={(item) => ventasPendientes.includes(Number(item.id))
                 ? () => void abrirCliente(Number(item.id)) : undefined}
-              onSaldo={setConsultaSaldo}
+              onSaldo={(item, trigger) => {
+                saldoTrigger.current = trigger
+                setConsultaSaldo(item)
+              }}
               onDelete={onDeleteCard}
               onPageChange={setPage}
               onPageSizeChange={setPageSize}
@@ -717,7 +732,8 @@ export function DteRegistrados() {
           setEdicionCliente(null)
         }} /> : null}
       {consultaSaldo ? (
-        <FormDialog open title="Resumen de la venta" size="lg" onClose={() => setConsultaSaldo(null)}
+        <FormDialog open title="Resumen de la venta" size="lg" onClose={cerrarConsultaSaldo}
+          returnFocusTo={saldoTrigger.current}
           subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}
           footer={<Button variant="secondary" onClick={() => setConsultaSaldo(null)}>Cerrar</Button>}>
           <CuentasPorCobrarPanel id={Number(consultaSaldo.id)} tipo={consultaSaldo.tipoDte} soloConsulta />

@@ -21,6 +21,7 @@ export function FormDialog({
   saving = false,
   suspended = false,
   onClose,
+  returnFocusTo = null,
   footer,
   children,
 }: {
@@ -31,11 +32,12 @@ export function FormDialog({
   saving?: boolean
   suspended?: boolean
   onClose: () => void
+  returnFocusTo?: HTMLElement | null
   footer?: ReactNode
   children: ReactNode
 }) {
   const id = useId()
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, saving })
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, saving, returnFocusTo })
 
   if (!open) return null
 

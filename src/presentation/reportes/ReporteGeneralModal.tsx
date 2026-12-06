@@ -167,6 +167,18 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
                 <dt>Menos retenciones</dt>
                 <dd className="font-medium tabular-nums">{importe(grupo.rentaRetenidaItems)}</dd>
               </div>
+              {grupo.desgloseSaldo.baseSinIva != null ? (
+                <div className="flex flex-wrap justify-between gap-x-2">
+                  <dt>Base sin IVA</dt>
+                  <dd className="font-medium tabular-nums">{importe(grupo.desgloseSaldo.baseSinIva)}</dd>
+                </div>
+              ) : null}
+              {grupo.desgloseSaldo.iva != null ? (
+                <div className="flex flex-wrap justify-between gap-x-2">
+                  <dt>IVA</dt>
+                  <dd className="font-medium tabular-nums">{importe(grupo.desgloseSaldo.iva)}</dd>
+                </div>
+              ) : null}
               <div className="mt-2 border-t border-teal/20 pt-2">
                 <dt className="font-medium">Saldo pendiente</dt>
                 <dd className="mt-0.5 break-words font-display text-[16px] font-semibold tabular-nums">{importe(grupo.saldoAlCorte)}</dd>
