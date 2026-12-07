@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { UploadIcon } from './Icons'
 import { Button } from './Button'
+import { DialogPortal } from './DialogPortal'
 import { useDialogFocus } from './useDialogFocus'
 
 export function ConfirmActionDialog({
@@ -26,6 +27,7 @@ export function ConfirmActionDialog({
   if (!open) return null
 
   return (
+    <DialogPortal>
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/45 p-4 backdrop-blur-sm"
       role="presentation"
@@ -58,5 +60,6 @@ export function ConfirmActionDialog({
         </div>
       </div>
     </div>
+    </DialogPortal>
   )
 }

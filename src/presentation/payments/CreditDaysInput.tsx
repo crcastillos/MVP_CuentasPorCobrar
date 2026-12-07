@@ -53,14 +53,14 @@ export function CreditDaysInput({
             onChange={(event) => onChange(event.target.value)}
             className="h-10 w-full rounded-lg border border-line bg-white px-3 pr-16 text-[13px] text-ink tabular-nums focus:border-navy/40 focus:outline-none disabled:bg-mist disabled:text-slate"
           />
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11.5px] font-medium text-slate">
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate">
             días
           </span>
         </div>
       </Field>
 
       {dueDate ? (
-        <p className="flex items-center gap-1.5 rounded-lg border border-line bg-[#f8fbff] px-3 py-2 text-[11.5px] text-slate">
+        <p className="flex items-center gap-1.5 rounded-lg border border-line bg-surface-soft px-3 py-2 text-xs text-slate">
           <CalendarIcon className="h-4 w-4 shrink-0 text-link" />
           <span>
             Fecha de vencimiento calculada:{' '}

@@ -66,7 +66,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
         setPageCount(loaded.numPages)
       })
       .catch(() => {
-        if (!cancelled) setError('No fue posible leer el PDF generado para la vista previa.')
+        if (!cancelled) setError('No se pudo leer el PDF generado para la vista previa.')
       })
 
     return () => {
@@ -123,7 +123,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
         if (!cancelled) setRendering(false)
       } catch (renderError) {
         if (!cancelled && (renderError as { name?: string })?.name !== 'RenderingCancelledException') {
-          setError('No fue posible dibujar la página del PDF.')
+          setError('No se pudo dibujar la página del PDF.')
           setRendering(false)
         }
       }
@@ -157,7 +157,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
           </span>
           <div className="min-w-0">
             <p className="truncate font-display text-[13px] font-semibold text-navy">{title}</p>
-            <p className="truncate text-[11px] text-slate">{subtitle}</p>
+            <p className="truncate text-xs text-slate">{subtitle}</p>
           </div>
         </div>
 
@@ -169,7 +169,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
                 type="button"
                 aria-pressed={vista === diseno.id}
                 onClick={() => setVista(diseno.id)}
-                className={`h-7 rounded-md px-2 text-[11px] font-medium transition-colors ${
+                className={`h-7 rounded-md px-2 text-xs font-medium transition-colors ${
                   vista === diseno.id ? 'bg-navy text-white' : 'text-slate hover:bg-navy/5'
                 }`}
               >
@@ -187,7 +187,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
             >
               <ChevronLeftIcon className="h-4 w-4" />
             </IconButton>
-            <span className="min-w-14 px-1 text-center font-mono text-[11px] text-slate">
+            <span className="min-w-14 px-1 text-center font-mono text-xs text-slate">
               {pageCount ? `${page} / ${pageCount}` : '— / —'}
             </span>
             <IconButton
@@ -204,7 +204,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
             <IconButton label="Reducir" onClick={() => cambiarZoom(-STEP)} disabled={zoom <= MIN_ZOOM} className="h-8">
               <ZoomOutIcon className="h-4 w-4" />
             </IconButton>
-            <span className="min-w-11 text-center font-mono text-[11px] text-slate">{zoomLabel}</span>
+            <span className="min-w-11 text-center font-mono text-xs text-slate">{zoomLabel}</span>
             <IconButton label="Ampliar" onClick={() => cambiarZoom(STEP)} disabled={zoom >= MAX_ZOOM} className="h-8">
               <ZoomInIcon className="h-4 w-4" />
             </IconButton>
@@ -240,7 +240,7 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
 
       <div
         ref={viewportRef}
-        className="scrollbar-thin relative overflow-auto rounded-b-2xl bg-[#eaf0f7] px-3 py-5 sm:px-6 sm:py-7"
+        className="scrollbar-thin relative overflow-auto rounded-b-2xl bg-surface-muted px-3 py-5 sm:px-6 sm:py-7"
         style={{ maxHeight: 'min(78vh, 900px)' }}
       >
         <div className="mx-auto w-fit">

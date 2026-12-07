@@ -8,20 +8,20 @@ export function Steps({ current, items }: { current: number; items: string[] }) 
         return (
           <li key={label} className="flex shrink-0 items-center gap-1.5">
             <span
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${
+              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${
                 active
                   ? 'border-navy bg-navy text-white'
                   : done
-                    ? 'border-teal bg-teal-soft text-[#0a7c6c]'
+                    ? 'border-teal bg-teal-soft text-teal-deep'
                     : 'border-line bg-white text-slate'
               }`}
             >
               {done ? '✓' : step}
             </span>
-            <span className={`whitespace-nowrap text-[11px] ${active ? 'font-medium text-navy' : done ? 'text-[#0a7c6c]' : 'text-slate'}`}>
+            <span className={`whitespace-nowrap text-xs ${active ? 'font-medium text-navy' : done ? 'text-teal-deep' : 'text-slate'}`}>
               {label}
             </span>
-            {index < items.length - 1 ? <span className="text-[10px] text-slate">→</span> : null}
+            {index < items.length - 1 ? <span className="text-xs text-slate">→</span> : null}
           </li>
         )
       })}

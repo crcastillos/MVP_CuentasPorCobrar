@@ -1,5 +1,6 @@
 import { useId, type ReactNode, type RefObject } from 'react'
 import { CloseIcon } from './Icons'
+import { DialogPortal } from './DialogPortal'
 import { useDialogFocus } from './useDialogFocus'
 
 const sizes = {
@@ -42,6 +43,7 @@ export function FormDialog({
   if (!open) return null
 
   return (
+    <DialogPortal>
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/45 p-3 backdrop-blur-sm sm:p-6"
       role="presentation"
@@ -67,7 +69,7 @@ export function FormDialog({
               {title}
             </h2>
             {subtitle ? (
-              <p id={`${id}-subtitle`} className="mt-0.5 break-words text-[11.5px] text-slate">
+              <p id={`${id}-subtitle`} className="mt-0.5 break-words text-xs text-slate">
                 {subtitle}
               </p>
             ) : null}
@@ -87,11 +89,12 @@ export function FormDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
 
         {footer ? (
-          <footer className="flex flex-col-reverse gap-2 border-t border-line bg-[#fbfdff] px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
+          <footer className="flex flex-col-reverse gap-2 border-t border-line bg-surface-alt px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
             {footer}
           </footer>
         ) : null}
       </div>
     </div>
+    </DialogPortal>
   )
 }

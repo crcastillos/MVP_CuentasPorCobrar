@@ -68,7 +68,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
       } ${
         selected
           ? registered ? 'border-sky ring-1 ring-sky shadow-sm' : 'border-navy/40 bg-navy/[0.04] ring-1 ring-navy/10'
-          : 'border-line hover:border-line-strong hover:bg-[#fbfdff]'
+          : 'border-line hover:border-line-strong hover:bg-surface-alt'
       }`}
     >
       <button type="button" onClick={onSelect} aria-pressed={selected}
@@ -119,7 +119,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
         <div className={`font-mono text-[12px] ${registered ? 'break-all font-medium text-slate' : 'truncate text-ink'}`} title={item.identificador}>
           {item.identificador}
         </div>
-        <div className={registered ? 'break-words text-[14px] font-semibold text-ink' : 'mt-0.5 truncate text-[11.5px] text-slate'} title={item.cliente}>
+        <div className={registered ? 'break-words text-[14px] font-semibold text-ink' : 'mt-0.5 truncate text-xs text-slate'} title={item.cliente}>
           {item.cliente || 'Sin cliente identificado'}
         </div>
         {item.fechaEmision && item.condicionPago !== undefined ? (
@@ -133,7 +133,7 @@ export function DteCard({ item, registered = false, selected, saving = false, de
           </div>
         ) : null}
         {item.nota ? (
-          <div className="mt-0.5 truncate text-[11px] text-danger" title={item.nota}>{item.nota}</div>
+          <div className="mt-0.5 truncate text-xs text-danger" title={item.nota}>{item.nota}</div>
         ) : null}
       </div>
       {registered || item.saldo != null ? (

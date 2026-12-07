@@ -49,7 +49,7 @@ export function CaptchaBox({
           {image ? (
             <img src={image} alt="CAPTCHA" className="h-full w-full object-cover" />
           ) : (
-            <span className="text-[11px] text-slate">Cargando…</span>
+            <span className="text-xs text-slate">Cargando…</span>
           )}
         </div>
         <button
@@ -71,7 +71,7 @@ export function CaptchaBox({
         disabled={disabled}
         autoComplete="off"
       />
-      {error ? <p className="text-[11px] text-danger">{error}</p> : null}
+      {error ? <p className="text-xs text-danger">{error}</p> : null}
     </div>
   )
 }

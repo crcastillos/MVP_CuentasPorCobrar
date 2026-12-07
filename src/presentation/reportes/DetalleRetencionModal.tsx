@@ -26,14 +26,14 @@ export function DetalleRetencionModal({ dte, cerrar }: { dte: DocumentoDetalleRe
       size="lg" onClose={cerrar} footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
       <div className="space-y-3">
         <dl className="grid gap-2 rounded-xl bg-mist px-3 py-2.5 sm:grid-cols-2 lg:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Fecha de emisión</dt>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Fecha de emisión</dt>
             <dd className="mt-0.5 text-xs font-medium text-ink">{formatIsoDateShort(dte.fechaEmision)}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Código de generación</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{dte.codigoGeneracion || 'No consta'}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Número de control</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{dte.numeroControl}</dd></div>
-          <div className="min-w-0"><dt className="text-[10px] font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
-            <dd className="mt-0.5 break-all font-mono text-[10px] text-ink">{dte.selloRecibido || 'No consta'}</dd></div>
+          <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Código de generación</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs text-ink">{dte.codigoGeneracion || 'No consta'}</dd></div>
+          <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Número de control</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs text-ink">{dte.numeroControl}</dd></div>
+          <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
+            <dd className="mt-0.5 break-all font-mono text-xs text-ink">{dte.selloRecibido || 'No consta'}</dd></div>
         </dl>
         {!consulta.error && !consulta.data ? <LoadingState label="Consultando detalle…" />
           : consulta.error ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />

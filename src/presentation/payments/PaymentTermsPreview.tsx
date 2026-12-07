@@ -17,7 +17,7 @@ export function PaymentTermsPreview({
   const esCredito = condicionPago === 'CREDITO'
 
   return (
-    <div aria-live="polite" className="rounded-xl border border-line bg-[#f8fbff] px-3.5 py-3">
+    <div aria-live="polite" className="rounded-xl border border-line bg-surface-soft px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
           Resumen de la condición

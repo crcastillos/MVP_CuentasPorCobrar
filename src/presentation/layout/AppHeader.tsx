@@ -53,7 +53,7 @@ export function AppHeader({
             <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-navy">
               INNOVASAL <span className="text-link">Finanzas</span>
             </p>
-            <p className="hidden text-[11px] text-slate sm:block">Cuentas por cobrar y documentos tributarios</p>
+            <p className="hidden text-xs text-slate sm:block">Cuentas por cobrar y documentos tributarios</p>
           </div>
         </div>
 
@@ -75,8 +75,8 @@ export function AppHeader({
               aria-controls={menuId}
               aria-expanded={open}
             >
-              <span className="hidden max-w-[240px] truncate text-[11px] text-slate sm:inline">{email}</span>
-              <span className="text-[10px] text-slate">▾</span>
+              <span className="hidden max-w-[240px] truncate text-xs text-slate sm:inline">{email}</span>
+              <span className="text-xs text-slate">▾</span>
             </button>
 
             {open ? (

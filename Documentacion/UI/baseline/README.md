@@ -60,10 +60,19 @@ El resumen de cada lote debe citarse en el reporte de desviaciones.
 | `desbordeHorizontal` | `scrollWidth > innerWidth` | Roturas responsive |
 | `fallosContraste` / `textosBajoContraste` | Pares de color/fondo únicos bajo WCAG 1.4.3 y textos afectados | Accesibilidad de color |
 | `controlesSinNombre` | Controles visibles sin nombre accesible (ni etiqueta, ni aria-label, ni aria-labelledby, ni title) | Detecta campos que un lector de pantalla no puede anunciar |
+| `iconosBajoContraste` | Controles sin texto cuyo color de icono no alcanza 3:1 sobre su fondo | Contraste no textual (WCAG 1.4.11) |
 | `peoresContrastes` | Los 12 peores pares, con ejemplo de texto | Priorización de tokens |
 
-Tamaños: escritorio 1360×900, tablet 1024×768, móvil 390×844 (con `isMobile`).
-Zona horaria de la sesión: `America/El_Salvador`.
+Tamaños: escritorio 1360×900, tablet 1024×768, móvil 390×844 (con `isMobile`) y
+compacto 320×640 para comprobar el reflujo sin desbordes. Zona horaria de la
+sesión: `America/El_Salvador`.
+
+## Comparación y contenido
+
+- `npm run baseline:compare -- <referencia> <nueva>` compara los PNG por hash
+  (sin dependencias) y sale con 1 si hay diferencias.
+- `npm run copy:check` recorre los textos visibles y avisa de términos
+  prohibidos por la guía de contenido; con `-- --strict` falla si hay hallazgos.
 
 ## Verificación de teclado y foco
 

@@ -88,6 +88,7 @@ export function useDialogFocus<T extends HTMLElement>({
     if (modalCount === 0) {
       originalBodyOverflow = document.body.style.overflow
       document.body.style.overflow = 'hidden'
+      document.getElementById('root')?.setAttribute('inert', '')
     }
     modalCount += 1
 
@@ -95,7 +96,10 @@ export function useDialogFocus<T extends HTMLElement>({
       window.cancelAnimationFrame(frame)
       document.removeEventListener('keydown', onKeyDown)
       modalCount -= 1
-      if (modalCount === 0) document.body.style.overflow = originalBodyOverflow
+      if (modalCount === 0) {
+        document.body.style.overflow = originalBodyOverflow
+        document.getElementById('root')?.removeAttribute('inert')
+      }
       previousFocusRef.current?.focus()
     }
   }, [open, returnFocusTo])

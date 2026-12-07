@@ -157,7 +157,7 @@ export function LeerDte() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[12px] font-medium text-navy">Guardar DTE</p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate">
+                      <p className="mt-0.5 truncate text-xs text-slate">
                         <span className="font-mono">{selected.fileName}</span> · Se solicitará la condición de pago.
                       </p>
                     </div>
@@ -172,7 +172,7 @@ export function LeerDte() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[12px] font-medium text-navy">Representación gráfica</p>
-                    <p className="mt-0.5 text-[11px] text-slate">
+                    <p className="mt-0.5 text-xs text-slate">
                       {pdf.status === 'loading'
                         ? 'Generando el PDF…'
                         : 'Abre la vista previa, imprime o descarga el documento.'}
@@ -195,7 +195,7 @@ export function LeerDte() {
                 <Card className="flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-12">
                   <SpinnerIcon className="h-6 w-6 text-navy" />
                   <p className="text-[12.5px] font-medium text-navy">Generando la representación gráfica…</p>
-                  <p className="text-[11.5px] text-slate">
+                  <p className="text-xs text-slate">
                     Plantilla {template.shortName} Ver. {template.version}
                   </p>
                 </Card>
@@ -204,8 +204,8 @@ export function LeerDte() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-soft text-danger">
                     <AlertIcon className="h-5 w-5" />
                   </span>
-                  <p className="text-[13px] font-semibold text-navy">No fue posible generar el PDF</p>
-                  <p className="max-w-md text-[11.5px] leading-relaxed text-slate">{pdf.error}</p>
+                  <p className="text-[13px] font-semibold text-navy">No se pudo generar el PDF</p>
+                  <p className="max-w-md text-xs leading-relaxed text-slate">{pdf.error}</p>
                 </Card>
               ) : pdf.status === 'ready' && pdf.estandar && pdf.institucional ? (
                 <Card className="overflow-hidden">
@@ -299,14 +299,14 @@ export function LeerDte() {
 }
 
 function clasificarErrorGuardado(err: unknown): { message: string; duplicado: boolean } {
-  const message = err instanceof Error ? err.message : 'No fue posible guardar el documento.'
+  const message = err instanceof Error ? err.message : 'No se pudo guardar el documento.'
   return { message, duplicado: /ya existe/i.test(message) }
 }
 
 function EmptyState() {
   return (
     <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-[#f8fbff] text-navy">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-soft text-navy">
         <FileIcon className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -321,7 +321,7 @@ function EmptyState() {
 }
 
 function EntryError({ entry }: { entry: DteFileEntry }) {
-  const mensaje = entry.error ?? 'No fue posible interpretar el documento.'
+  const mensaje = entry.error ?? 'No se pudo interpretar el documento.'
   return (
     <Card className="overflow-hidden">
       <div className="flex items-start gap-3 border-b border-line bg-danger-soft/60 px-4 py-4 sm:px-5">
@@ -330,15 +330,15 @@ function EntryError({ entry }: { entry: DteFileEntry }) {
         </span>
         <div className="min-w-0">
           <h2 className="font-display text-[14px] font-semibold text-navy">El archivo no puede representarse</h2>
-          <p className="truncate font-mono text-[11px] text-slate">{entry.fileName}</p>
+          <p className="truncate font-mono text-xs text-slate">{entry.fileName}</p>
         </div>
       </div>
 
       <div className="px-4 py-4 sm:px-5">
         <p className="whitespace-pre-line text-[12px] leading-relaxed text-danger">{mensaje}</p>
-        <div className="mt-4 rounded-lg border border-line bg-[#fbfdff] px-3 py-2.5">
-          <p className="text-[11px] font-medium text-navy">¿Qué puedes revisar?</p>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate">
+        <div className="mt-4 rounded-lg border border-line bg-surface-alt px-3 py-2.5">
+          <p className="text-xs font-medium text-navy">¿Qué puedes revisar?</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate">
             <li>Que el archivo tenga extensión .json y contenido JSON válido.</li>
             <li>Que corresponda a la estructura de un DTE emitido en El Salvador.</li>
             <li>Que su tipo y versión cuenten con plantilla de representación.</li>

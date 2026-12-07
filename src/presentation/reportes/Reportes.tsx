@@ -63,7 +63,7 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
 }) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={abrir}
-      className="group flex h-full flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left shadow-[0_14px_35px_-28px_rgba(15,47,99,0.4)] transition-colors hover:border-navy/40 hover:bg-[#f8fbff] focus-visible:outline-2 focus-visible:outline-navy">
+      className="group flex h-full flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left shadow-[0_14px_35px_-28px_rgba(15,47,99,0.4)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy">
       <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-soft text-navy"><Icono className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-[14px] font-semibold text-navy">{titulo}</span>
@@ -248,10 +248,10 @@ function VistaReporte({ id }: { id: number }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="break-words font-display text-[14px] font-semibold">{reporte.cliente}</h3>
-            <p className="mt-0.5 break-all text-[10.5px] text-white/85">{reporte.numeroControl}</p>
+            <p className="mt-0.5 break-all text-xs text-white/85">{reporte.numeroControl}</p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] text-white/85">Saldo a la fecha</p>
+            <p className="text-xs text-white/85">Saldo a la fecha</p>
             <p className="font-display text-[20px] font-semibold tabular-nums">{monto(r.saldo, moneda)}</p>
           </div>
         </div>
@@ -270,7 +270,7 @@ function VistaReporte({ id }: { id: number }) {
         <Dato etiqueta="Condición" valor={reporte.condicion} />
         <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
         <div>
-          <dt className="text-[10px] text-slate">Estado</dt>
+          <dt className="text-xs text-slate">Estado</dt>
           <dd className="mt-0.5"><Badge tone={tonoEstado}>{reporte.estado}</Badge></dd>
         </div>
         {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
@@ -294,7 +294,7 @@ function VistaReporte({ id }: { id: number }) {
 }
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return <div><dt className="text-[10px] text-slate">{etiqueta}</dt><dd className="mt-0.5 font-medium text-ink">{valor}</dd></div>
+  return <div><dt className="text-xs text-slate">{etiqueta}</dt><dd className="mt-0.5 font-medium text-ink">{valor}</dd></div>
 }
 
 function ErrorLectura({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {

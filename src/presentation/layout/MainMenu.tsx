@@ -45,8 +45,8 @@ const modulos: Modulo[] = [
 
 const acentosIcono: Record<Modulo['acento'], string> = {
   navy: 'bg-navy/8 text-navy',
-  sky: 'bg-sky-soft text-[#085d8e]',
-  neutral: 'bg-[#f4f7fb] text-slate',
+  sky: 'bg-sky-soft text-sky-deep',
+  neutral: 'bg-surface-muted text-slate',
 }
 
 const acentosEnlace: Record<Modulo['acento'], string> = {
@@ -79,7 +79,7 @@ export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void 
               }}
               className={`group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors focus-visible:outline-2 focus-visible:outline-navy ${
                 disponible
-                  ? 'hover:border-navy/40 hover:bg-[#f8fbff]'
+                  ? 'hover:border-navy/40 hover:bg-surface-soft'
                   : 'cursor-not-allowed opacity-70'
               }`}
             >
@@ -99,7 +99,7 @@ export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void 
                     <ChevronRightIcon className="h-3.5 w-3.5" />
                   </span>
                 ) : (
-                  <span className="mt-3 inline-flex items-center rounded-full bg-mist px-2 py-0.5 text-[11px] font-medium text-slate">
+                  <span className="mt-3 inline-flex items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-slate">
                     Próximamente
                   </span>
                 )}

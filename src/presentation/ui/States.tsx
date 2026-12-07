@@ -95,7 +95,7 @@ export function EmptyState({
     <div className={`flex flex-col items-center gap-2 px-4 py-8 text-center ${className}`}>
       {icon}
       <p className={`${texto[size]} font-medium text-navy`}>{title}</p>
-      {description ? <p className="max-w-md text-[11.5px] leading-relaxed text-slate">{description}</p> : null}
+      {description ? <p className="max-w-md text-xs leading-relaxed text-slate">{description}</p> : null}
       {action}
     </div>
   )

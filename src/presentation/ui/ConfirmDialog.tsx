@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Button } from './Button'
 import { DeleteIllustration } from './DeleteIllustration'
+import { DialogPortal } from './DialogPortal'
 import { useDialogFocus } from './useDialogFocus'
 
 export function ConfirmDialog({
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   if (!open) return null
 
   return (
+    <DialogPortal>
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/45 p-4 backdrop-blur-sm"
       role="presentation"
@@ -42,7 +44,7 @@ export function ConfirmDialog({
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-message`}
         tabIndex={-1}
-        className="w-full max-w-[620px] rounded-2xl border border-line bg-[#f7f9fc] p-6 shadow-2xl sm:p-8"
+        className="w-full max-w-[620px] rounded-2xl border border-line bg-surface-page p-6 shadow-2xl sm:p-8"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
@@ -74,5 +76,6 @@ export function ConfirmDialog({
         </div>
       </div>
     </div>
+    </DialogPortal>
   )
 }

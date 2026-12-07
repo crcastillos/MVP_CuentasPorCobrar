@@ -140,7 +140,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
       </>
     }>
       <form id="form-cobro" className="space-y-4" onSubmit={(e) => void guardar(e)}>
-        <div className="rounded-lg bg-[#f3f7fd] p-3 text-sm text-navy">
+        <div className="rounded-lg bg-surface-soft p-3 text-sm text-navy">
           Saldo actual <strong>{monto(resumen.saldo, moneda)}</strong> · Máximo para este cobro <strong>{monto(Math.max(0, maximo), moneda)}</strong>
         </div>
         {admiteRetencion ? (

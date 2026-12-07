@@ -135,7 +135,7 @@ export function UploadPanel({
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
           className={`rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
-            dragging ? 'border-teal bg-teal-soft/60' : 'border-line-strong bg-[#fafcff]'
+            dragging ? 'border-teal bg-teal-soft/60' : 'border-line-strong bg-surface-soft'
           }`}
         >
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-navy/[0.07] text-navy">
@@ -144,7 +144,7 @@ export function UploadPanel({
           <p className="mt-2 font-display text-[13px] font-semibold text-navy">
             {isReading ? 'Leyendo archivos…' : 'Arrastra aquí tus archivos JSON'}
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate">
+          <p className="mt-1 text-xs leading-relaxed text-slate">
             Solo se procesan archivos <code className="font-mono">.json</code>.
           </p>
 
@@ -188,8 +188,8 @@ export function UploadPanel({
         />
 
         {notice || entries.length || discarded.length ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-[#f8fbff] px-3 py-2">
-            <p className="min-w-0 text-[11.5px] text-slate">{notice ?? 'Revisa el detalle de la carga.'}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-soft px-3 py-2">
+            <p className="min-w-0 text-xs text-slate">{notice ?? 'Revisa el detalle de la carga.'}</p>
             {entries.length || discarded.length ? (
               <Button variant="info" size="sm" onClick={() => setDetailOpen(true)}>
                 <FileIcon className="h-4 w-4" />

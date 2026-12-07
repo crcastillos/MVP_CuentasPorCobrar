@@ -206,7 +206,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
               <input id="perfil-nombre" className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
             </Field>
             {session ? (
-              <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5 text-[11px] leading-relaxed text-slate">
+              <div className="rounded-lg border border-line bg-surface-soft px-3 py-2.5 text-xs leading-relaxed text-slate">
                 <p>
                   Tu sesión se cerrará tras {formatCountdown(IDLE_TIMEOUT_MS)} de inactividad (minutos y segundos).
                 </p>
@@ -245,7 +245,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
                 <Field label="Código de 8 dígitos" htmlFor="perfil-otp">
                   <OtpInput id="perfil-otp" value={otp} onChange={setOtp} disabled={busyPassword} />
                 </Field>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-slate">
                     {seconds > 0 ? (
                       <>
@@ -362,8 +362,8 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         ) : null}
 
-        {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
-        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-link">{notice}</p> : null}
+        {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
+        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
       </div>
     </Modal>
   )

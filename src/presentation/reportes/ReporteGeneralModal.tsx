@@ -154,7 +154,7 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
         <div className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]">
           <dl className="divide-y divide-line rounded-md bg-white px-2.5">
             {cobros.map(([etiqueta, valor]) => (
-              <div key={etiqueta} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[11px]">
+              <div key={etiqueta} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-xs">
                 <dt className="text-slate">{etiqueta}</dt>
                 <dd className="break-words font-semibold tabular-nums text-navy">{importe(valor)}</dd>
               </div>

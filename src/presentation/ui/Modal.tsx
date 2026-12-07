@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CloseIcon } from './Icons'
+import { DialogPortal } from './DialogPortal'
 import { useDialogFocus } from './useDialogFocus'
 
 export function Modal({
@@ -20,6 +21,7 @@ export function Modal({
   if (!open) return null
 
   return (
+    <DialogPortal>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 p-3 backdrop-blur-sm sm:p-6"
       role="presentation"
@@ -37,7 +39,7 @@ export function Modal({
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
           <div className="min-w-0">
             <h2 className="font-display text-[15px] font-semibold text-navy">{title}</h2>
-            {subtitle ? <p className="mt-0.5 truncate text-[11px] text-slate">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-0.5 truncate text-xs text-slate">{subtitle}</p> : null}
           </div>
           <button
             type="button"
@@ -52,5 +54,6 @@ export function Modal({
         <div className="min-h-0 flex-1 overflow-auto">{children}</div>
       </div>
     </div>
+    </DialogPortal>
   )
 }

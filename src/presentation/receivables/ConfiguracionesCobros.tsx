@@ -45,7 +45,7 @@ const secciones: DefinicionSeccion[] = [
     titulo: 'Instituciones bancarias',
     descripcion: 'Administra el catálogo de bancos que se usan en los cobros.',
     Icono: BankIcon,
-    acento: 'bg-sky-soft text-[#085d8e]',
+    acento: 'bg-sky-soft text-sky-deep',
   },
   {
     id: 'maestros',
@@ -96,7 +96,7 @@ export function ConfiguracionesCobros() {
             aria-label={titulo}
             aria-describedby={`config-${id}-descripcion`}
             onClick={() => setSeccion(id)}
-            className="group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors hover:border-navy/40 hover:bg-[#f8fbff] focus-visible:outline-2 focus-visible:outline-navy"
+            className="group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy"
           >
             <span className="min-w-0 flex-1">
               <span className="block font-display text-[15px] font-semibold leading-tight text-navy">{titulo}</span>
@@ -200,7 +200,7 @@ function FormasPanel({ datos, ocupado, cambiar }: {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-[#f8fbff] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-soft px-3 py-2">
         <p className="text-[12px] text-slate">Formas de pago configuradas</p>
         <p className="text-[12px] font-semibold text-navy">{activas} de {formas.length} activas</p>
       </div>
@@ -212,12 +212,12 @@ function FormasPanel({ datos, ocupado, cambiar }: {
             <li key={forma.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white px-3 py-2.5">
               <span aria-hidden="true"
-                className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${forma.activo ? 'bg-sky-soft text-[#085d8e]' : 'bg-mist text-slate'}`}>
+                className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${forma.activo ? 'bg-sky-soft text-sky-deep' : 'bg-mist text-slate'}`}>
                 <Icono className="h-4 w-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[12.5px] font-medium leading-snug text-ink">{forma.codigo} · {forma.nombre}</p>
-                <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${forma.activo ? 'bg-teal-soft text-[#0a7c6c]' : 'bg-mist text-slate'}`}>
+                <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${forma.activo ? 'bg-teal-soft text-teal-deep' : 'bg-mist text-slate'}`}>
                   <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${forma.activo ? 'bg-teal' : 'bg-slate-soft'}`} />
                   {forma.activo ? 'Activa' : 'Inactiva'}
                 </span>
@@ -277,18 +277,18 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
               <li key={banco.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white px-3 py-2.5">
                 <span aria-hidden="true"
-                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${banco.activo ? 'bg-sky-soft text-[#085d8e]' : 'bg-mist text-slate'}`}>
+                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${banco.activo ? 'bg-sky-soft text-sky-deep' : 'bg-mist text-slate'}`}>
                   <BankIcon className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-medium leading-snug text-ink">{banco.nombre}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${banco.activo ? 'bg-teal-soft text-[#0a7c6c]' : 'bg-mist text-slate'}`}>
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${banco.activo ? 'bg-teal-soft text-teal-deep' : 'bg-mist text-slate'}`}>
                       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${banco.activo ? 'bg-teal' : 'bg-slate-soft'}`} />
                       {banco.activo ? 'Activa' : 'Inactiva'}
                     </span>
                     {banco.enUso ? (
-                      <span className="inline-flex items-center rounded-full bg-sky-soft px-2 py-0.5 text-[10.5px] font-semibold text-[#085d8e]">
+                      <span className="inline-flex items-center rounded-full bg-sky-soft px-2 py-0.5 text-xs font-semibold text-sky-deep">
                         En uso: no se puede eliminar
                       </span>
                     ) : null}
@@ -338,7 +338,7 @@ function FormBanco({ banco, onGuardado, onCancelar }: {
 
   return (
     <form onSubmit={(e) => void guardar(e)}
-      className="space-y-2.5 rounded-xl border border-navy/20 bg-[#f8fbff] p-3">
+      className="space-y-2.5 rounded-xl border border-navy/20 bg-surface-soft p-3">
       <Field label={banco ? 'Editar institución' : 'Nueva institución'} htmlFor="banco-nombre" required>
         <input id="banco-nombre" className={controlFinanciero} required maxLength={150} value={nombre}
           autoFocus onChange={(e) => setNombre(e.target.value)} />

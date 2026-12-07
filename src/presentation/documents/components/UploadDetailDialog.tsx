@@ -33,7 +33,7 @@ export function UploadDetailDialog({
 
         <section>
           <h3 className="text-[12.5px] font-semibold text-navy">Leídos ({entries.length})</h3>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate">
+          <p className="mt-0.5 text-xs leading-relaxed text-slate">
             Archivos JSON que se procesaron correctamente.
           </p>
 
@@ -51,15 +51,15 @@ export function UploadDetailDialog({
                       {ok ? <CheckIcon className="h-3.5 w-3.5" /> : <AlertIcon className="h-3.5 w-3.5" />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-mono text-[11.5px] text-ink" title={entry.fileName}>
+                      <p className="truncate font-mono text-xs text-ink" title={entry.fileName}>
                         {entry.fileName}
                       </p>
                       {entry.error ? (
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-warn">{entry.error}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-warn">{entry.error}</p>
                       ) : null}
                     </div>
                     <span
-                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                         ok ? 'bg-teal-soft text-teal' : 'bg-warn-soft text-warn'
                       }`}
                     >
@@ -70,7 +70,7 @@ export function UploadDetailDialog({
               })}
             </ul>
           ) : (
-            <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-4 text-center text-[11.5px] text-slate">
+            <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-slate">
               No se leyó ningún archivo JSON en esta carga.
             </p>
           )}
@@ -78,7 +78,7 @@ export function UploadDetailDialog({
 
         <section>
           <h3 className="text-[12.5px] font-semibold text-navy">Descartados ({discarded.length})</h3>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate">
+          <p className="mt-0.5 text-xs leading-relaxed text-slate">
             Archivos que se omitieron porque no son JSON; no se leyeron.
           </p>
 
@@ -89,23 +89,23 @@ export function UploadDetailDialog({
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-mist text-slate">
                     <FileIcon className="h-3.5 w-3.5" />
                   </span>
-                  <p className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-slate" title={name}>
+                  <p className="min-w-0 flex-1 truncate font-mono text-xs text-slate" title={name}>
                     {name}
                   </p>
-                  <span className="shrink-0 rounded-full bg-mist px-2 py-0.5 text-[10.5px] font-medium text-slate">
+                  <span className="shrink-0 rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-slate">
                     No es JSON
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-4 text-center text-[11.5px] text-slate">
+            <p className="mt-2 rounded-lg border border-dashed border-line px-3 py-4 text-center text-xs text-slate">
               No se descartó ningún archivo.
             </p>
           )}
         </section>
 
-        <p className="rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11px] leading-relaxed text-link">
+        <p className="rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
           Solo se procesan archivos <code className="font-mono">.json</code>. Los archivos descartados no afectan tu
           carga y puedes ignorarlos.
         </p>
@@ -133,7 +133,7 @@ function SummaryChip({
   return (
     <div className={`rounded-lg px-3 py-2 ${tones[tone]}`}>
       <p className="text-[16px] font-semibold leading-none">{value}</p>
-      <p className="mt-1 text-[10.5px] font-medium uppercase tracking-[0.05em] opacity-80">{label}</p>
+      <p className="mt-1 text-xs font-medium uppercase tracking-[0.05em] opacity-80">{label}</p>
     </div>
   )
 }

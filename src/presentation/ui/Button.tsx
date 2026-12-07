@@ -7,13 +7,13 @@ const variants: Record<Variant, string> = {
   primary:
     'bg-navy text-white shadow-[0_10px_20px_-14px_rgba(15,47,99,0.9)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-slate-soft',
   secondary:
-    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-[#f8fbff] active:bg-[#eef4fb] disabled:text-slate-soft',
+    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-[#eef4fb] disabled:text-slate-soft',
   ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
-  danger: 'text-danger bg-danger-soft border border-[#fbd9d5] hover:bg-[#fde7e4]',
+  danger: 'text-danger bg-danger-soft border border-danger-line hover:bg-[#fde7e4]',
   dangerSolid:
     'bg-danger text-white border border-danger shadow-[0_10px_20px_-14px_rgba(180,35,24,0.9)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-slate-soft disabled:border-slate-soft',
-  info: 'bg-sky-soft text-link border border-[#c9e4f7] hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
-  success: 'bg-teal-soft text-[#0a7c6c] border border-[#c8ece2] hover:bg-[#d7f2ea] active:bg-[#cdf0e6] disabled:text-slate-soft',
+  info: 'bg-sky-soft text-link border border-sky-line hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
+  success: 'bg-teal-soft text-teal-deep border border-teal-line hover:bg-[#d7f2ea] active:bg-[#cdf0e6] disabled:text-slate-soft',
 }
 
 const sizes: Record<Size, string> = {

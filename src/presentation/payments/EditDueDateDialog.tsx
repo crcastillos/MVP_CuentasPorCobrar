@@ -102,9 +102,9 @@ export function EditDueDateDialog({
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5">
+        <div className="rounded-lg border border-line bg-surface-soft px-3 py-2.5">
           <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Documento</p>
-          <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink">{documentLabel ?? fileName ?? '—'}</p>
+          <p className="mt-0.5 truncate font-mono text-xs text-ink">{documentLabel ?? fileName ?? '—'}</p>
           <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div>
               <dt className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Fecha de emisión</dt>
@@ -136,7 +136,7 @@ export function EditDueDateDialog({
         />
 
         {nuevaFecha ? (
-          <p className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-[11.5px] text-slate">
+          <p className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-xs text-slate">
             <CalendarIcon className="h-4 w-4 shrink-0 text-link" />
             <span>
               Nuevo vencimiento: <strong className="font-medium text-navy">{formatIsoDateLong(nuevaFecha)}</strong>
@@ -163,7 +163,7 @@ export function EditDueDateDialog({
         {confirming ? (
           <div className="rounded-xl border border-sky/25 bg-sky-soft/60 px-3.5 py-3">
             <p className="text-[12px] font-semibold text-navy">¿Confirmar el nuevo vencimiento?</p>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-slate">
+            <p className="mt-1 text-xs leading-relaxed text-slate">
               Vencimiento anterior: <strong className="font-medium text-ink">{formatIsoDateLong(fechaVencimientoActual)}</strong>
               <br />
               Nuevo vencimiento: <strong className="font-medium text-ink">{formatIsoDateLong(nuevaFecha)}</strong>
@@ -173,7 +173,7 @@ export function EditDueDateDialog({
         ) : null}
 
         {emisionError ? (
-          <div role="alert" className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[11.5px] text-danger">
+          <div role="alert" className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{emisionError}</p>
           </div>
@@ -182,7 +182,7 @@ export function EditDueDateDialog({
         {serverError ? (
           <div
             role="alert"
-            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[11.5px] leading-relaxed text-danger"
+            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{serverError}</p>

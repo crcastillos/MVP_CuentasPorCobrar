@@ -234,7 +234,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
 
   return (
     <div className="overflow-hidden rounded-lg border border-line">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-[#f8fbff] px-2 py-1.5 lg:hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-soft px-2 py-1.5 lg:hidden">
         <span className="text-xs text-slate">Vista compacta</span>
         <Button size="sm" variant="secondary" aria-expanded={expandido}
           aria-label={expandido ? 'Ocultar columnas adicionales' : 'Mostrar columnas adicionales'}
@@ -291,7 +291,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
                           <div>
                             <dt className="text-slate">Estado</dt>
-                            <dd>{d.estadoTexto}{d.condicionTexto ? ` · ${d.condicionTexto}` : ''}{d.diasVencido > 0 ? ` · ${d.diasVencido} d de mora` : ''}</dd>
+                            <dd>{d.estadoTexto}{d.condicionTexto ? ` · ${d.condicionTexto}` : ''}{d.diasVencido > 0 ? ` · ${d.diasVencido} días de mora` : ''}</dd>
                           </div>
                           <div>
                             <dt className="text-slate">Total DTE</dt>

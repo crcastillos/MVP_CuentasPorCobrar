@@ -99,7 +99,6 @@ export function DteRegistrados() {
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
   const [verListaMovil, setVerListaMovil] = useState(true)
   const saldoTrigger = useRef<HTMLButtonElement | null>(null)
-  const [emptyAlertOpen, setEmptyAlertOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
@@ -197,12 +196,9 @@ export function DteRegistrados() {
         if (signal?.aborted) return
         setItems(res.items)
         setTotal(res.total)
-        if (res.total === 0 && intentRef.current === 'search') {
-          setEmptyAlertOpen(true)
-        }
       } catch (err) {
         if ((err as Error)?.name === 'AbortError' || signal?.aborted) return
-        setError(err instanceof Error ? err.message : 'No fue posible cargar los documentos.')
+        setError(err instanceof Error ? err.message : 'No se pudo cargar los documentos.')
       } finally {
         if (!signal?.aborted) setLoading(false)
       }
@@ -241,20 +237,27 @@ export function DteRegistrados() {
       })
     } catch (err) {
       if (!apertura.signal.aborted)
-        setError(err instanceof Error ? err.message : 'No fue posible abrir el documento.')
+        setError(err instanceof Error ? err.message : 'No se pudo abrir el documento.')
     }
   }, [])
 
-  const cerrarConsultaSaldo = useCallback(() => {
+  const enfocarDisparadorSaldo = useCallback(() => {
+    const activo = window.document.activeElement
+    if (activo && activo !== window.document.body) return
     const etiqueta = saldoTrigger.current?.getAttribute('aria-label') ?? null
-    setConsultaSaldo(null)
-    window.requestAnimationFrame(() => {
-      const destino = etiqueta
-        ? window.document.querySelector<HTMLButtonElement>(`button[aria-label="${CSS.escape(etiqueta)}"]`)
-        : saldoTrigger.current
-      destino?.focus({ preventScroll: true })
-    })
+    const candidatos = [...window.document.querySelectorAll<HTMLButtonElement>('button')]
+    const destino = (etiqueta
+      ? candidatos.find((boton) => boton.getAttribute('aria-label') === etiqueta)
+      : null) ?? saldoTrigger.current
+    destino?.focus({ preventScroll: true })
   }, [])
+
+  const cerrarConsultaSaldo = useCallback(() => {
+    setConsultaSaldo(null)
+    window.requestAnimationFrame(enfocarDisparadorSaldo)
+    window.setTimeout(enfocarDisparadorSaldo, 200)
+    window.setTimeout(enfocarDisparadorSaldo, 600)
+  }, [enfocarDisparadorSaldo])
 
   const eliminar = useCallback(
     async (item: DocumentListItem) => {
@@ -279,7 +282,7 @@ export function DteRegistrados() {
           setRefreshKey((k) => k + 1)
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'No fue posible eliminar el documento.')
+        setError(err instanceof Error ? err.message : 'No se pudo eliminar el documento.')
       } finally {
         setDeletingId(null)
       }
@@ -362,7 +365,7 @@ export function DteRegistrados() {
             : `La condición de pago se registró como ${PAYMENT_CONDITION_LABELS[info.condicionPago]}.`,
         })
       } catch (err) {
-        setTermsError(err instanceof Error ? err.message : 'No fue posible asignar la condición de pago.')
+        setTermsError(err instanceof Error ? err.message : 'No se pudo asignar la condición de pago.')
       } finally {
         setTermsSaving(false)
       }
@@ -386,7 +389,7 @@ export function DteRegistrados() {
           message: `La fecha de vencimiento se actualizó al ${formatIsoDateLong(info.fechaVencimiento)}.`,
         })
       } catch (err) {
-        setTermsError(err instanceof Error ? err.message : 'No fue posible actualizar la fecha de vencimiento.')
+        setTermsError(err instanceof Error ? err.message : 'No se pudo actualizar la fecha de vencimiento.')
       } finally {
         setTermsSaving(false)
       }
@@ -470,7 +473,7 @@ export function DteRegistrados() {
   if (query.filters.condicionPago) {
     const condicion = query.filters.condicionPago
     const etiqueta = condicion === 'PENDIENTE'
-      ? 'Pendientes de asignación'
+      ? 'Pendiente de asignación'
       : condicion === 'CREDITO' ? 'Crédito' : 'Contado'
     chips.push({ campo: 'condicionPago', etiqueta: `Condición: ${etiqueta}` })
   }
@@ -600,13 +603,13 @@ export function DteRegistrados() {
 
           {chips.length ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate">Filtros activos</span>
+              <span className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Filtros activos</span>
               {chips.map((chip) => (
                 <button
                   key={chip.campo}
                   type="button"
                   onClick={() => quitarFiltro(chip.campo)}
-                  className="inline-flex items-center gap-1 rounded-full border border-line bg-[#f8fbff] px-2 py-0.5 text-[10.5px] text-navy transition-colors hover:border-navy/40"
+                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-soft px-2 py-0.5 text-xs text-navy transition-colors hover:border-navy/40"
                 >
                   {chip.etiqueta}
                   <span aria-hidden="true">×</span>
@@ -679,7 +682,7 @@ export function DteRegistrados() {
           </Card>
           {!entry ? (
             <Card className="mt-4 flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-[#f8fbff] text-navy">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-soft text-navy">
                 <FileIcon className="h-4.5 w-4.5" />
               </span>
               <div className="min-w-0">
@@ -723,7 +726,7 @@ export function DteRegistrados() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[12px] font-medium text-navy">Representación gráfica</p>
-                    <p className="mt-0.5 text-[11px] text-slate">
+                    <p className="mt-0.5 text-xs text-slate">
                       Abre, imprime o descarga el documento en una ventana modal.
                     </p>
                   </div>
@@ -732,7 +735,7 @@ export function DteRegistrados() {
                   </Button>
                 </div>
                 {pdf.status === 'error' ? (
-                  <p className="mt-1.5 text-[11px] text-danger">{pdf.error}</p>
+                  <p className="mt-1.5 text-xs text-danger">{pdf.error}</p>
                 ) : null}
               </Card>
           </div>
@@ -790,15 +793,6 @@ export function DteRegistrados() {
           </Suspense>
         ) : null}
       </Modal>
-
-      <AlertDialog
-        open={emptyAlertOpen}
-        title={EMPTY_TITLE}
-        message={EMPTY_MESSAGE}
-        buttonLabel="Nueva búsqueda"
-        illustration={<EmptySearchIllustration className="h-[140px] w-[180px]" />}
-        onClose={() => setEmptyAlertOpen(false)}
-      />
 
       <ConfirmDialog
         open={pendingDelete !== null}
@@ -863,7 +857,7 @@ function Tip({ icon, label }: { icon: ReactNode; label: string }) {
   return (
     <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-2">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-mist text-slate">{icon}</span>
-      <span className="text-[11px] leading-snug text-slate">{label}</span>
+      <span className="text-xs leading-snug text-slate">{label}</span>
     </div>
   )
 }

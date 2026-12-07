@@ -17,13 +17,13 @@ export function PageHeader({
     <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-link">{eyebrow}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-link">{eyebrow}</p>
         ) : null}
         <h1 className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy sm:text-[23px]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-3xl text-[11.5px] leading-relaxed text-slate">{description}</p>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -48,7 +48,7 @@ export function SectionHeader({
         <div className="min-w-0">
           <h2 className="font-display text-[14.5px] font-semibold leading-tight text-navy">{title}</h2>
           {description ? (
-            <p className="mt-0.5 text-[11px] leading-snug text-slate">{description}</p>
+            <p className="mt-0.5 text-xs leading-snug text-slate">{description}</p>
           ) : null}
         </div>
       </div>
@@ -92,10 +92,10 @@ export function CollapsibleSection({
           <span className="min-w-0">
             <span className="block text-[12.5px] font-semibold text-navy">{title}</span>
             {description && open ? (
-              <span className="mt-0.5 block text-[11px] leading-snug text-slate">{description}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-slate">{description}</span>
             ) : null}
             {summary && !open ? (
-              <span className="mt-0.5 block truncate text-[11px] text-slate">{summary}</span>
+              <span className="mt-0.5 block truncate text-xs text-slate">{summary}</span>
             ) : null}
           </span>
         </button>
@@ -132,11 +132,11 @@ export function KpiStrip({
     <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4 ${className}`}>
       {items.map((item) => (
         <div key={item.label} className="min-w-0 bg-white px-3 py-2.5">
-          <dt className="text-[10px] font-medium uppercase tracking-[0.06em] text-slate">{item.label}</dt>
+          <dt className="text-xs font-medium uppercase tracking-[0.06em] text-slate">{item.label}</dt>
           <dd className={`mt-0.5 truncate font-display text-[18px] font-semibold tabular-nums ${kpiTones[item.tone ?? 'navy']}`}>
             {item.value}
           </dd>
-          {item.hint ? <p className="mt-0.5 truncate text-[10.5px] text-slate">{item.hint}</p> : null}
+          {item.hint ? <p className="mt-0.5 truncate text-xs text-slate">{item.hint}</p> : null}
         </div>
       ))}
     </dl>
@@ -155,14 +155,14 @@ export function InfoNote({
 }) {
   const tones = {
     info: 'border-sky/20 bg-sky-soft text-link',
-    success: 'border-teal/20 bg-teal-soft text-[#0a7c6c]',
+    success: 'border-teal/20 bg-teal-soft text-teal-deep',
     warning: 'border-warn/20 bg-warn-soft text-warn',
     danger: 'border-danger/20 bg-danger-soft text-danger',
   }
   const Icon = tone === 'info' ? InfoIcon : tone === 'success' ? CheckIcon : AlertIcon
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-[11.5px] leading-relaxed ${tones[tone]}`}>
+    <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed ${tones[tone]}`}>
       <Icon className="h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
       {action}

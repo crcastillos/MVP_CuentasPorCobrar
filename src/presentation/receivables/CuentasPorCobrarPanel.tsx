@@ -122,11 +122,11 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="font-display text-[14px] font-semibold text-navy">Cuenta por cobrar</h3>
-          <p className="mt-0.5 text-[11px] text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
+          <p className="mt-0.5 text-xs text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-[#edf3fb] px-2.5 py-1 text-[11px] font-semibold text-navy">{estados[info.estado]}</span>
-          {info.vencido ? <span className="rounded-full bg-[#fff1cf] px-2.5 py-1 text-[11px] font-semibold text-[#755100]">Vencido</span> : null}
+          <span className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-semibold text-navy">{estados[info.estado]}</span>
+          {info.vencido ? <span className="rounded-full bg-warn-soft-strong px-2.5 py-1 text-xs font-semibold text-warn-deep">Vencido</span> : null}
         </div>
       </div>
 
@@ -146,7 +146,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
         className={soloConsulta ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}
       />
       {soloConsulta ? (
-        <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-[11.5px] sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-xs sm:grid-cols-4">
           <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
           {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
           <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
@@ -155,7 +155,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
       ) : (
         <details className="rounded-lg border border-line px-3 py-2">
           <summary className="cursor-pointer text-xs font-medium text-link">Detalle financiero</summary>
-          <dl className="mt-2 grid grid-cols-2 gap-3 text-[11.5px] sm:grid-cols-3">
+          <dl className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Dato titulo="Cobros vigentes" valor={monto(info.totalCobrado, moneda)} />
             <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
             {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
@@ -272,7 +272,7 @@ function Lectura({ mensaje, reintentar }: { mensaje?: string; reintentar: () => 
 
 function AuditoriaValor({ titulo, valor }: { titulo: string; valor: unknown }) {
   return <div className="min-w-0"><p className="text-xs font-medium text-navy">{titulo}</p>
-    <pre className="max-h-40 overflow-auto rounded-md bg-[#f5f8fc] p-2 text-[11px] text-ink">{valor == null ? '—' : JSON.stringify(valor, null, 2)}</pre></div>
+    <pre className="max-h-40 overflow-auto rounded-md bg-surface-input p-2 text-xs text-ink">{valor == null ? '—' : JSON.stringify(valor, null, 2)}</pre></div>
 }
 
 function RetencionDialog({ resumen, modo, cerrar, alGuardar, actualizar }: {

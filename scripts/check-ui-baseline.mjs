@@ -388,6 +388,30 @@ const medirEnPagina = () => {
   }
   const unicos = [...pares.values()].sort((a, b) => a.ratio - b.ratio)
 
+  // Contraste no textual: color del icono frente al fondo en controles sin texto.
+  const iconos = new Map()
+  for (const control of document.querySelectorAll('button, a, [role="button"]')) {
+    if (!esVisible(control) || control.disabled) continue
+    if ((control.textContent ?? '').trim().length > 0) continue
+    const estilo = getComputedStyle(control)
+    const frente = parsear(estilo.color)
+    const fondoIcono = fondoDe(control)
+    if (!frente || !fondoIcono) continue
+    const ratioIcono = contraste(frente, fondoIcono)
+    if (ratioIcono + 0.01 < 3) {
+      const clave = `${estilo.color}|${fondoIcono.r},${fondoIcono.g},${fondoIcono.b}`
+      const registro = iconos.get(clave) ?? {
+        color: estilo.color,
+        fondo: `rgb(${fondoIcono.r}, ${fondoIcono.g}, ${fondoIcono.b})`,
+        ratio: Math.round(ratioIcono * 100) / 100,
+        cantidad: 0,
+      }
+      registro.cantidad += 1
+      iconos.set(clave, registro)
+    }
+  }
+  const iconosBajoContraste = [...iconos.values()].sort((a, b) => a.ratio - b.ratio)
+
   // Nombre accesible mínimo de los controles de formulario visibles.
   const controles = [...document.querySelectorAll('input:not([type="hidden"]),select,textarea')].filter(esVisible)
   const controlesSinNombre = []
@@ -430,6 +454,8 @@ const medirEnPagina = () => {
     textosBajoContraste,
     controlesFormulario: controles.length,
     controlesSinNombre,
+    iconosBajoContraste: iconosBajoContraste.length,
+    peoresIconos: iconosBajoContraste.slice(0, 8),
     peoresContrastes: unicos.slice(0, 12),
     saltosDeLinea: Math.max(0, Math.round(document.documentElement.scrollHeight / window.innerHeight * 10) / 10 - 1),
   }
@@ -479,6 +505,12 @@ const viewports = [
       'reportes-hub',
     ],
   },
+  {
+    nombre: 'compacto',
+    ancho: 320,
+    alto: 640,
+    capturas: ['login', 'menu', 'leer-archivos', 'registrados-lista', 'registrados-ficha'],
+  },
 ]
 
 function crearCapturador(page, viewport) {
@@ -497,7 +529,7 @@ function crearCapturador(page, viewport) {
       console.log(
         `  · ${nombre}: ${medida.enfocablesEnPantalla}/${medida.enfocablesTotales} enfocables` +
           `, alto ${medida.altoDocumento}px, anidados ${medida.scrollsAnidados}` +
-          `, sin nombre ${medida.controlesSinNombre.length}` +
+          `, sin nombre ${medida.controlesSinNombre.length}, iconos ${medida.iconosBajoContraste}` +
           (medida.altoDialogo ? `, modal ${medida.altoDialogo}px (+${medida.excesoScrollModal})` : '') +
           `, contraste ${medida.fallosContraste} fallos`,
       )

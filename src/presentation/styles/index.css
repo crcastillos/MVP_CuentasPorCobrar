@@ -12,6 +12,8 @@
   --color-link: #086a9e;
   --color-sky-soft: #e6f2fb;
   --color-teal: #0a7c6c;
+  --color-teal-deep: #0a7c6c;
+  --color-sky-deep: #085d8e;
   --color-teal-soft: #e6f7f2;
   --color-mint: #2bc48a;
   --color-ink: #0b1b33;
@@ -22,6 +24,14 @@
   --color-surface-soft: #f8fbff;
   --color-surface-muted: #f4f7fb;
   --color-surface-alt: #fbfdff;
+  --color-surface-input: #f5f8fc;
+  --color-surface-page: #f7f9fc;
+  --color-teal-line: #c8ece2;
+  --color-sky-line: #cfe6f6;
+  --color-warn-line: #fbe4b8;
+  --color-warn-deep: #755100;
+  --color-warn-soft-strong: #fff1cf;
+  --color-danger-line: #fbd9d5;
   --color-line: #e2eaf4;
   --color-line-strong: #cfdcec;
   --color-danger: #b42318;

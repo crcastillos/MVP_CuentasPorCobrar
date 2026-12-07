@@ -71,7 +71,7 @@ export function LoginScreen() {
     try {
       await login(email, password)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible iniciar sesión.')
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')
     } finally {
       setBusy(false)
     }
@@ -86,7 +86,7 @@ export function LoginScreen() {
       setSent(true)
       setNotice(res.message)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible enviar el código.')
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el código.')
     } finally {
       setBusy(false)
     }
@@ -114,7 +114,7 @@ export function LoginScreen() {
       setSent(true)
       setNotice(res.message)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible enviar el código.')
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el código.')
     } finally {
       setBusy(false)
     }
@@ -129,7 +129,7 @@ export function LoginScreen() {
       changeView('login')
       setNotice('Contraseña actualizada. Ya puedes iniciar sesión.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible cambiar la contraseña.')
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.')
     } finally {
       setBusy(false)
     }
@@ -150,7 +150,7 @@ export function LoginScreen() {
 
         <div className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]">
           {sessionNotice ? (
-            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11.5px] leading-relaxed text-link">
+            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
               <p>{sessionNotice}</p>
               <button
                 type="button"
@@ -214,7 +214,7 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-link hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
@@ -239,7 +239,7 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-link hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
@@ -252,7 +252,7 @@ export function LoginScreen() {
                   <Field label="Código de 8 dígitos" htmlFor="otp-codigo" labelStyle="plain">
                     <OtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
                   </Field>
-                  <p className="text-center text-[11px] text-slate">
+                  <p className="text-center text-xs text-slate">
                     Vence en <span className="font-medium text-navy">{mmss}</span>
                   </p>
                   <SubmitButton busy={busy} idle="Ingresar" />
@@ -264,7 +264,7 @@ export function LoginScreen() {
                       setCaptcha(EMPTY_CAPTCHA)
                       resetFeedback()
                     }}
-                    className="text-center text-[11.5px] text-link hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Reenviar código
                   </button>
@@ -294,7 +294,7 @@ export function LoginScreen() {
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-link hover:underline"
+                className="text-center text-xs text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
@@ -316,22 +316,22 @@ export function LoginScreen() {
                   required
                 />
               </Field>
-              <p className="text-center text-[11px] text-slate">
+              <p className="text-center text-xs text-slate">
                 Vence en <span className="font-medium text-navy">{mmss}</span>
               </p>
               <SubmitButton busy={busy} idle="Restablecer contraseña" />
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-link hover:underline"
+                className="text-center text-xs text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
             </form>
           )}
 
-          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-link">{notice}</p> : null}
+          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
+          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
         </div>
 
         <p className="mt-5 text-center text-xs text-slate">

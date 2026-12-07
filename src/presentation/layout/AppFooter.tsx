@@ -3,7 +3,7 @@ import { ShieldIcon } from '../ui/Icons'
 export function AppFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-white/70">
-      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-4 text-[11px] text-slate sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-4 text-xs text-slate sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-2">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-navy text-white">
             <ShieldIcon className="h-3.5 w-3.5" />

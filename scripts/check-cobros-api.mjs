@@ -473,6 +473,7 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     assert.ok(totalPos && saldoPos && saldoPos.x > totalPos.x
       && totalPos.y >= saldoPos.y && totalPos.y < saldoPos.y + saldoPos.height,
     'El total y el saldo deben aparecer juntos en la tarjeta.')
+    const etiquetaSaldo = await botonSaldo.getAttribute('aria-label')
     await botonSaldo.click()
     const resumenVenta = page.getByRole('dialog', { name: 'Resumen de la venta' })
     await resumenVenta.getByText('Saldo a la fecha', { exact: true }).first().waitFor()
@@ -481,6 +482,8 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await page.keyboard.press('Escape')
     await resumenVenta.waitFor({ state: 'hidden' })
     await page.waitForTimeout(300)
+    await page.waitForFunction((label) => document.activeElement?.getAttribute('aria-label') === label,
+      etiquetaSaldo, { timeout: 5000 })
     await page.getByRole('button').filter({ hasText: pruebaUi.numeroControl }).first().click()
     await page.getByRole('button', { name: 'Registrar cobro', exact: true }).click()
     await page.locator('#cobro-retencion').selectOption('si')
