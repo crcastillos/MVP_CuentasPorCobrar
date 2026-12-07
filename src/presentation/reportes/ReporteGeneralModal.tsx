@@ -11,13 +11,13 @@ import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanz
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection } from '../ui/Layout'
-import { FormDialog } from '../ui/FormDialog'
 import { DownloadIcon } from '../ui/Icons'
 import { FiltrosResumenVentasForm } from './FiltrosResumenVentasForm'
+import { MarcoReporte } from './MarcoReporte'
 
 const filtrosIniciales = (): FiltrosResumenVentas => ({ ...getMonthRange(), ambiente: '01' })
 
-export function ReporteGeneralModal({ cerrar }: { cerrar: () => void }) {
+export function ReporteGeneralModal({ cerrar, pagina = false }: { cerrar: () => void; pagina?: boolean }) {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [revision, setRevision] = useState(0)
 
@@ -27,8 +27,8 @@ export function ReporteGeneralModal({ cerrar }: { cerrar: () => void }) {
   }
 
   return (
-    <FormDialog open title="Resumen general de ventas" size="lg" onClose={cerrar}
-      footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
+    <MarcoReporte pagina={pagina} title="Resumen general de ventas" size="lg" onClose={cerrar}
+      footer={pagina ? undefined : <Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
       <div className="space-y-3">
         <CollapsibleSection
           title="Filtros del período"
@@ -39,7 +39,7 @@ export function ReporteGeneralModal({ cerrar }: { cerrar: () => void }) {
         </CollapsibleSection>
         <ResultadoGeneral key={revision} filtros={filtros} />
       </div>
-    </FormDialog>
+    </MarcoReporte>
   )
 }
 

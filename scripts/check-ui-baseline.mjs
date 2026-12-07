@@ -633,21 +633,21 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
 
   await intentar('resumen general', async () => {
     await page.getByRole('button', { name: /Resumen general de ventas/ }).click()
-    const dialogo = page.getByRole('dialog', { name: 'Resumen general de ventas' })
+    const dialogo = page.getByRole('region', { name: 'Resumen general de ventas' })
     await dialogo.waitFor({ timeout: 20000 })
     await page.waitForTimeout(1200)
     await capturar('reporte-general')
-    await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dialogo.getByRole('button', { name: 'Volver a reportes', exact: true }).click()
     await dialogo.waitFor({ state: 'hidden' })
   })
 
   await intentar('reporte de cartera', async () => {
     await page.getByRole('button').filter({ hasText: 'Saldos, vencimientos, abonos y ajustes por documento.' }).first().click()
-    const dialogo = page.getByRole('dialog', { name: 'Cuentas por cobrar' })
+    const dialogo = page.getByRole('region', { name: 'Cuentas por cobrar' })
     await dialogo.waitFor({ timeout: 20000 })
     await page.waitForTimeout(1200)
     await capturar('reporte-cartera')
-    await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
+    await dialogo.getByRole('button', { name: 'Volver a reportes', exact: true }).click()
     await dialogo.waitFor({ state: 'hidden' })
   })
 

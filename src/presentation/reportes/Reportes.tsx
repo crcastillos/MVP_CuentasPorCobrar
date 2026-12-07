@@ -12,7 +12,7 @@ import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
-import { FormDialog } from '../ui/FormDialog'
+import { MarcoReporte } from './MarcoReporte'
 import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
 import { ListaAbonos } from './ListaAbonos'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
@@ -22,6 +22,28 @@ const ReporteCarteraModal = lazy(() => import('./ReporteCarteraModal').then((mod
 
 export function Reportes() {
   const [abierto, setAbierto] = useState<'venta' | 'general' | 'retenciones' | 'cartera' | null>(null)
+
+  if (abierto === 'venta') {
+    return <ReporteVentaModal pagina cerrar={() => setAbierto(null)} abrirGeneral={() => setAbierto('general')} />
+  }
+  if (abierto === 'general') {
+    return (
+      <Suspense fallback={<LoadingState label="Abriendo resumen…" />}>
+        <ReporteGeneralModal pagina cerrar={() => setAbierto(null)} />
+      </Suspense>
+    )
+  }
+  if (abierto === 'retenciones') {
+    return <ReporteRetencionesModal pagina cerrar={() => setAbierto(null)} />
+  }
+  if (abierto === 'cartera') {
+    return (
+      <Suspense fallback={<LoadingState label="Abriendo cuentas por cobrar…" />}>
+        <ReporteCarteraModal pagina cerrar={() => setAbierto(null)} />
+      </Suspense>
+    )
+  }
+
   return (
     <>
       <PageHeader
@@ -39,18 +61,6 @@ export function Reportes() {
         <TarjetaReporte titulo="Cuentas por cobrar" detalle="Saldos, vencimientos, abonos y ajustes por documento."
           Icono={CashIcon} abrir={() => setAbierto('cartera')} />
       </div>
-      {abierto === 'venta' ? <ReporteVentaModal cerrar={() => setAbierto(null)} abrirGeneral={() => setAbierto('general')} /> : null}
-      {abierto === 'general' ? (
-        <Suspense fallback={<LoadingState label="Abriendo resumen…" className="mt-3" />}>
-          <ReporteGeneralModal cerrar={() => setAbierto(null)} />
-        </Suspense>
-      ) : null}
-      {abierto === 'retenciones' ? <ReporteRetencionesModal cerrar={() => setAbierto(null)} /> : null}
-      {abierto === 'cartera' ? (
-        <Suspense fallback={<LoadingState label="Abriendo cuentas por cobrar…" className="mt-3" />}>
-          <ReporteCarteraModal cerrar={() => setAbierto(null)} />
-        </Suspense>
-      ) : null}
     </>
   )
 }
@@ -62,7 +72,7 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
   abrir: () => void
 }) {
   return (
-    <button type="button" aria-haspopup="dialog" onClick={abrir}
+    <button type="button" onClick={abrir}
       className="group flex h-full flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left shadow-[0_14px_35px_-28px_rgba(15,47,99,0.4)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy">
       <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-soft text-navy"><Icono className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1">
@@ -77,17 +87,17 @@ function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
 type Filtros = { cliente: string; numeroControl: string; fechaDesde: string; fechaHasta: string; condicionPago: string }
 const sinFiltros: Filtros = { cliente: '', numeroControl: '', fechaDesde: '', fechaHasta: '', condicionPago: '' }
 
-function ReporteVentaModal({ cerrar, abrirGeneral }: { cerrar: () => void; abrirGeneral: () => void }) {
+function ReporteVentaModal({ cerrar, abrirGeneral, pagina = false }: { cerrar: () => void; abrirGeneral: () => void; pagina?: boolean }) {
   const [seleccion, setSeleccion] = useState<DocumentListItem | null>(null)
   const [filtros, setFiltros] = useState<Filtros>(() => {
     const { desde, hasta } = getMonthRange()
     return { ...sinFiltros, fechaDesde: desde, fechaHasta: hasta }
   })
   return (
-    <FormDialog open title="Resumen de venta" size="lg" onClose={cerrar}
+    <MarcoReporte pagina={pagina} title="Resumen de venta" size="lg" onClose={cerrar}
       footer={<>
         {!seleccion ? <Button variant="secondary" onClick={abrirGeneral}>Ver resumen general</Button> : null}
-        <Button variant="secondary" onClick={cerrar}>Cerrar</Button>
+        {pagina ? null : <Button variant="secondary" onClick={cerrar}>Cerrar</Button>}
       </>}>
       {seleccion ? (
         <div className="space-y-3">
@@ -95,7 +105,7 @@ function ReporteVentaModal({ cerrar, abrirGeneral }: { cerrar: () => void; abrir
           <VistaReporte key={seleccion.id} id={seleccion.id} />
         </div>
       ) : <SelectorVenta filtros={filtros} aplicar={setFiltros} elegir={setSeleccion} />}
-    </FormDialog>
+    </MarcoReporte>
   )
 }
 

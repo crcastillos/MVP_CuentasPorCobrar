@@ -12,14 +12,14 @@ import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanz
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection } from '../ui/Layout'
-import { FormDialog } from '../ui/FormDialog'
 import { DownloadIcon } from '../ui/Icons'
 import { DetalleRetencionModal } from './DetalleRetencionModal'
 import { FiltrosPeriodoReporte } from './FiltrosPeriodoReporte'
+import { MarcoReporte } from './MarcoReporte'
 
 type VerDetalle = (dte: DteRetenidoReporte, origen: HTMLButtonElement) => void
 
-export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
+export function ReporteRetencionesModal({ cerrar, pagina = false }: { cerrar: () => void; pagina?: boolean }) {
   const [filtros, setFiltros] = useState<FiltrosReporteGeneral>(() => ({ ...getMonthRange(), ambiente: '01' }))
   const [consulta, setConsulta] = useState(0)
   const [detalle, setDetalle] = useState<DteRetenidoReporte | null>(null)
@@ -36,8 +36,8 @@ export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
 
   return (
     <>
-      <FormDialog open title="DTE con retenciones de renta" size="xl" onClose={cerrar} suspended={detalle !== null}
-        footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
+      <MarcoReporte pagina={pagina} title="DTE con retenciones de renta" size="xl" onClose={cerrar} suspended={detalle !== null}
+        footer={pagina ? undefined : <Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
         <div className="space-y-2.5">
           <CollapsibleSection
             title="Filtros del período"
@@ -51,7 +51,7 @@ export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
           </CollapsibleSection>
           <ResultadoRetenciones key={consulta} filtros={filtros} verDetalle={verDetalle} />
         </div>
-      </FormDialog>
+      </MarcoReporte>
       {detalle ? <DetalleRetencionModal dte={detalle} cerrar={cerrarDetalle} /> : null}
     </>
   )

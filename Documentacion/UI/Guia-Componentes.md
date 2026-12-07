@@ -37,6 +37,9 @@ API ni cambian reglas de negocio.
 ## Navegación y estructura
 
 - `PageHeader`, `SectionHeader`, `CollapsibleSection`, `KpiStrip`, `InfoNote`.
+- `MarcoReporte`: marco de los reportes; `pagina` los muestra como página con
+  «Volver a reportes» y sin `pagina` conserva el diálogo. Los detalles cortos
+  (abonos, retención) siguen siendo diálogos sobre la página.
 - `Card`, `CardHeader`, `Badge` (6 tonos).
 - `Button` (7 variantes), `IconButton` (exige `label`).
 - `Steps`: indicador de progreso; no es interactivo.

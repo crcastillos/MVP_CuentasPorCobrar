@@ -12,10 +12,10 @@ import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanz
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
-import { FormDialog } from '../ui/FormDialog'
 import { ChevronRightIcon, DownloadIcon } from '../ui/Icons'
 import { DetalleAbonosModal } from './DetalleAbonosModal'
 import { DetalleRetencionModal } from './DetalleRetencionModal'
+import { MarcoReporte } from './MarcoReporte'
 
 const columnas = ['Total DTE', 'Abonos', 'Retención aplicada', 'Notas aplicadas', 'Saldo']
 type TipoDetalle = 'abonos' | 'retencion'
@@ -25,7 +25,7 @@ const filtrosIniciales = (): FiltrosReporteCartera => ({
   ...getMonthRange(), ambiente: '01', estado: 'CON_SALDO',
 })
 
-export function ReporteCarteraModal({ cerrar }: { cerrar: () => void }) {
+export function ReporteCarteraModal({ cerrar, pagina = false }: { cerrar: () => void; pagina?: boolean }) {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [revision, setRevision] = useState(0)
   const [detalle, setDetalle] = useState<{ tipo: TipoDetalle; documento: DocumentoCartera } | null>(null)
@@ -52,7 +52,7 @@ export function ReporteCarteraModal({ cerrar }: { cerrar: () => void }) {
 
   return (
     <>
-      <FormDialog open title="Cuentas por cobrar" subtitle={subtitulo} size="xl" onClose={cerrar} suspended={detalle !== null}>
+      <MarcoReporte pagina={pagina} title="Cuentas por cobrar" subtitle={subtitulo} size="xl" onClose={cerrar} suspended={detalle !== null}>
         <div className="space-y-3">
           <FiltrosCartera iniciales={filtros} aplicar={(nuevos) => {
             setFiltros(nuevos)
@@ -61,7 +61,7 @@ export function ReporteCarteraModal({ cerrar }: { cerrar: () => void }) {
           <ResultadosCartera key={revision} reporte={reporte} errorConsulta={consulta.error}
             recargar={consulta.recargar} abrirDetalle={abrirDetalle} />
         </div>
-      </FormDialog>
+      </MarcoReporte>
       {detalle?.tipo === 'abonos' ? (
         <DetalleAbonosModal documentoId={detalle.documento.id} numeroControl={detalle.documento.numeroControl}
           cliente={detalle.documento.cliente} cerrar={cerrarDetalle} />
