@@ -71,6 +71,7 @@ export interface GrupoReporteGeneral {
   totalPagarDte: number
   cobradoAlCorte: number
   notasAplicadasAlSaldo: number
+  saldoAntesDeRetenciones: number
   saldoAlCorte: number
   desgloseSaldo: {
     baseSinIva: number | null
@@ -121,19 +122,21 @@ export function descargarReporteGeneralExcel(reporte: ReporteGeneralVentas) {
 
 export interface ImportesRetencionReporte {
   moneda: string
-  declaradaDte: number
-  porItems: number
   totalRetenido: number
 }
 
-export interface DteRetenidoReporte extends ImportesRetencionReporte {
+export interface DteRetenidoReporte {
+  retencion: number
   documentoId: number
   numeroControl: string
   tipoDte: string
   fechaEmision: string
+  codigoGeneracion: string
+  selloRecibido: string | null
   cliente: string
   nit: string | null
   nrc: string | null
+  moneda: string
 }
 
 export interface ReporteRetenciones {
@@ -153,4 +156,56 @@ export function descargarReporteRetencionesExcel(reporte: ReporteRetenciones) {
   const params = parametrosReporte(reporte.filtros)
   params.set('version', reporte.version)
   return apiBlob(`/api/reportes/retenciones/excel?${params}`)
+}
+
+export interface FiltrosReporteCartera extends FiltrosReporteGeneral {
+  estado: 'TODOS' | 'CON_SALDO' | 'PENDIENTE' | 'PARCIAL' | 'VENCIDO' | 'LIQUIDADO'
+  conRetencion?: boolean
+  conAbonos?: boolean
+}
+
+export interface ImportesCartera {
+  totalDte: number
+  abonos: number
+  retencionAplicada: number
+  notasAplicadas: number
+  retencionDte: number
+  saldo: number
+}
+
+export interface DocumentoCartera {
+  id: number
+  numeroControl: string
+  codigoGeneracion: string
+  selloRecibido: string | null
+  emisor: string
+  cliente: string
+  identificacionCliente: string | null
+  fechaEmision: string
+  fechaVencimiento: string | null
+  condicionTexto: string
+  estadoTexto: string
+  diasVencido: number
+  moneda: string
+  cantidadAbonos: number
+  importes: ImportesCartera
+}
+
+export interface ReporteCartera {
+  filtros: FiltrosReporteCartera
+  fechaCorte: string
+  resumenFiltros: string
+  alcance: string
+  documentos: DocumentoCartera[]
+  totales: { moneda: string; cantidadDocumentos: number; saldoVencido: number; importes: ImportesCartera }[]
+  version: string
+}
+
+export const obtenerReporteCartera = (filtros: FiltrosReporteCartera, signal?: AbortSignal) =>
+  apiFetch<ReporteCartera>(`/api/reportes/cuentas-por-cobrar?${parametrosReporte(filtros)}`, {}, signal)
+
+export function descargarReporteCarteraExcel(reporte: ReporteCartera) {
+  const params = parametrosReporte(reporte.filtros)
+  params.set('version', reporte.version)
+  return apiBlob(`/api/reportes/cuentas-por-cobrar/excel?${params}`)
 }

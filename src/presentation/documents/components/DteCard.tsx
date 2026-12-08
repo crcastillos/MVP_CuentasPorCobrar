@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { IconButton } from '../../ui/Button'
 import { Badge } from '../../ui/Card'
-import { CheckIcon, CopyIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
+import { CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, ResumenGeneralIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
 import { money } from '../../../shared/format'
 import { formatIsoDateShort, paymentTermsSummary } from '../../payments/paymentTermsDisplay'
 import type { PaymentCondition } from '../../../domain/payments/paymentTypes'
@@ -15,27 +15,34 @@ export interface DteCardData {
   cliente: string
   importe: number | null
   saldo?: number | null
+  retencion?: number | null
   moneda?: string | null
   nota?: string
   fechaEmision?: string
   condicionPago?: PaymentCondition | null
   fechaVencimiento?: string | null
   diasCredito?: number | null
+  /** El documento ya existe en el servidor: no se ofrece la acción de guardar. */
+  alreadyStored?: boolean
 }
 
 interface DteCardProps {
   item: DteCardData
+  registered?: boolean
   selected: boolean
   saving?: boolean
   deleting: boolean
   onSave?: () => void
+  onGuardarCliente?: () => void
   onSelect: () => void
   onDelete: () => void
-  onSaldo?: () => void
+  onSaldo?: (trigger: HTMLButtonElement) => void
 }
 
-export function DteCard({ item, selected, saving = false, deleting, onSave, onSelect, onDelete, onSaldo }: DteCardProps) {
+export function DteCard({ item, registered = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
   const [copied, setCopied] = useState(false)
+  const moneda = item.moneda ?? 'USD'
+  const importe = (valor: number) => `${moneda === 'USD' ? '$' : `${moneda} `}${money(valor)}`
 
   const copiar = async () => {
     try {
@@ -56,58 +63,68 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
 
   return (
     <li
-      className={`flex items-center gap-1 rounded-xl border px-1 transition-colors ${
+      className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border bg-white transition-colors ${
+        registered ? 'gap-x-2 gap-y-2.5 px-3 py-3 sm:px-4' : 'gap-x-1 px-3 py-2'
+      } ${
         selected
-          ? 'border-navy/40 bg-navy/[0.04] ring-1 ring-navy/10'
-          : 'border-line bg-white hover:border-line-strong hover:bg-[#fbfdff]'
+          ? registered ? 'border-sky ring-1 ring-sky shadow-sm' : 'border-navy/40 bg-navy/[0.04] ring-1 ring-navy/10'
+          : 'border-line hover:border-line-strong hover:bg-surface-alt'
       }`}
     >
-      <div className="relative min-w-0 flex-1 px-2 py-2">
-        <button type="button" onClick={onSelect} aria-pressed={selected}
-          className="absolute inset-0 rounded-lg focus-visible:outline-2 focus-visible:outline-navy">
-          <span className="sr-only">{item.identificador}</span>
-        </button>
-        <div className="pointer-events-none relative flex flex-wrap items-center justify-between gap-2">
-          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {item.tipoDte ? (
-              <>
-                <Badge tone="navy">DTE-{item.tipoDte}</Badge>
-                {item.version != null ? <Badge tone="sky">Ver. {item.version}</Badge> : null}
-              </>
-            ) : (
-              <Badge tone="neutral">Archivo</Badge>
-            )}
-            {item.condicionPago !== undefined ? (
-              <PaymentConditionBadge condition={item.condicionPago} />
-            ) : null}
+      <button type="button" onClick={onSelect} aria-pressed={selected}
+        className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-navy">
+        <span className="sr-only">{item.identificador}</span>
+      </button>
+      <div className="pointer-events-none relative col-start-1 row-start-1 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {item.tipoDte ? (
+            <>
+              <Badge tone={registered ? 'sky' : 'navy'}>DTE-{item.tipoDte}</Badge>
+              {item.version != null ? <Badge tone={registered ? 'neutral' : 'sky'}>Ver. {item.version}</Badge> : null}
+            </>
+          ) : (
+            <Badge tone="neutral">Archivo</Badge>
+          )}
+          {item.condicionPago !== undefined ? (
+            registered && item.condicionPago === 'CREDITO'
+              ? <Badge tone="warn">Crédito</Badge>
+              : <PaymentConditionBadge condition={item.condicionPago} />
+          ) : null}
+          {item.alreadyStored ? <Badge tone="teal">Registrado</Badge> : null}
+        </span>
+        {!registered && item.saldo == null ? (
+          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-navy">
+            {item.importe != null ? importe(item.importe) : '—'}
           </span>
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-navy">
-              {item.saldo != null ? <span className="mr-1 text-[10px] font-medium text-slate">Total</span> : null}
-              {item.importe != null ? `$${money(item.importe)}` : '—'}
-            </span>
-            {onSaldo && item.saldo != null ? (
-              <button type="button" aria-haspopup="dialog"
-                onClick={(event) => {
-                  event.currentTarget.focus({ preventScroll: true })
-                  onSaldo()
-                }}
-                aria-label={`Ver saldo de ${item.identificador}: ${item.moneda ?? 'USD'} ${money(item.saldo)}`}
-                className="pointer-events-auto whitespace-nowrap rounded-lg bg-sky-soft px-2.5 py-1 text-xs font-semibold text-navy hover:underline focus-visible:outline-2 focus-visible:outline-navy">
-                Saldo {item.moneda && item.moneda !== 'USD' ? `${item.moneda} ` : '$'}{money(item.saldo)}
-              </button>
-            ) : null}
-          </span>
-        </div>
-        <div className="mt-1.5 truncate font-mono text-[12px] text-ink" title={item.identificador}>
+        ) : null}
+      </div>
+      <div className={`relative col-start-2 row-start-1 flex items-center gap-1 ${registered ? 'self-start' : 'row-span-2'}`}>
+        {onSave && !item.alreadyStored ? (
+          <IconButton label="Guardar en servidor" onClick={onSave} disabled={saving} tone="teal" revealTone={registered}>
+            {saving ? <SpinnerIcon className="size-4" /> : <SaveIcon className="size-4" />}
+          </IconButton>
+        ) : null}
+        {onGuardarCliente ? <IconButton label="Guardar como cliente" onClick={onGuardarCliente} tone="teal" revealTone>
+          <ResumenGeneralIcon className="size-4" />
+        </IconButton> : null}
+        <IconButton label="Copiar identificador" title={copied ? 'Copiado' : 'Copiar identificador'}
+              onClick={() => void copiar()} tone="sky" revealTone={registered}>
+          {copied ? <CheckIcon className="size-4 text-teal" /> : <CopyIcon className="size-4" />}
+        </IconButton>
+        <IconButton label={`Eliminar ${item.identificador}`} onClick={onDelete} disabled={deleting} tone="danger" revealTone={registered}>
+          {deleting ? <SpinnerIcon className="size-4" /> : <TrashIcon className="size-4" />}
+        </IconButton>
+      </div>
+      <div className={`pointer-events-none relative col-start-1 row-start-2 min-w-0 ${registered ? 'col-span-2 space-y-1.5' : 'mt-1.5'}`}>
+        <div className={`font-mono text-[12px] ${registered ? 'break-all font-medium text-slate' : 'truncate text-ink'}`} title={item.identificador}>
           {item.identificador}
         </div>
-        <div className="mt-0.5 truncate text-[11.5px] text-slate" title={item.cliente}>
-          {item.cliente || 'Sin cliente'}
+        <div className={registered ? 'break-words text-[14px] font-semibold text-ink' : 'mt-0.5 truncate text-xs text-slate'} title={item.cliente}>
+          {item.cliente || 'Sin cliente identificado'}
         </div>
         {item.fechaEmision && item.condicionPago !== undefined ? (
-          <div className="mt-0.5 truncate text-[10.5px] text-slate-soft">
-            Emite {formatIsoDateShort(item.fechaEmision)} ·{' '}
+          <div className={registered ? 'text-xs text-slate' : 'mt-0.5 truncate text-xs text-slate'}>
+            Emitido el {formatIsoDateShort(item.fechaEmision)} ·{' '}
             {paymentTermsSummary({
               condicionPago: item.condicionPago,
               fechaVencimiento: item.fechaVencimiento ?? null,
@@ -116,42 +133,42 @@ export function DteCard({ item, selected, saving = false, deleting, onSave, onSe
           </div>
         ) : null}
         {item.nota ? (
-          <div className="mt-0.5 truncate text-[11px] text-danger" title={item.nota}>
-            {item.nota}
-          </div>
+          <div className="mt-0.5 truncate text-xs text-danger" title={item.nota}>{item.nota}</div>
         ) : null}
       </div>
-
-      {onSave ? (
-        <IconButton
-          label="Guardar en servidor"
-          onClick={onSave}
-          disabled={saving}
-          tone="teal"
-          className="shrink-0"
-        >
-          {saving ? <SpinnerIcon className="h-4 w-4" /> : <SaveIcon className="h-4 w-4" />}
-        </IconButton>
+      {registered || item.saldo != null ? (
+        <div className={`pointer-events-none relative flex min-w-0 items-center gap-1 tabular-nums ${registered ? 'col-span-2 border-t border-line pt-2.5' : 'mt-2'}`}>
+          <Badge tone="neutral" className="min-h-8 min-w-0 rounded-lg">
+            <FileIcon className="size-3.5 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">Total <strong>{item.importe != null ? importe(item.importe) : '—'}</strong></span>
+          </Badge>
+          {item.retencion != null ? (
+            <Badge tone="warn" className="min-h-8 min-w-0 rounded-lg">
+              <RetencionesIcon className="size-3.5 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">Retención <strong>{importe(item.retencion)}</strong></span>
+            </Badge>
+          ) : null}
+          {onSaldo && item.saldo != null ? (
+            <button type="button" aria-haspopup="dialog"
+              onClick={(event) => {
+                const trigger = event.currentTarget
+                trigger.focus({ preventScroll: true })
+                onSaldo(trigger)
+              }}
+              aria-label={`Ver saldo de ${item.identificador}: ${moneda} ${money(item.saldo)}`}
+              className="pointer-events-auto ml-auto inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-sky/60 bg-sky-soft px-2 text-xs font-semibold text-navy transition-colors hover:border-sky hover:bg-sky/15 focus-visible:outline-2 focus-visible:outline-navy">
+              <CashIcon className="size-3.5 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">Saldo <strong>{importe(item.saldo)}</strong></span>
+              <ChevronRightIcon className="size-3 shrink-0" />
+            </button>
+          ) : item.saldo != null ? (
+            <Badge tone="sky" className="ml-auto min-h-8 min-w-0 rounded-lg">
+              <CashIcon className="size-3.5 shrink-0" />
+              <span className="min-w-0 wrap-anywhere">Saldo <strong>{importe(item.saldo)}</strong></span>
+            </Badge>
+          ) : null}
+        </div>
       ) : null}
-
-      <IconButton
-        label="Copiar identificador"
-        title={copied ? 'Copiado' : 'Copiar identificador'}
-        onClick={() => void copiar()}
-        tone="sky"
-        className="shrink-0"
-      >
-        {copied ? <CheckIcon className="h-4 w-4 text-teal" /> : <CopyIcon className="h-4 w-4" />}
-      </IconButton>
-      <IconButton
-        label={`Eliminar ${item.identificador}`}
-        onClick={onDelete}
-        disabled={deleting}
-        tone="danger"
-        className="shrink-0"
-      >
-        {deleting ? <SpinnerIcon className="h-4 w-4" /> : <TrashIcon className="h-4 w-4" />}
-      </IconButton>
     </li>
   )
 }

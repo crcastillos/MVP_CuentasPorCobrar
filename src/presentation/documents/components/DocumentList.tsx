@@ -14,10 +14,12 @@ export function DocumentList({
   page,
   pageSize,
   hasFilters = false,
+  registered = false,
   emptyState,
   onSelect,
   onSaldo,
   onSave,
+  accionCliente,
   onDelete,
   onPageChange,
   onPageSizeChange,
@@ -33,10 +35,12 @@ export function DocumentList({
   page: number
   pageSize: number
   hasFilters?: boolean
+  registered?: boolean
   emptyState?: ReactNode
   onSelect: (item: DteCardData) => void
-  onSaldo?: (item: DteCardData) => void
+  onSaldo?: (item: DteCardData, trigger: HTMLButtonElement) => void
   onSave?: (item: DteCardData) => void
+  accionCliente?: (item: DteCardData) => (() => void) | undefined
   onDelete: (item: DteCardData) => void
   onPageChange: (page: number) => void
   onPageSizeChange: (size: number) => void
@@ -84,18 +88,20 @@ export function DocumentList({
 
   return (
     <>
-      <div className="max-h-[520px] overflow-y-auto p-4">
-        <ul className="space-y-1.5">
+      <div className="max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto">
+        <ul className={registered ? 'space-y-3' : 'space-y-1.5'}>
           {items.map((item) => (
             <DteCard
               key={item.id}
               item={item}
+              registered={registered}
               selected={selectedId === item.id}
               saving={savingId === item.id}
               deleting={deletingId === item.id}
               onSave={onSave ? () => onSave(item) : undefined}
+              onGuardarCliente={accionCliente?.(item)}
               onSelect={() => onSelect(item)}
-              onSaldo={onSaldo ? () => onSaldo(item) : undefined}
+              onSaldo={onSaldo ? (trigger) => onSaldo(item, trigger) : undefined}
               onDelete={() => onDelete(item)}
             />
           ))}

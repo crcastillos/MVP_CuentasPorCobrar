@@ -24,7 +24,7 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
       className={`group relative rounded-xl border transition-colors ${
         selected
           ? 'border-navy/30 bg-navy/[0.035]'
-          : 'border-line bg-white hover:border-line-strong hover:bg-[#fbfdff]'
+          : 'border-line bg-white hover:border-line-strong hover:bg-surface-alt'
       }`}
     >
       <div className="flex items-start gap-3 p-3">
@@ -44,7 +44,7 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
 
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5">
-              <FileIcon className="h-3.5 w-3.5 shrink-0 text-slate-soft" />
+              <FileIcon className="h-3.5 w-3.5 shrink-0 text-slate" />
               <span className="truncate text-[12.5px] font-medium text-ink">{entry.fileName}</span>
             </span>
 
@@ -57,11 +57,11 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
               ) : document ? (
                 <Badge tone="danger">Tipo {document.identificacion.tipoDte}</Badge>
               ) : null}
-              <span className="text-[11px] text-slate-soft">{formatPdfSize(entry.size)}</span>
+              <span className="text-xs text-slate">{formatPdfSize(entry.size)}</span>
             </span>
 
             {!valido && entry.error ? (
-              <span className="mt-1.5 line-clamp-2 block whitespace-pre-line text-[11px] leading-relaxed text-danger">
+              <span className="mt-1.5 line-clamp-2 block whitespace-pre-line text-xs leading-relaxed text-danger">
                 {entry.error}
               </span>
             ) : null}
@@ -74,7 +74,7 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
       </div>
 
       {selected && document && !template ? (
-        <p className="border-t border-line px-3 py-2 text-[11px] leading-relaxed text-danger">
+        <p className="border-t border-line px-3 py-2 text-xs leading-relaxed text-danger">
           No existe una plantilla para esta combinación de tipo y versión de DTE. Plantillas disponibles: DTE-01 Ver.
           2, DTE-03 Ver. 3, DTE-03 Ver. 4 y DTE-05 Ver. 4.
         </p>

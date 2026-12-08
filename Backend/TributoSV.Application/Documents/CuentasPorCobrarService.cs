@@ -18,8 +18,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     public async Task<ResumenFinancieroDto> ResumenAsync(long id, string usuario, CancellationToken ct)
     {
-        var fila = await _db.Documentos.AsNoTracking()
-            .Where(d => d.Id == id && d.UsuarioId == usuario && (d.TipoDte == "01" || d.TipoDte == "03"))
+        var fila = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => d.Id == id && (d.TipoDte == "01" || d.TipoDte == "03"))
             .Select(d => new
             {
                 d.Id, d.RevisionFinanciera, d.TotalPagar, d.TipoMoneda, d.ReteRenta,
@@ -37,8 +37,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
         var saldo = ReglasFinancieras.Saldo(fila.TotalPagar, fila.Cobros, fila.Retenido, fila.Notas);
         var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));
-        var vencido = saldo > 0 && fila.Condicion == CondicionPago.Credito && fila.Vencimiento < hoy;
-        var estado = saldo == 0 ? "LIQUIDADO" : fila.Cobros > 0 ? "PARCIAL" : "PENDIENTE";
+        var vencido = ReglasFinancieras.EstaVencido(saldo, fila.Condicion, fila.Vencimiento, hoy);
+        var estado = ReglasFinancieras.EstadoSaldo(saldo, fila.Cobros);
         return new(fila.Id, fila.RevisionFinanciera, fila.TotalPagar, fila.TipoMoneda ?? "USD",
             fila.Cobros, fila.Retenido, fila.Notas, saldo, fila.ReteRenta ?? 0, fila.Ultimo?.FechaUtc,
             fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion);
@@ -57,17 +57,17 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         {
             var regla = FormasCobro.Oficiales[c.FormaPago.Codigo];
             return new CobroDto(c.Id, c.FormaPagoId, c.FormaPago.Codigo, c.FormaPago.Nombre,
-                c.InstitucionBancariaId, c.InstitucionBancaria?.Nombre, c.Importe, c.FechaUtc,
+                c.InstitucionBancariaId, c.InstitucionBancaria?.Nombre, c.CuentaOrigen, c.Importe, c.FechaUtc,
                 c.DesfaseMinutos, c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario,
                 c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion, c.FormaPago.Activo,
-                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio);
+                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio, regla.CuentaOrigenObligatoria);
         }).ToList();
         return new(items, total, page, size);
     }
 
     public async Task<PagedResult<AuditoriaFinancieraDto>> HistorialAsync(long id, string usuario, int page, int size, CancellationToken ct)
     {
-        if (!await _db.Documentos.AnyAsync(d => d.Id == id && d.UsuarioId == usuario, ct))
+        if (!await _db.DocumentosDeCartera(usuario).AnyAsync(d => d.Id == id, ct))
             throw new NotFoundException("Documento no encontrado.");
         var query = _db.AuditoriasFinancieras.AsNoTracking().Where(x => x.DocumentoId == id || x.NotaId == id);
         var total = await query.CountAsync(ct);
@@ -79,8 +79,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     public async Task<RetencionConsultaDto> RetencionAsync(long id, string usuario, IReadOnlyList<long>? seleccion, CancellationToken ct)
     {
-        var documento = await _db.Documentos.AsNoTracking()
-            .SingleOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuario, ct);
+        var documento = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .SingleOrDefaultAsync(d => d.Id == id, ct);
         if (documento is null || !EsVenta(documento)) throw new NotFoundException("Venta no encontrada.");
         var actual = await RetencionActualAsync(id, ct, tracking: false);
         var ids = seleccion ?? (actual?.Vigente == true ? actual.Items.Select(i => i.DocumentoItemId).ToArray() : []);
@@ -108,6 +108,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             var fecha = ReglasFinancieras.FechaEfectiva(request.Fecha, request.ZonaHoraria);
             var referencia = Texto(request.Referencia, 150, "referencia");
             var otro = Texto(request.OtroMedio, 150, "medio de pago");
+            var cuentaOrigen = Texto(request.CuentaOrigen, 150, "cuenta de origen");
             var comentario = Texto(request.Comentario, 500, "comentario");
 
             await _db.BloquearCatalogoCobroAsync(request.FormaPagoId, request.InstitucionBancariaId, ct);
@@ -119,6 +120,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
                 throw new ValidationException("Selecciona la institución bancaria.");
             if (regla.Banco == FormasCobro.NoAplica && request.InstitucionBancariaId is not null)
                 throw new ValidationException("La forma de pago seleccionada no admite una institución bancaria.");
+            if (regla.CuentaOrigenObligatoria && cuentaOrigen is null)
+                throw new ValidationException("Escribe la cuenta de origen de la transferencia.");
             if (request.InstitucionBancariaId is { } bancoId
                 && !await _db.InstitucionesBancarias.AnyAsync(b => b.Id == bancoId
                     && (b.Activo || b.Id == cobro.InstitucionBancariaId), ct))
@@ -152,6 +155,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
             cobro.FormaPagoId = forma.Id;
             cobro.InstitucionBancariaId = request.InstitucionBancariaId;
+            cobro.CuentaOrigen = cuentaOrigen;
             cobro.Importe = request.Importe;
             cobro.FechaUtc = fecha.UtcDateTime;
             cobro.DesfaseMinutos = (short)fecha.Offset.TotalMinutes;
@@ -181,25 +185,38 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             return new Cambio(antes, () => DatosCobro(cobro), motivo, cobro);
         }, ct);
 
+    public Task<ResultadoFinancieroDto> RegistrarRetencionAsync(long id, string usuario,
+        MutacionRetencionRequest request, CancellationToken ct)
+        => MutarRetencionAsync(id, usuario, request, inicial: true, ct);
+
     public Task<ResultadoFinancieroDto> CorregirRetencionAsync(long id, string usuario,
         MutacionRetencionRequest request, CancellationToken ct)
-        => RegistrarAsync(id, usuario, request.Revision, request.Clave, "corregirRetencion", request, async documento =>
+        => MutarRetencionAsync(id, usuario, request, inicial: false, ct);
+
+    private Task<ResultadoFinancieroDto> MutarRetencionAsync(long id, string usuario,
+        MutacionRetencionRequest request, bool inicial, CancellationToken ct)
+        => RegistrarAsync(id, usuario, request.Revision, request.Clave, inicial ? "registrarRetencion" : "corregirRetencion",
+            request, async documento =>
         {
-            var motivo = Motivo(request.Motivo);
+            var motivo = inicial ? Texto(request.Motivo, 500, "motivo") : Motivo(request.Motivo);
             var actual = await RetencionActualAsync(id, ct);
-            if (actual?.Vigente != true)
-                throw new ConflictException("Registra la retención inicial junto con un cobro.", "RETENCION_REQUIERE_COBRO");
-            var antes = actual.Items.Select(i => new { i.DocumentoItemId, i.Base, i.Tasa, i.Importe }).ToArray();
+            if (inicial && actual?.Vigente == true)
+                throw new ConflictException("La venta ya tiene una retención vigente.", "RETENCION_VIGENTE");
+            if (!inicial && actual?.Vigente != true)
+                throw new ConflictException("La venta no tiene una retención vigente para corregir.", "RETENCION_NO_VIGENTE");
+            var antes = actual?.Vigente == true
+                ? actual.Items.Select(i => new { i.DocumentoItemId, i.Base, i.Tasa, i.Importe }).ToArray()
+                : null;
             var lineas = Seleccionar(request.Seleccion.ItemIds, await LineasAsync(documento, ct));
             var importe = lineas.Sum(l => l.Importe ?? 0);
-            if (lineas.Count > 0 && importe == 0)
+            if ((inicial || lineas.Count > 0) && importe <= 0m)
                 throw new ValidationException("Selecciona ítems con un importe de retención positivo.");
             var justificacion = lineas.Count > 0 ? ValidarRevisionFiscal(documento, request.Seleccion) : null;
             var resumen = await ResumenAsync(id, usuario, ct);
             if (importe > resumen.Saldo + resumen.TotalRetenido)
                 throw new ConflictException("La retención supera el saldo disponible.", "SALDO_INSUFICIENTE");
             GuardarRetencion(id, actual, lineas);
-            return new Cambio(antes, () => DatosRetencion(documento, lineas, justificacion), motivo);
+            return new Cambio(antes, () => DatosRetencion(documento, lineas, justificacion), motivo ?? justificacion);
         }, ct);
 
     private async Task<ResultadoFinancieroDto> RegistrarAsync(long id, string usuario, long revision, Guid clave,
@@ -211,7 +228,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         foreach (var documentoId in new[] { id, notaId ?? id }.Distinct().Order())
             if (!await _db.BloquearDocumentoAsync(documentoId, usuario, ct))
                 throw new NotFoundException("Documento no encontrado.");
-        var documento = await _db.Documentos.Include(d => d.CondicionPago).SingleAsync(d => d.Id == id, ct);
+        var documento = await _db.DocumentosDeCartera(usuario).Include(d => d.CondicionPago).SingleAsync(d => d.Id == id, ct);
         if (!EsVenta(documento)) throw new NotFoundException("Venta no encontrada.");
         var auditoria = await _db.AuditoriasFinancieras.AsNoTracking()
             .SingleOrDefaultAsync(x => x.DocumentoId == id && x.Clave == clave, ct);
@@ -252,7 +269,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private async Task ExigirVentaAsync(long id, string usuario, CancellationToken ct)
     {
-        if (!await _db.Documentos.AnyAsync(d => d.Id == id && d.UsuarioId == usuario
+        if (!await _db.DocumentosDeCartera(usuario).AnyAsync(d => d.Id == id
                 && (d.TipoDte == "01" || d.TipoDte == "03"), ct))
             throw new NotFoundException("Venta no encontrada.");
     }
@@ -323,7 +340,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private static object DatosCobro(CobroDocumento c) => new
     {
-        c.Id, c.FormaPagoId, c.InstitucionBancariaId, c.Importe, c.FechaUtc, c.DesfaseMinutos,
+        c.Id, c.FormaPagoId, c.InstitucionBancariaId, c.CuentaOrigen, c.Importe, c.FechaUtc, c.DesfaseMinutos,
         c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario, c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion,
     };
 

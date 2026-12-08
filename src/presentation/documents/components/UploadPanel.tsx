@@ -8,7 +8,7 @@ import { LoadingDialog } from '../../ui/LoadingDialog'
 import { DocumentList } from './DocumentList'
 import { type DteCardData } from './DteCard'
 import { FolderIcon, SpinnerIcon, UploadIcon, FileIcon } from '../../ui/Icons'
-import { deleteConfirmText } from '../deleteMessages'
+import { removeFromListConfirmText } from '../deleteMessages'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 
 interface UploadPanelProps {
@@ -18,6 +18,7 @@ interface UploadPanelProps {
   isReading: boolean
   selectedName: string | null
   savingName?: string | null
+  storedCodes: ReadonlySet<string>
   onFiles: (files: File[]) => void
   onSelect: (fileName: string) => void
   onSaveEntry?: (fileName: string) => void
@@ -25,7 +26,7 @@ interface UploadPanelProps {
   onClear: () => void
 }
 
-const toCardData = (entry: DteFileEntry): DteCardData => ({
+const toCardData = (entry: DteFileEntry, storedCodes: ReadonlySet<string>): DteCardData => ({
   id: entry.fileName,
   tipoDte: entry.document?.identificacion.tipoDte ?? '',
   version: entry.document?.identificacion.version,
@@ -33,6 +34,9 @@ const toCardData = (entry: DteFileEntry): DteCardData => ({
   cliente: entry.document?.receptor.nombre ?? '',
   importe: entry.document?.resumen.totalPagar ?? null,
   nota: entry.error ?? undefined,
+  alreadyStored: entry.document
+    ? storedCodes.has(entry.document.identificacion.codigoGeneracion)
+    : false,
 })
 
 interface DirEntry {
@@ -60,6 +64,7 @@ export function UploadPanel({
   isReading,
   selectedName,
   savingName,
+  storedCodes,
   onFiles,
   onSelect,
   onSaveEntry,
@@ -77,7 +82,7 @@ export function UploadPanel({
 
   const total = entries.length
   const start = (page - 1) * pageSize
-  const cardData = entries.slice(start, start + pageSize).map(toCardData)
+  const cardData = entries.slice(start, start + pageSize).map((entry) => toCardData(entry, storedCodes))
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -111,7 +116,7 @@ export function UploadPanel({
     <Card>
       <CardHeader
         title="Documentos DTE"
-        description="Selecciona un archivo, varios o una carpeta completa."
+        description="Arrastra archivos o selecciona una carpeta."
         action={
           entries.length ? (
             <Button variant="ghost" size="sm" onClick={onClear}>
@@ -121,7 +126,7 @@ export function UploadPanel({
         }
       />
 
-      <div className="space-y-4 p-4 sm:p-5">
+      <div className="space-y-3 p-4 sm:p-5">
         <div
           onDragOver={(event) => {
             event.preventDefault()
@@ -129,19 +134,18 @@ export function UploadPanel({
           }}
           onDragLeave={() => setDragging(false)}
           onDrop={handleDrop}
-          className={`rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
-            dragging ? 'border-teal bg-teal-soft/60' : 'border-line-strong bg-[#fafcff]'
+          className={`rounded-xl border border-dashed px-4 py-5 text-center transition-colors ${
+            dragging ? 'border-teal bg-teal-soft/60' : 'border-line-strong bg-surface-soft'
           }`}
         >
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-navy/[0.07] text-navy">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-navy/[0.07] text-navy">
             {isReading ? <SpinnerIcon className="h-5 w-5" /> : <UploadIcon className="h-5 w-5" />}
           </div>
-          <p className="mt-3 font-display text-[13px] font-semibold text-navy">
+          <p className="mt-2 font-display text-[13px] font-semibold text-navy">
             {isReading ? 'Leyendo archivos…' : 'Arrastra aquí tus archivos JSON'}
           </p>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-slate">
-            También puedes seleccionar una carpeta completa. Solo se procesan archivos{' '}
-            <code className="font-mono">.json</code>.
+          <p className="mt-1 text-xs leading-relaxed text-slate">
+            Solo se procesan archivos <code className="font-mono">.json</code>.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -184,8 +188,8 @@ export function UploadPanel({
         />
 
         {notice || entries.length || discarded.length ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-[#f8fbff] px-3 py-2">
-            <p className="min-w-0 text-[11.5px] text-slate">{notice ?? 'Revisa el detalle de la carga.'}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-soft px-3 py-2">
+            <p className="min-w-0 text-xs text-slate">{notice ?? 'Revisa el detalle de la carga.'}</p>
             {entries.length || discarded.length ? (
               <Button variant="info" size="sm" onClick={() => setDetailOpen(true)}>
                 <FileIcon className="h-4 w-4" />
@@ -199,11 +203,11 @@ export function UploadPanel({
       {entries.length > 0 ? (
         <>
           <div className="flex items-center justify-between border-t border-line px-4 pb-2 pt-3 sm:px-5">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-soft">
-              Cargados ({entries.length})
+            <p className="text-xs font-medium uppercase tracking-[0.08em] text-slate">
+              Archivos cargados ({entries.length})
             </p>
-            <p className="text-[11px] text-slate-soft">
-              {entries.filter((entry) => !entry.error).length} con plantilla
+            <p className="text-xs text-slate">
+              {entries.filter((entry) => !entry.error).length} listos para guardar
             </p>
           </div>
           <DocumentList
@@ -226,15 +230,15 @@ export function UploadPanel({
           />
         </>
       ) : !isReading ? (
-        <p className="px-4 pb-4 text-[11.5px] leading-relaxed text-slate-soft sm:px-5">
+        <p className="px-4 pb-4 text-xs leading-relaxed text-slate sm:px-5">
           Aún no hay documentos. Carga los JSON originales de tus DTE.
         </p>
       ) : null}
 
       <ConfirmDialog
         open={pendingRemove !== null}
-        title={deleteConfirmText.title}
-        message={deleteConfirmText.message}
+        title={removeFromListConfirmText.title}
+        message={removeFromListConfirmText.message}
         onCancel={() => setPendingRemove(null)}
         onConfirm={() => {
           if (pendingRemove) onRemove(pendingRemove)
@@ -251,7 +255,7 @@ export function UploadPanel({
 
       <ConfirmActionDialog
         open={pendingFiles !== null}
-        title={`¿Cargar ${pendingFiles?.length ?? 0} archivo(s)?`}
+        title={`¿Cargar ${pendingFiles?.length ?? 0} ${(pendingFiles?.length ?? 0) === 1 ? 'archivo' : 'archivos'}?`}
         message="Se leerán y validarán los archivos seleccionados. Solo se procesarán los .json."
         confirmLabel="Cargar"
         cancelLabel="Cancelar"

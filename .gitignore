@@ -23,3 +23,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Baseline de UI: artefactos locales de cada ejecución
+Documentacion/UI/baseline/*
+!Documentacion/UI/baseline/README.md

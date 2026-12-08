@@ -3,6 +3,7 @@ namespace TributoSV.Domain.Entities;
 /// <summary>Parte receptora (dimensión desduplicada).</summary>
 public class Receptor
 {
+    public long? EmpresaId { get; set; }
     public long Id { get; set; }
     public string? TipoDocumento { get; set; }
     public string? NumDocumento { get; set; }

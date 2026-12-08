@@ -6,12 +6,12 @@ using TributoSV.Api.Extensions;
 using TributoSV.Application.Auth;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Application.Users;
+using TributoSV.Infrastructure.Identity;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize]
 public class UsersController : ControllerBase
 {
     private readonly IIdentityService _identity;
@@ -24,6 +24,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet("me")]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
     public async Task<ActionResult<UserDto>> Me(CancellationToken ct)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -33,7 +34,16 @@ public class UsersController : ControllerBase
         return user is null ? NotFound() : Ok(user);
     }
 
+    [HttpGet("me/acceso")]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
+    public async Task<ActionResult<AccesoCuentaDto>> Acceso([FromServices] AccesoCuenta cuenta, CancellationToken ct)
+    {
+        var acceso = await cuenta.ConsultarAsync(ct);
+        return acceso is null ? Forbid() : Ok(acceso);
+    }
+
     [HttpPut("me")]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
     public async Task<ActionResult<UserDto>> UpdateMe([FromBody] UpdateProfileRequest request, CancellationToken ct)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -44,6 +54,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost("me/change-password/request")]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
     public async Task<IActionResult> RequestChangePassword(CancellationToken ct)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -62,6 +73,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPost("me/change-password")]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -72,12 +84,12 @@ public class UsersController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin", Policy = RequisitoAccesoCuenta.Legado)]
     public async Task<ActionResult<IReadOnlyList<UserDto>>> List(CancellationToken ct)
         => Ok(await _identity.ListUsersAsync(ct));
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin", Policy = RequisitoAccesoCuenta.Legado)]
     public async Task<ActionResult<UserDto>> Create([FromBody] CreateUserRequest request, CancellationToken ct)
     {
         await _createValidator.ValidateOrThrowAsync(request);
@@ -86,7 +98,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpPatch("{id}/role")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin", Policy = RequisitoAccesoCuenta.Legado)]
     public async Task<ActionResult<UserDto>> UpdateRole(string id, [FromBody] UpdateRoleRequest request, CancellationToken ct)
     {
         if (request.Role is not ("Admin" or "Usuario"))

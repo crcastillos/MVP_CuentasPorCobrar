@@ -1,0 +1,28 @@
+.libro-ventas-scroll { overflow-x: auto; }
+.libro-ventas-tabla { width: 100%; min-width: 1280px; table-layout: fixed; }
+.libro-ventas-impreso table { border-collapse: collapse; font-size: .75rem; }
+.libro-ventas-impreso th, .libro-ventas-impreso td {
+  border: 1px solid #858585;
+  padding: .3rem .25rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.libro-ventas-tabla thead th { background: #f4f4f4; }
+.libro-ventas-tabla tfoot { font-weight: bold; }
+.libro-ventas-tabla tfoot th, .libro-ventas-resumen th { text-align: left; }
+.libro-ventas-importe { text-align: right; font-variant-numeric: tabular-nums; }
+
+@page libro-ventas { size: A4 landscape; margin: 9mm; }
+@media print {
+  body:has(.libro-ventas-impreso) .app-backdrop > :not(main),
+  .libro-ventas-controles { display: none !important; }
+  body:has(.libro-ventas-impreso) .app-backdrop { display: block; background: white; min-height: 0; }
+  body:has(.libro-ventas-impreso) main { max-width: none; margin: 0; padding: 0; }
+  .libro-ventas-impreso { page: libro-ventas; padding: 0; border: 0; color: black; }
+  .libro-ventas-scroll { overflow: visible; }
+  .libro-ventas-tabla { min-width: 0; }
+  .libro-ventas-impreso table { font-size: 8pt; }
+  .libro-ventas-impreso th, .libro-ventas-impreso td { padding: 2pt; }
+  .libro-ventas-tabla tr, .libro-ventas-resumen { break-inside: avoid; }
+  .libro-ventas-tabla tfoot { display: table-row-group; }
+}

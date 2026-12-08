@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
+import { Field } from '../ui/Field'
 import { ShieldIcon } from '../ui/Icons'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
 import { OtpInput } from './OtpInput'
@@ -70,7 +71,7 @@ export function LoginScreen() {
     try {
       await login(email, password)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible iniciar sesión.')
+      setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión.')
     } finally {
       setBusy(false)
     }
@@ -85,7 +86,7 @@ export function LoginScreen() {
       setSent(true)
       setNotice(res.message)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible enviar el código.')
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el código.')
     } finally {
       setBusy(false)
     }
@@ -113,7 +114,7 @@ export function LoginScreen() {
       setSent(true)
       setNotice(res.message)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible enviar el código.')
+      setError(err instanceof Error ? err.message : 'No se pudo enviar el código.')
     } finally {
       setBusy(false)
     }
@@ -128,7 +129,7 @@ export function LoginScreen() {
       changeView('login')
       setNotice('Contraseña actualizada. Ya puedes iniciar sesión.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No fue posible cambiar la contraseña.')
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.')
     } finally {
       setBusy(false)
     }
@@ -143,18 +144,18 @@ export function LoginScreen() {
           </span>
           <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
           <p className="mt-1 max-w-[320px] text-[12px] leading-relaxed text-slate">
-            Inicia sesión para cargar, guardar y consultar tus documentos tributarios electrónicos.
+            Accede para registrar DTE, gestionar cobros y consultar reportes.
           </p>
         </div>
 
         <div className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]">
           {sessionNotice ? (
-            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-[11.5px] leading-relaxed text-sky">
+            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
               <p>{sessionNotice}</p>
               <button
                 type="button"
                 onClick={clearNotice}
-                className="shrink-0 text-sky/70 hover:text-sky"
+                className="shrink-0 text-link hover:text-link/80"
                 aria-label="Cerrar aviso"
               >
                 ✕
@@ -187,7 +188,7 @@ export function LoginScreen() {
 
               {method === 'password' ? (
                 <form onSubmit={submitPassword} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="login-email">
+                  <Field label="Correo electrónico" htmlFor="login-email" labelStyle="plain">
                     <input
                       id="login-email"
                       className={inputClass}
@@ -198,7 +199,7 @@ export function LoginScreen() {
                       required
                     />
                   </Field>
-                  <Field label="Contraseña" htmlFor="login-password">
+                  <Field label="Contraseña" htmlFor="login-password" labelStyle="plain">
                     <input
                       id="login-password"
                       className={inputClass}
@@ -213,14 +214,14 @@ export function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
                 </form>
               ) : !sent ? (
                 <form onSubmit={requestLoginOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="otp-email">
+                  <Field label="Correo electrónico" htmlFor="otp-email" labelStyle="plain">
                     <input
                       id="otp-email"
                       className={inputClass}
@@ -231,27 +232,27 @@ export function LoginScreen() {
                       required
                     />
                   </Field>
-                  <Field label="CAPTCHA">
-                    <CaptchaBox value={captcha} onChange={setCaptcha} disabled={busy} />
+                  <Field label="CAPTCHA" htmlFor="otp-captcha" labelStyle="plain">
+                    <CaptchaBox inputId="otp-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
                   </Field>
                   <SubmitButton busy={busy} idle="Enviar código" />
                   <button
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Olvidé mi contraseña
                   </button>
                 </form>
               ) : (
                 <form onSubmit={submitOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico">
-                    <input className={inputClass} value={email} readOnly />
+                  <Field label="Correo electrónico" htmlFor="otp-email-readonly" labelStyle="plain">
+                    <input id="otp-email-readonly" className={inputClass} value={email} readOnly />
                   </Field>
-                  <Field label="Código de 8 dígitos">
-                    <OtpInput value={otp} onChange={setOtp} disabled={busy} />
+                  <Field label="Código de 8 dígitos" htmlFor="otp-codigo" labelStyle="plain">
+                    <OtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
                   </Field>
-                  <p className="text-center text-[11px] text-slate">
+                  <p className="text-center text-xs text-slate">
                     Vence en <span className="font-medium text-navy">{mmss}</span>
                   </p>
                   <SubmitButton busy={busy} idle="Ingresar" />
@@ -263,7 +264,7 @@ export function LoginScreen() {
                       setCaptcha(EMPTY_CAPTCHA)
                       resetFeedback()
                     }}
-                    className="text-center text-[11.5px] text-sky hover:underline"
+                    className="text-center text-xs text-link hover:underline"
                   >
                     Reenviar código
                   </button>
@@ -275,7 +276,7 @@ export function LoginScreen() {
               <p className="text-[12px] text-slate">
                 Recupera tu contraseña con un código enviado a tu correo.
               </p>
-              <Field label="Correo electrónico" htmlFor="recovery-email">
+              <Field label="Correo electrónico" htmlFor="recovery-email" labelStyle="plain">
                 <input
                   id="recovery-email"
                   className={inputClass}
@@ -286,67 +287,57 @@ export function LoginScreen() {
                   required
                 />
               </Field>
-              <Field label="CAPTCHA">
-                <CaptchaBox value={captcha} onChange={setCaptcha} disabled={busy} />
+              <Field label="CAPTCHA" htmlFor="recovery-captcha" labelStyle="plain">
+                <CaptchaBox inputId="recovery-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
               </Field>
               <SubmitButton busy={busy} idle="Enviar código" />
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-sky hover:underline"
+                className="text-center text-xs text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
             </form>
           ) : (
             <form onSubmit={submitReset} className="flex flex-col gap-4">
-              <Field label="Código de 8 dígitos">
-                <OtpInput value={otp} onChange={setOtp} disabled={busy} />
+              <Field label="Código de 8 dígitos" htmlFor="recovery-otp" labelStyle="plain">
+                <OtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
               </Field>
-              <Field label="Nueva contraseña" htmlFor="recovery-password">
+              <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain"
+                hint="Mínimo 8 caracteres, con mayúscula, minúscula y número.">
                 <input
                   id="recovery-password"
                   className={inputClass}
                   type="password"
-                  placeholder="Mínimo 8 caracteres, mayúscula, minúscula y número"
+                  placeholder="Mínimo 8 caracteres"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                 />
               </Field>
-              <p className="text-center text-[11px] text-slate">
+              <p className="text-center text-xs text-slate">
                 Vence en <span className="font-medium text-navy">{mmss}</span>
               </p>
               <SubmitButton busy={busy} idle="Restablecer contraseña" />
               <button
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-[11.5px] text-sky hover:underline"
+                className="text-center text-xs text-link hover:underline"
               >
                 Volver al inicio de sesión
               </button>
             </form>
           )}
 
-          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11.5px] text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-[11.5px] text-sky">{notice}</p> : null}
+          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
+          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
         </div>
 
-        <p className="mt-5 text-center text-[11px] text-slate-soft">
+        <p className="mt-5 text-center text-xs text-slate">
           El Salvador · Facturación electrónica · Acceso restringido
         </p>
       </div>
-    </div>
-  )
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-[11px] font-medium text-slate" htmlFor={htmlFor}>
-        {label}
-      </label>
-      {children}
     </div>
   )
 }

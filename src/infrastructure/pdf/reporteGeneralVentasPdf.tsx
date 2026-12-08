@@ -6,33 +6,33 @@ const navy = '#0F2F63'
 const slate = '#43556C'
 const line = '#DDE6F1'
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 40, paddingTop: 68, paddingBottom: 50, fontFamily: 'Helvetica', fontSize: 9, color: '#17283E' },
-  header: { position: 'absolute', left: 40, right: 40, top: 28, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: line, paddingBottom: 9 },
-  brand: { fontFamily: 'Helvetica-Bold', fontSize: 12, color: navy },
+  page: { paddingHorizontal: 40, paddingTop: 50, paddingBottom: 46, fontFamily: 'Helvetica', fontSize: 8.5, color: '#17283E' },
+  header: { position: 'absolute', left: 40, right: 40, top: 22, flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: line, paddingBottom: 6 },
+  brand: { fontFamily: 'Helvetica-Bold', fontSize: 10, color: navy },
   cut: { color: slate },
-  title: { fontFamily: 'Helvetica-Bold', fontSize: 22, color: navy, marginBottom: 5 },
-  period: { fontFamily: 'Helvetica-Bold', fontSize: 11, color: navy, marginBottom: 9 },
-  filters: { marginBottom: 7, fontSize: 8.5, lineHeight: 1.35, color: slate },
-  section: { marginTop: 9, marginBottom: 5, fontSize: 12, fontFamily: 'Helvetica-Bold', color: navy },
-  group: { marginTop: 8, paddingVertical: 4, paddingHorizontal: 5, fontSize: 10, fontFamily: 'Helvetica-Bold', color: navy },
+  title: { fontFamily: 'Helvetica-Bold', fontSize: 17, color: navy, marginBottom: 2 },
+  period: { fontFamily: 'Helvetica-Bold', fontSize: 9.5, color: navy, marginBottom: 4 },
+  filters: { marginBottom: 4, fontSize: 8, lineHeight: 1.3, color: slate },
+  section: { marginTop: 6, marginBottom: 3, fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: navy },
+  group: { marginTop: 6, paddingVertical: 3, paddingHorizontal: 5, fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: navy },
   sales: { backgroundColor: '#EAF2FB' },
   balance: { backgroundColor: '#E1F2EF' },
   tax: { backgroundColor: '#EFF1F5' },
-  balanceLayout: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 3 },
+  balanceLayout: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 2 },
   ledger: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  breakdown: { width: 183, backgroundColor: '#E1F2EF', padding: 6 },
-  breakdownTitle: { fontFamily: 'Helvetica-Bold', color: navy, marginBottom: 4 },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 2, fontSize: 8 },
-  issuer: { backgroundColor: navy, color: '#FFFFFF', padding: 7, fontSize: 12, fontFamily: 'Helvetica-Bold' },
-  note: { fontSize: 8, lineHeight: 1.35, color: slate, marginTop: 5 },
-  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: line, paddingVertical: 3, paddingHorizontal: 7 },
+  breakdown: { width: 183, backgroundColor: '#E1F2EF', padding: 5 },
+  breakdownTitle: { fontFamily: 'Helvetica-Bold', color: navy, marginBottom: 3 },
+  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 1.5, fontSize: 8 },
+  issuer: { backgroundColor: navy, color: '#FFFFFF', padding: 5, fontSize: 10.5, fontFamily: 'Helvetica-Bold' },
+  note: { fontSize: 8, lineHeight: 1.3, color: slate, marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: line, paddingVertical: 2.5, paddingHorizontal: 7 },
   highlight: { backgroundColor: '#EAF2FB', color: navy, fontFamily: 'Helvetica-Bold' },
   stripe: { backgroundColor: '#F5F8FC' },
   metric: { flexGrow: 1, flexShrink: 1, flexBasis: 0, paddingRight: 6 },
   amount: { width: 100, textAlign: 'right' },
   rank: { width: 26 },
   count: { width: 42, textAlign: 'right' },
-  footer: { position: 'absolute', bottom: 24, left: 40, right: 40, borderTopWidth: 1, borderTopColor: line, paddingTop: 8, color: slate, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8 },
+  footer: { position: 'absolute', bottom: 22, left: 40, right: 40, borderTopWidth: 1, borderTopColor: line, paddingTop: 6, color: slate, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8 },
 })
 
 const fecha = (iso: string) => iso.split('-').reverse().join('/')
@@ -69,12 +69,10 @@ export function generarReporteGeneralPdf(reporte: ReporteGeneralVentas): Promise
 function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas, salto: boolean) {
   const importe = (valor: number | null) => valor == null ? 'No disponible'
     : `${grupo.moneda === 'USD' ? '$' : `${grupo.moneda} `}${money(valor)}`
-  const desglose = grupo.desgloseSaldo
   const componentesSaldo = [
-    ['Base sin IVA', desglose.baseSinIva],
-    ['IVA del saldo', desglose.iva],
-    ...(desglose.otrosImportes !== 0 ? [['Otros importes y ajustes', desglose.otrosImportes] as const] : []),
-    ...(desglose.sinDesglose !== 0 ? [['Saldo sin desglose', desglose.sinDesglose] as const] : []),
+    ['Antes de retenciones', grupo.saldoAntesDeRetenciones],
+    ['Menos retenciones', grupo.rentaRetenidaItems],
+    ['Saldo pendiente', grupo.saldoAlCorte],
   ] as const
   const bloques = [
     {
@@ -90,19 +88,17 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
       filas: [
         ['Venta total consultada', grupo.totalPagarDte],
         ['Menos cobros registrados', grupo.cobradoAlCorte],
-        ['Menos retenciones aplicadas', grupo.rentaRetenidaItems],
         ['Menos notas de crédito aplicadas', grupo.notasAplicadasAlSaldo],
-        ['Saldo pendiente', grupo.saldoAlCorte, true],
       ],
     },
     {
       titulo: 'Impuestos y retenciones', estilo: styles.tax, nota: reporte.alcanceFiscal, incluyeDesglose: false,
       filas: [
+        ['Venta total consultada (con IVA)', grupo.totalPagarDte],
         ['IVA de ventas', grupo.ivaVentas],
         ['IVA de notas de crédito', grupo.ivaNotas],
         ['IVA por pagar estimado', grupo.ivaPorPagar, true],
         ['Renta retenida en ítems', grupo.rentaRetenidaItems],
-        ['Renta retenida según los DTE', grupo.rentaRetenidaDte],
       ],
     },
   ] as const
@@ -127,13 +123,12 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
               ))}
             </View>
             {incluyeDesglose ? <View style={styles.breakdown}>
-              <Text style={styles.breakdownTitle}>Composición del saldo pendiente</Text>
+              <Text style={styles.breakdownTitle}>Cálculo del saldo pendiente</Text>
               {componentesSaldo.map(([etiqueta, valor]) => (
                 <View key={etiqueta} style={styles.breakdownRow}>
-                  <Text>{etiqueta}</Text><Text>{importe(valor)}</Text>
+                  <Text>{etiqueta}</Text><Text style={etiqueta === 'Saldo pendiente' ? styles.breakdownTitle : {}}>{importe(valor)}</Text>
                 </View>
               ))}
-              {desglose.nota ? <Text style={styles.note}>{desglose.nota}</Text> : null}
             </View> : null}
           </View>
         </View>
@@ -142,12 +137,12 @@ function seccionEmisor(grupo: GrupoReporteGeneral, reporte: ReporteGeneralVentas
         Datos incompletos en DTE · Sin base de venta {grupo.dteSinBase} · Sin IVA verificable {grupo.dteSinIva}.
       </Text> : null}
       <View wrap={false}>
-        <Text style={styles.section}>Clientes con más compras netas sin IVA</Text>
-        {grupo.clientes.length === 0 ? <Text style={styles.note}>Sin clientes con compras netas positivas y base verificable.</Text> : (
+        <Text style={styles.section}>Ventas netas sin IVA por cliente</Text>
+        {grupo.clientes.length === 0 ? <Text style={styles.note}>No hay ventas netas positivas con base verificable para mostrar.</Text> : (
           <>
             <View style={[styles.row, styles.highlight]}>
               <Text style={styles.rank}>N.º</Text><Text style={styles.metric}>Cliente</Text>
-              <Text style={styles.count}>Ventas</Text><Text style={styles.amount}>Compras netas sin IVA</Text>
+              <Text style={styles.count}>Ventas</Text><Text style={styles.amount}>Venta Neta sin IVA</Text>
             </View>
             {grupo.clientes.map((cliente, indice) => (
               <View key={indice} style={indice % 2 === 0 ? styles.row : [styles.row, styles.stripe]}>

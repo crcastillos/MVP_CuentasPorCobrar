@@ -16,6 +16,7 @@ export interface DocumentListItem extends PaymentTermsFields {
   receptorNit: string | null
   totalPagar: number
   saldoPendiente?: number | null
+  retencionAplicada?: number | null
   moneda?: string | null
   montoTotalOperacion: number
   estado: string
@@ -65,6 +66,21 @@ export function listDocuments(query: DocumentListQuery = {}, signal?: AbortSigna
 
 export function getDocumentJson(id: number, signal?: AbortSignal): Promise<unknown> {
   return apiFetch<unknown>(`/api/dte/${id}/json`, {}, signal)
+}
+
+export interface ExistenciasDocumentos {
+  existentes: string[]
+}
+
+/**
+ * Consulta cuáles códigos de generación ya están almacenados en el servidor.
+ * Permite ocultar la acción de guardar antes de intentar la carga.
+ */
+export function checkDocumentsExist(codigosGeneracion: string[], signal?: AbortSignal): Promise<ExistenciasDocumentos> {
+  return apiFetch<ExistenciasDocumentos>('/api/dte/existencias', {
+    method: 'POST',
+    body: JSON.stringify({ codigosGeneracion }),
+  }, signal)
 }
 
 export interface DocumentoGuardado {

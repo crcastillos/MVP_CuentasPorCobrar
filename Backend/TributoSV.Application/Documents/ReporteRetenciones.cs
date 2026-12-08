@@ -5,21 +5,15 @@ using Microsoft.EntityFrameworkCore;
 namespace TributoSV.Application.Documents;
 
 public sealed record RetencionReporteDto(long DocumentoId, string NumeroControl, string TipoDte, DateOnly FechaEmision,
-    string Cliente, string? Nit, string? Nrc, string Moneda, decimal DeclaradaDte, decimal PorItems)
-{
-    public decimal TotalRetenido => DeclaradaDte + PorItems;
-}
+    string CodigoGeneracion, string? SelloRecibido, string Cliente, string? Nit, string? Nrc, string Moneda, decimal Retencion);
 
-public sealed record TotalRetencionReporteDto(string Moneda, decimal DeclaradaDte, decimal PorItems)
-{
-    public decimal TotalRetenido => DeclaradaDte + PorItems;
-}
+public sealed record TotalRetencionReporteDto(string Moneda, decimal TotalRetenido);
 
 public sealed record ReporteRetencionesDto(FiltrosReporteGeneral Filtros, DateOnly FechaCorte,
     IReadOnlyList<RetencionReporteDto> Documentos, IReadOnlyList<TotalRetencionReporteDto> Totales, string Version = "")
 {
     public string Ambiente => Filtros.Ambiente == "01" ? "Producción" : "Pruebas";
-    public string Alcance => "El período corresponde a la fecha de emisión del DTE. El reporte suma la renta declarada en el DTE y la retención por ítems vigente al corte.";
+    public string Alcance => "El período corresponde a la fecha de emisión del DTE. El reporte suma la retención registrada por ítems vigente al corte.";
 }
 
 public sealed partial class CuentasPorCobrarService
@@ -30,13 +24,13 @@ public sealed partial class CuentasPorCobrarService
             .Where(d => d.TipoDte == "01" || d.TipoDte == "03")
             .Select(d => new
             {
-                d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision, Moneda = d.TipoMoneda ?? "USD", d.JsonOriginal,
+                d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision, d.CodigoGeneracion, d.SelloRecibido,
+                Moneda = d.TipoMoneda ?? "USD", d.JsonOriginal,
                 Cliente = d.Receptor.Nombre,
-                DeclaradaDte = d.ReteRenta > 0m ? d.ReteRenta.Value : 0m,
-                PorItems = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
+                Retencion = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
                     .SelectMany(r => r.Items).Sum(i => i.Importe),
             })
-            .Where(d => d.PorItems > 0m || d.DeclaradaDte > 0m)
+            .Where(d => d.Retencion > 0m)
             .OrderBy(d => d.Moneda).ThenBy(d => d.FechaEmision).ThenBy(d => d.Id);
 
         var documentos = new List<RetencionReporteDto>();
@@ -45,7 +39,11 @@ public sealed partial class CuentasPorCobrarService
         {
             // El registro y NIT deben corresponder al receptor tal como figura en cada DTE.
             using var original = JsonDocument.Parse(d.JsonOriginal);
-            var receptor = original.RootElement.TryGetProperty("receptor", out var valor) ? valor : default;
+            var raiz = original.RootElement;
+            var receptor = raiz.TryGetProperty("receptor", out var valor) ? valor : default;
+            var identificacion = raiz.TryGetProperty("identificacion", out var identificacionDte) ? identificacionDte : default;
+            var codigoGeneracion = TextoReceptor(identificacion, "codigoGeneracion") ?? d.CodigoGeneracion;
+            var selloRecibido = d.SelloRecibido ?? TextoReceptor(raiz, "selloRecibido");
             var cliente = TextoReceptor(receptor, "nombre") ?? d.Cliente;
             var documentoCliente = TextoReceptor(receptor, "numDocumento");
             var nit = TextoReceptor(receptor, "nit");
@@ -56,13 +54,13 @@ public sealed partial class CuentasPorCobrarService
                 && !CoincideDocumento(filtroIdentificacion, nit) && !CoincideDocumento(filtroIdentificacion, nrc)
                 && !CoincideDocumento(filtroIdentificacion, documentoCliente))
                 continue;
-            documentos.Add(new(d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision, cliente, nit, nrc,
-                d.Moneda, d.DeclaradaDte, d.PorItems));
+            documentos.Add(new(d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision,
+                codigoGeneracion, selloRecibido, cliente, nit, nrc, d.Moneda, d.Retencion));
         }
 
         var totales = documentos.GroupBy(d => d.Moneda).Select(g => new TotalRetencionReporteDto(
-            g.Key, g.Sum(d => d.DeclaradaDte), g.Sum(d => d.PorItems))).ToList();
-        if (totales.Count == 0) totales.Add(new("USD", 0m, 0m));
+            g.Key, g.Sum(d => d.Retencion))).ToList();
+        if (totales.Count == 0) totales.Add(new("USD", 0m));
         var fechaCorte = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));
         var reporte = new ReporteRetencionesDto(filtros, fechaCorte, documentos, totales);
         return reporte with { Version = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(reporte, Json))) };

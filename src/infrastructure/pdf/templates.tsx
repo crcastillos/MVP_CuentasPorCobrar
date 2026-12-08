@@ -2,7 +2,7 @@ import type { DteCuerpoItem, DteDocument } from '../../domain/documents/dte'
 import { decimals, money, orDash } from '../../shared/format'
 import { nombreUnidadMedida } from '../catalogs/dteLabels'
 import type { TableColumn, TotalsRow } from './shared/GridTable'
-import { FiscalDocument, toTotalsRows, type FiscalDocumentProps } from './FiscalDocument'
+import { FiscalDocument, toTotalsRows, type DtePdfVariant, type FiscalDocumentProps } from './FiscalDocument'
 
 type TotalsSpec = { labelWidth: number; wideLabelWidth: number; valueWidths: number[] }
 
@@ -63,7 +63,7 @@ const columns03v3: TableColumn[] = [
   { key: 'gravada', label: 'Ventas\nGravadas', width: 40, align: 'right' },
 ]
 
-export function ComprobanteCreditoFiscalV3({ document, qrDataUrl }: { document: DteDocument; qrDataUrl: string }) {
+export function ComprobanteCreditoFiscalV3({ document, qrDataUrl, variant }: { document: DteDocument; qrDataUrl: string; variant?: DtePdfVariant }) {
   const resumen = document.resumen
   const spec: TotalsSpec = { labelWidth: 160, wideLabelWidth: 240, valueWidths: [40, 40, 40] }
 
@@ -89,6 +89,7 @@ export function ComprobanteCreditoFiscalV3({ document, qrDataUrl }: { document: 
     <FiscalDocument
       document={document}
       qrDataUrl={qrDataUrl}
+      layout={variant}
       title="COMPROBANTE DE CRÉDITO FISCAL"
       headerVariant="classic"
       party={{
@@ -151,7 +152,7 @@ const columns03v4: TableColumn[] = [
   { key: 'gravada', label: 'Ventas\nGravadas', width: 50, align: 'right' },
 ]
 
-export function ComprobanteCreditoFiscalV4({ document, qrDataUrl }: { document: DteDocument; qrDataUrl: string }) {
+export function ComprobanteCreditoFiscalV4({ document, qrDataUrl, variant }: { document: DteDocument; qrDataUrl: string; variant?: DtePdfVariant }) {
   const resumen = document.resumen
   const spec: TotalsSpec = { labelWidth: 91, wideLabelWidth: 175, valueWidths: [40, 44, 50] }
 
@@ -177,6 +178,7 @@ export function ComprobanteCreditoFiscalV4({ document, qrDataUrl }: { document: 
     <FiscalDocument
       document={document}
       qrDataUrl={qrDataUrl}
+      layout={variant}
       title="COMPROBANTE DE CRÉDITO FISCAL"
       headerVariant="compact"
       party={{
@@ -243,7 +245,7 @@ const columns01: TableColumn[] = [
   { key: 'gravada', label: 'Ventas Gravadas', width: 55, align: 'right' },
 ]
 
-export function FacturaV2({ document, qrDataUrl }: { document: DteDocument; qrDataUrl: string }) {
+export function FacturaV2({ document, qrDataUrl, variant }: { document: DteDocument; qrDataUrl: string; variant?: DtePdfVariant }) {
   const resumen = document.resumen
   const spec: TotalsSpec = { labelWidth: 85, wideLabelWidth: 185, valueWidths: [50, 50, 55] }
 
@@ -267,6 +269,7 @@ export function FacturaV2({ document, qrDataUrl }: { document: DteDocument; qrDa
     <FiscalDocument
       document={document}
       qrDataUrl={qrDataUrl}
+      layout={variant}
       title="FACTURA"
       headerVariant="classic"
       party={{
@@ -337,7 +340,7 @@ const columns05: TableColumn[] = [
   { key: 'gravada', label: 'Ventas\nGravadas', width: 35, align: 'right' },
 ]
 
-export function NotaCreditoV4({ document, qrDataUrl }: { document: DteDocument; qrDataUrl: string }) {
+export function NotaCreditoV4({ document, qrDataUrl, variant }: { document: DteDocument; qrDataUrl: string; variant?: DtePdfVariant }) {
   const resumen = document.resumen
   const spec: TotalsSpec = { labelWidth: 73, wideLabelWidth: 178, valueWidths: [35, 35, 35, 35] }
 
@@ -360,6 +363,7 @@ export function NotaCreditoV4({ document, qrDataUrl }: { document: DteDocument; 
     <FiscalDocument
       document={document}
       qrDataUrl={qrDataUrl}
+      layout={variant}
       title="NOTA DE CRÉDITO"
       headerVariant="compact"
       party={{

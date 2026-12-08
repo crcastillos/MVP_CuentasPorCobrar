@@ -1,57 +1,27 @@
 import { Document, View } from '@react-pdf/renderer'
 import type { ReactNode } from 'react'
-import type { DteCuerpoItem, DteDocument } from '../../domain/documents/dte'
+import { orDash } from '../../shared/format'
 import { DocumentHeader } from './shared/DocumentHeader'
-import { FiscalFooter, ResponsablesBox, type FooterLayout } from './shared/Footer'
+import { FiscalFooter, ResponsablesBox } from './shared/Footer'
 import { PageShell } from './shared/PageShell'
-import { emisorFields, PartySection, receptorFields } from './shared/PartySection'
-import { OtherDocsSection, RelatedDocsSection, TercerosSection, type OtherDocumentRow } from './shared/Sections'
-import { GridTable, TotalsTable, type TableColumn, type TotalsRow } from './shared/GridTable'
-import { documentoIdentificacion, orDash } from '../../shared/format'
-import { nombreTipoEstablecimiento, TIPO_DTE_LABELS } from '../catalogs/dteLabels'
+import { PartySection } from './shared/PartySection'
+import { OtherDocsSection, RelatedDocsSection, TercerosSection } from './shared/Sections'
+import { GridTable, TotalsTable, type TotalsRow } from './shared/GridTable'
+import { InstitutionalDocument } from './InstitutionalDocument'
+import {
+  buildOtros, buildPartyFields, buildRelacionados, type FiscalDocumentProps, type SectionName,
+} from './fiscalModel'
 
-export type SectionName = 'terceros' | 'relacionados' | 'otros'
+export type { DtePdfVariant, FiscalDocumentProps, ItemsConfig, SectionName } from './fiscalModel'
 
-export interface ItemsConfig {
-  columns: TableColumn[]
-  headerHeight: number
-  minRowHeight: number
-  headerSize: number
-  cellPaddingY?: number
-  map: (item: DteCuerpoItem) => Record<string, string>
+/** Selecciona la distribución de la representación gráfica. */
+export function FiscalDocument(props: FiscalDocumentProps) {
+  return props.layout === 'institucional'
+    ? <InstitutionalDocument {...props} />
+    : <StandardFiscalDocument {...props} />
 }
 
-export interface FiscalDocumentProps {
-  document: DteDocument
-  qrDataUrl: string
-  title: string
-  headerVariant: 'classic' | 'compact'
-  party: {
-    nombreLabel: string
-    nitLabel: string
-    telefonoLabel: string
-    establecimientoLabel?: string
-    emisorMinHeight: number
-    receptorMinHeight: number
-  }
-  order: SectionName[]
-  tercerosTitle: string
-  tercerosNombreLabel: string
-  tercerosTwoLines?: boolean
-  showOtros: boolean
-  items: ItemsConfig
-  buildTotals: (document: DteDocument) => TotalsRow[]
-  footer: FooterLayout
-  condicionLabel: (code?: number) => string
-  observaciones: string
-  showResponsables?: boolean
-  gaps?: Partial<Record<SectionName | 'items', number>>
-  tercerosTitleGap?: number
-  totalsMarginTop?: number
-  tableGap?: number
-}
-
-export function FiscalDocument({
+function StandardFiscalDocument({
   document,
   qrDataUrl,
   title,
@@ -73,30 +43,10 @@ export function FiscalDocument({
   totalsMarginTop = 0,
   tableGap,
 }: FiscalDocumentProps) {
-  const { identificacion, emisor, receptor, resumen } = document
-  const documento = documentoIdentificacion(receptor)
-
-  const emisorParty = emisorFields(
-    emisor,
-    { nombre: party.nombreLabel, nit: party.nitLabel, establecimiento: party.establecimientoLabel },
-    nombreTipoEstablecimiento(emisor.tipoEstablecimiento),
-  )
-  const receptorParty = receptorFields(receptor, {
-    nombreLabel: party.nombreLabel,
-    telefonoLabel: party.telefonoLabel,
-    documento: receptor.nit ? null : documento,
-  })
-
-  const relacionados = (document.documentoRelacionado ?? []).map((related) => ({
-    tipo: TIPO_DTE_LABELS[related.tipoDocumento]?.nombre ?? related.tipoDocumento,
-    numero: related.numeroDocumento,
-    fecha: related.fechaEmision,
-  }))
-
-  const otros: OtherDocumentRow[] = (document.otrosDocumentos ?? []).map((other) => ({
-    identificacion: orDash(other.descDocumento),
-    descripcion: orDash(other.detalleDocumento),
-  }))
+  const { identificacion, emisor, resumen } = document
+  const { emisor: emisorParty, receptor: receptorParty } = buildPartyFields(document, party)
+  const relacionados = buildRelacionados(document)
+  const otros = buildOtros(document)
 
   const itemRows = document.cuerpoDocumento.map((item) => items.map(item))
 

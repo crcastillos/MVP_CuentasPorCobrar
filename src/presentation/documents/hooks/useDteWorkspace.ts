@@ -34,10 +34,14 @@ export function useDteWorkspace() {
         const validos = nuevos.filter((entry) => entry.document).length
         const invalidos = nuevos.length - validos
         const partes: string[] = []
-        if (validos) partes.push(`${validos} ${validos === 1 ? 'documento válido' : 'documentos válidos'}`)
-        if (invalidos) partes.push(`${invalidos} con observaciones`)
-        if (descartados.length) partes.push(`${descartados.length} descartado(s) por no ser JSON`)
-        setNotice(partes.length ? `Se procesaron ${partes.join(' · ')}.` : 'No se encontraron archivos JSON.')
+        if (validos) partes.push(`${validos} ${validos === 1 ? 'archivo válido' : 'archivos válidos'}`)
+        if (invalidos) partes.push(`${invalidos} con errores de validación`)
+        if (descartados.length) {
+          partes.push(
+            `${descartados.length} ${descartados.length === 1 ? 'no es JSON y se omitió' : 'no son JSON y se omitieron'}`,
+          )
+        }
+        setNotice(partes.length ? `Se leyeron ${partes.join(' · ')}.` : 'No se encontraron archivos JSON.')
       } finally {
         setIsReading(false)
       }

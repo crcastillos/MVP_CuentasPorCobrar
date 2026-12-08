@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TributoSV.Application.Common.Interfaces;
+using TributoSV.Infrastructure.Identity;
 using TributoSV.Application.Documents;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = RequisitoAccesoCuenta.Cartera)]
 [Route("api/dte/{id:long}")]
 public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, ICurrentUserService usuario) : ControllerBase
 {
@@ -39,6 +40,10 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
     [HttpPost("retencion/previsualizacion")]
     public Task<RetencionConsultaDto> Previsualizar(long id, PrevisualizarRetencionRequest request, CancellationToken ct)
         => service.RetencionAsync(id, UsuarioId, request.ItemIds, ct);
+
+    [HttpPost("retencion")]
+    public Task<ResultadoFinancieroDto> RegistrarRetencion(long id, MutacionRetencionRequest request, CancellationToken ct)
+        => service.RegistrarRetencionAsync(id, UsuarioId, request, ct);
 
     [HttpPut("retencion")]
     public Task<ResultadoFinancieroDto> CorregirRetencion(long id, MutacionRetencionRequest request, CancellationToken ct)

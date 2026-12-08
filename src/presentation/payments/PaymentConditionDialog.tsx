@@ -179,10 +179,10 @@ export function PaymentConditionDialog({
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-line bg-[#f8fbff] px-3 py-2.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">Documento</p>
-          <p className="mt-0.5 truncate font-mono text-[11.5px] text-ink">{documentLabel ?? fileName ?? '—'}</p>
-          <p className="mt-1 text-[11.5px] text-slate">
+        <div className="rounded-lg border border-line bg-surface-soft px-3 py-2.5">
+          <p className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Documento</p>
+          <p className="mt-0.5 truncate font-mono text-xs text-ink">{documentLabel ?? fileName ?? '—'}</p>
+          <p className="mt-1 text-xs text-slate">
             Fecha de emisión: <span className="font-medium text-navy">{formatIsoDateLong(fechaEmision)}</span>
           </p>
         </div>
@@ -199,7 +199,7 @@ export function PaymentConditionDialog({
         {condicion === 'CREDITO' ? (
           <div className="space-y-3">
             <fieldset className="min-w-0" disabled={saving}>
-              <legend className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">
+              <legend className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
                 ¿Cómo defines el vencimiento?
               </legend>
               <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
@@ -223,7 +223,7 @@ export function PaymentConditionDialog({
                       />
                       <span className="min-w-0">
                         <span className="block text-[12px] font-medium text-navy">{option.label}</span>
-                        <span className="mt-0.5 block text-[10.5px] leading-snug text-slate">{option.description}</span>
+                        <span className="mt-0.5 block text-xs leading-snug text-slate">{option.description}</span>
                       </span>
                     </label>
                   )
@@ -289,16 +289,15 @@ export function PaymentConditionDialog({
         ) : null}
 
         {condicion === 'CONTADO' ? (
-          <p className="rounded-lg border border-line bg-white px-3 py-2 text-[11px] leading-relaxed text-slate">
-            El pago de contado solo registra la condición del documento. El registro efectivo de pagos se habilitará en una
-            etapa posterior.
+          <p className="rounded-lg border border-line bg-white px-3 py-2 text-xs leading-relaxed text-slate">
+            El pago de contado registra la condición del documento. Los cobros se registran después, desde Cuenta por cobrar.
           </p>
         ) : null}
 
         {emisionError ? (
           <div
             role="alert"
-            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[11.5px] leading-relaxed text-danger"
+            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{emisionError}</p>
@@ -308,7 +307,7 @@ export function PaymentConditionDialog({
         {serverError ? (
           <div
             role="alert"
-            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-[11.5px] leading-relaxed text-danger"
+            className="flex gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-xs leading-relaxed text-danger"
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{serverError}</p>

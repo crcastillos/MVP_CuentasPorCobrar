@@ -5,6 +5,7 @@ import {
   type Cobro, type FormaCobro, type GuardarCobro, type ResumenFinanciero, type ResultadoFinanciero,
 } from '../../infrastructure/http/cobros'
 import { Button } from '../ui/Button'
+import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { RetencionCampos } from './RetencionCampos'
@@ -35,6 +36,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
   const [desfase, setDesfase] = useState<number | undefined>(inicial.desfase)
   const [formaId, setFormaId] = useState(cobro?.formaPagoId ?? 0)
   const [banco, setBanco] = useState(cobro?.institucionBancariaId ?? 0)
+  const [cuentaOrigen, setCuentaOrigen] = useState(cobro?.cuentaOrigen ?? '')
   const [importe, setImporte] = useState(cobro ? String(cobro.importe) : '')
   const [referencia, setReferencia] = useState(cobro?.referencia ?? '')
   const [otro, setOtro] = useState(cobro?.otroMedio ?? '')
@@ -55,6 +57,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
   const formaOriginal: FormaCobro | undefined = cobro ? {
     id: cobro.formaPagoId, codigo: cobro.formaCodigo, nombre: cobro.formaNombre, activo: cobro.formaActiva,
     banco: cobro.banco, referenciaObligatoria: cobro.referenciaObligatoria, otroMedioObligatorio: cobro.otroMedioObligatorio,
+    cuentaOrigenObligatoria: cobro.cuentaOrigenObligatoria,
   } : undefined
   const forma = formas.find((item) => item.id === formaId) ?? (formaOriginal?.id === formaId ? formaOriginal : undefined)
   const bancos = catalogos.data?.bancos ?? []
@@ -80,11 +83,15 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
     setError(null)
     const desfaseValido = opcionesDesfase.length === 1 ? opcionesDesfase[0] : desfase
     if (desfaseValido === undefined || !opcionesDesfase.includes(desfaseValido)) {
-      setError('Elige una hora válida y confirma su desfase.')
+      setError('La hora no es válida para la zona de la venta. Selecciona una hora y su desfase UTC.')
       return
     }
     if (!forma || !Number.isFinite(importeNumero) || importeNumero <= 0 || importeNumero > maximo) {
-      setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'Indica un importe positivo dentro del saldo disponible.')
+      setError(maximo <= 0 ? 'La retención debe dejar saldo para un cobro positivo.' : 'El importe debe ser mayor que 0 y no superar el saldo disponible.')
+      return
+    }
+    if (forma.cuentaOrigenObligatoria && !cuentaOrigen.trim()) {
+      setError('Escribe la cuenta de origen de la transferencia.')
       return
     }
     if (selecciona && retencionNueva <= 0) {
@@ -109,8 +116,8 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
         cobro ? 'Guardar cambios' : 'Registrar cobro')) return
 
       const data: GuardarCobro = {
-        formaPagoId: formaId, institucionBancariaId: banco || null, importe: importeNumero,
-        fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
+        formaPagoId: formaId, institucionBancariaId: banco || null, cuentaOrigen: cuentaOrigen.trim() || null,
+        importe: importeNumero, fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
         referencia: referencia.trim() || null, otroMedio: otro.trim() || null, comentario: comentario.trim() || null,
         retencion: selecciona ? seleccion : null,
       }
@@ -133,12 +140,12 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
       </>
     }>
       <form id="form-cobro" className="space-y-4" onSubmit={(e) => void guardar(e)}>
-        <div className="rounded-lg bg-[#f3f7fd] p-3 text-sm text-navy">
+        <div className="rounded-lg bg-surface-soft p-3 text-sm text-navy">
           Saldo actual <strong>{monto(resumen.saldo, moneda)}</strong> · Máximo para este cobro <strong>{monto(Math.max(0, maximo), moneda)}</strong>
         </div>
         {admiteRetencion ? (
           <>
-            <Field label="¿Esta venta está sujeta a retención de renta?" htmlFor="cobro-retencion">
+            <Field label="¿Aplicar retención de renta en este cobro?" htmlFor="cobro-retencion">
               <select id="cobro-retencion" className={controlFinanciero} value={aplicarRetencion ? 'si' : 'no'}
                 onChange={(e) => {
                   const si = e.target.value === 'si'
@@ -150,7 +157,9 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
             </Field>
             {selecciona && retencion.data
               ? <RetencionCampos consulta={retencion.data} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
-              : selecciona ? <p role="status" className="text-sm text-slate">{retencion.error ?? 'Cargando ítems…'}</p> : null}
+              : selecciona ? (retencion.error
+                ? <ErrorState message={retencion.error} />
+                : <LoadingState label="Cargando ítems…" />) : null}
           </>
         ) : resumen.tieneRetencion ? <p className="text-sm text-slate">Retención vigente {monto(resumen.totalRetenido, moneda)}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -179,6 +188,13 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
               </select>
             </Field>
           ) : null}
+          <Field label="Cuenta de origen" htmlFor="cobro-cuenta-origen"
+            required={forma?.cuentaOrigenObligatoria}
+            hint={forma?.cuentaOrigenObligatoria ? 'Obligatoria para transferencias y depósitos bancarios.' : undefined}>
+            <input id="cobro-cuenta-origen" className={controlFinanciero} maxLength={150}
+              required={forma?.cuentaOrigenObligatoria} value={cuentaOrigen}
+              onChange={(e) => setCuentaOrigen(e.target.value)} />
+          </Field>
           <Field label="Referencia" htmlFor="cobro-referencia" required={forma?.referenciaObligatoria}>
             <input id="cobro-referencia" className={controlFinanciero} maxLength={150}
               required={forma?.referenciaObligatoria} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
@@ -206,7 +222,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
           <textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
             value={comentario} onChange={(e) => setComentario(e.target.value)} />
         </Field>
-        {error || catalogos.error ? <p role="alert" className="text-sm text-danger">{error ?? catalogos.error}</p> : null}
+        {error || catalogos.error ? <ErrorState message={error ?? catalogos.error ?? ''} /> : null}
       </form>
     </FormDialog>
   )

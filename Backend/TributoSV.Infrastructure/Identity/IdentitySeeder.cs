@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TributoSV.Infrastructure.Persistence;
 
 namespace TributoSV.Infrastructure.Identity;
 
@@ -26,7 +28,12 @@ public static class IdentitySeeder
         var password = config["Admin:Password"];
         if (!string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(password))
         {
-            if (await userManager.FindByEmailAsync(email) is null)
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var normalizado = userManager.NormalizeEmail(email)!;
+            await db.BloquearCorreoCuentaAsync(normalizado, CancellationToken.None);
+            if (await userManager.FindByEmailAsync(email) is null &&
+                !await db.InvitacionesAdministrador.AnyAsync(x => x.EmailNormalizado == normalizado))
             {
                 var admin = new ApplicationUser
                 {
@@ -34,9 +41,10 @@ public static class IdentitySeeder
                     Email = email,
                     EmailConfirmed = true,
                 };
-                await userManager.CreateAsync(admin, password);
-                await userManager.AddToRoleAsync(admin, "Admin");
+                if ((await userManager.CreateAsync(admin, password)).Succeeded)
+                    await userManager.AddToRoleAsync(admin, "Admin");
             }
+            await transaction.CommitAsync();
         }
     }
 }

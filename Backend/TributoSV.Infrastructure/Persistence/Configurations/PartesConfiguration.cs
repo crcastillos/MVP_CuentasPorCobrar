@@ -29,7 +29,9 @@ public class EmisorConfiguration : IEntityTypeConfiguration<Emisor>
         b.Property(x => x.DireccionDistrito).HasMaxLength(10);
         b.Property(x => x.DireccionComplemento).HasMaxLength(500);
 
-        b.HasIndex(x => x.Nit).IsUnique().HasFilter("nit IS NOT NULL");
+        b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.Nit).IsUnique().HasFilter("empresa_id IS NULL AND nit IS NOT NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.Nit }).IsUnique().HasFilter("empresa_id IS NOT NULL AND nit IS NOT NULL");
     }
 }
 
@@ -55,9 +57,13 @@ public class ReceptorConfiguration : IEntityTypeConfiguration<Receptor>
         b.Property(x => x.DireccionDistrito).HasMaxLength(10);
         b.Property(x => x.DireccionComplemento).HasMaxLength(500);
 
-        b.HasIndex(x => x.Nit).IsUnique().HasFilter("nit IS NOT NULL");
+        b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.Nit).IsUnique().HasFilter("empresa_id IS NULL AND nit IS NOT NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.Nit }).IsUnique().HasFilter("empresa_id IS NOT NULL AND nit IS NOT NULL");
         b.HasIndex(x => new { x.TipoDocumento, x.NumDocumento })
             .IsUnique()
-            .HasFilter("tipo_documento IS NOT NULL AND num_documento IS NOT NULL");
+            .HasFilter("empresa_id IS NULL AND tipo_documento IS NOT NULL AND num_documento IS NOT NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.TipoDocumento, x.NumDocumento }).IsUnique()
+            .HasFilter("empresa_id IS NOT NULL AND tipo_documento IS NOT NULL AND num_documento IS NOT NULL");
     }
 }

@@ -33,6 +33,7 @@ export interface Cobro {
   formaNombre: string
   institucionBancariaId: number | null
   institucionBancaria: string | null
+  cuentaOrigen: string | null
   importe: number
   fechaUtc: string
   desfaseMinutos: number
@@ -47,6 +48,7 @@ export interface Cobro {
   banco: FormaCobro['banco']
   referenciaObligatoria: boolean
   otroMedioObligatorio: boolean
+  cuentaOrigenObligatoria: boolean
 }
 
 export interface FormaCobro {
@@ -57,6 +59,7 @@ export interface FormaCobro {
   banco: 'noAplica' | 'opcional' | 'obligatorio'
   referenciaObligatoria: boolean
   otroMedioObligatorio: boolean
+  cuentaOrigenObligatoria: boolean
 }
 
 export interface BancoCobro {
@@ -125,6 +128,7 @@ export interface ResultadoFinanciero { resumen: ResumenFinanciero; cobroId: numb
 export interface GuardarCobro {
   formaPagoId: number
   institucionBancariaId: number | null
+  cuentaOrigen: string | null
   importe: number
   fecha: string
   zonaHoraria: string
@@ -164,6 +168,8 @@ export const guardarCobro = (id: number, cobroId: number | undefined, revision: 
     cobroId === undefined ? 'POST' : 'PUT', { ...data, revision, clave })
 export const anularCobro = (id: number, cobroId: number, revision: number, clave: string, motivo: string) =>
   enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/${cobroId}/anulacion`, 'POST', { revision, clave, motivo })
+export const registrarRetencion = (id: number, revision: number, clave: string, seleccion: SeleccionRetencion) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/retencion`, 'POST', { revision, clave, seleccion })
 export const corregirRetencion = (id: number, revision: number, clave: string, seleccion: SeleccionRetencion, motivo: string) =>
   enviar<ResultadoFinanciero>(`${raiz(id)}/retencion`, 'PUT', { revision, clave, seleccion, motivo })
 export const mutarNota = (id: number, revision: number, clave: string, accion: 'aplicar' | 'retirar', motivo?: string) =>

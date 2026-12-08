@@ -1,0 +1,10 @@
+# Libro de ventas a contribuyentes
+
+Abrir **Cuentas por cobrar → Reportes → Libro de ventas a contribuyentes** desde una cuenta con cartera de empresa habilitada. Elegir mes, año y ambiente. **Imprimir** usa la vista del navegador en A4 horizontal. El nombre y NRC vienen de la ficha fiscal de la empresa. El folio queda en blanco.
+
+**Descargar Excel** y **Descargar PDF** usan el mismo período y las filas del libro abierto. Si los datos cambian antes de generar el Excel, la aplicación pide volver a consultar el período.
+
+- El detalle reúne DTE-03 y DTE-05 vinculados a un único CCF electrónico verificable de la misma cartera. La referencia, la identidad de las partes, el ambiente, la moneda y las referencias de los ítems deben coincidir. La nota entra por su propia fecha de emisión, aunque el CCF se emitiera en otro mes. Los importes de la nota se expresan como magnitudes negativas una sola vez.
+- Las columnas de venta propia parten de `totalExenta` y `totalGravada` menos su descuento específico. El débito usa el tributo 20 o el IVA explícito del DTE. IVA retenido usa el campo de IVA retenido y Total toma `montoTotalOperacion`, antes de cobros y abonos. El correlativo contiene el código de generación y la columna siguiente contiene el número de control completo.
+- El renglón Ventas al contribuyente toma exclusivamente el acumulado de Ventas internas gravadas. Ventas al consumidor toma la base gravada de DTE-01 propios del mes, descontando el descuento gravado y el IVA declarado. Si falta el IVA del resumen, se usa el IVA declarado por ítem cuando el detalle gravado cuadra y la base gravada no tiene descuento. Un período sin DTE-01 elegibles tiene cero de consumidor. Si existe un DTE-01 elegible con base incompleta, consumidor y total quedan como «No disponible».
+- Las columnas por cuenta de terceros permanecen en blanco cuando el DTE no permite acreditar la distribución. Los avisos identifican importes ausentes, notas sin vínculo verificable y exclusiones por emisor o moneda. La selección reúne DTE validados localmente y no verifica aceptación fiscal ni invalidaciones externas.

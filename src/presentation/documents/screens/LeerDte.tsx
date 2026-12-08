@@ -1,19 +1,23 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { useDteWorkspace } from '../hooks/useDteWorkspace'
+import { useDteExistencias } from '../hooks/useDteExistencias'
 import { useGeneratedPdf } from '../hooks/useGeneratedPdf'
 import { UploadPanel } from '../components/UploadPanel'
 import { DocumentSummary } from '../components/DocumentSummary'
 import { Card } from '../../ui/Card'
 import { Button } from '../../ui/Button'
+import { InfoNote, PageHeader } from '../../ui/Layout'
+import { Steps } from '../../ui/Steps'
 import { AlertIcon, CheckIcon, FileIcon, SpinnerIcon } from '../../ui/Icons'
 import { AlertDialog } from '../../ui/AlertDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
-import { deleteConfirmText } from '../deleteMessages'
+import { removeFromListConfirmText } from '../deleteMessages'
 import { formatIsoDateLong, PAYMENT_CONDITION_LABELS } from '../../payments/paymentTermsDisplay'
 import { getTemplate } from '../../../application/documents/registry'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { uploadDocument } from '../../../infrastructure/http/dte'
+import { ClienteDesdeVenta } from '../../clientes/ClienteDesdeVenta'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 
@@ -21,10 +25,14 @@ const PdfPreview = lazy(() =>
   import('../components/PdfPreview').then((module) => ({ default: module.PdfPreview })),
 )
 
+const PASOS = ['Carga el JSON', 'Revisa el resumen', 'Guarda con su condición']
+
 export function LeerDte() {
   const workspace = useDteWorkspace()
+  const storedCodes = useDteExistencias(workspace.entries)
   const selected = workspace.selected
   const document = selected?.document ?? null
+  const selectedStored = document ? storedCodes.has(document.identificacion.codigoGeneracion) : false
   const template = document ? getTemplate(document.identificacion.tipoDte, document.identificacion.version) : null
   const pdf = useGeneratedPdf(document && template ? document : null)
 
@@ -34,9 +42,11 @@ export function LeerDte() {
   const [saveResult, setSaveResult] = useState<{
     kind: 'success' | 'duplicate' | 'cancelled'
     message: string
+    ventaId?: number
   } | null>(null)
   const [duplicateName, setDuplicateName] = useState<string | null>(null)
   const [pendingDuplicateRemove, setPendingDuplicateRemove] = useState<string | null>(null)
+  const [mostrarPdf, setMostrarPdf] = useState(false)
 
   const abrirGuardado = useCallback(
     (fileName: string) => {
@@ -67,6 +77,7 @@ export function LeerDte() {
           : ''
         setSaveResult({
           kind: 'success',
+          ventaId: ['01', '03'].includes(saved.tipoDte) ? saved.id : undefined,
           message: `«${target.fileName}» se guardó con condición de pago ${condicion}${vencimiento}.`,
         })
       } catch (err) {
@@ -99,8 +110,16 @@ export function LeerDte() {
 
   return (
     <>
+      <PageHeader
+        eyebrow="Documentos"
+        title="Leer DTE"
+        description="Valida documentos desde JSON y guárdalos con su condición de pago."
+      />
+      <div className="mb-4">
+        <Steps current={selected ? 2 : 1} items={PASOS} />
+      </div>
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-      <div className="lg:col-span-5 xl:col-span-4">
+      <div className="lg:col-span-4">
         <UploadPanel
           entries={workspace.entries}
           discarded={workspace.discarded}
@@ -108,6 +127,7 @@ export function LeerDte() {
           isReading={workspace.isReading}
           selectedName={workspace.selectedName}
           savingName={saving ? saveTarget?.fileName ?? null : null}
+          storedCodes={storedCodes}
           onFiles={workspace.addFiles}
           onSelect={workspace.select}
           onSaveEntry={abrirGuardado}
@@ -116,7 +136,7 @@ export function LeerDte() {
         />
       </div>
 
-      <div className="space-y-5 lg:col-span-7 xl:col-span-8">
+      <div className="space-y-5 lg:col-span-8">
         {!selected ? (
           <EmptyState />
         ) : selected.error ? (
@@ -127,63 +147,94 @@ export function LeerDte() {
           <>
             <DocumentSummary entry={selected} />
 
-            <Card className="px-4 py-3 sm:px-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium text-navy">¿Guardar este DTE en tu cuenta?</p>
-                  <p className="mt-0.5 text-[11px] text-slate">
-                    Se te pedirá la condición de pago (contado o crédito) antes de almacenar el JSON original de{' '}
-                    <span className="font-mono">{selected.fileName}</span> junto con sus datos normalizados.
-                  </p>
-                </div>
-                <Button onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
-                  {saving ? 'Guardando…' : 'Guardar en servidor'}
-                </Button>
-              </div>
-            </Card>
-
-            {pdf.status === 'loading' ? (
-              <Card className="flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-12">
-                <SpinnerIcon className="h-6 w-6 text-navy" />
-                <p className="text-[12.5px] font-medium text-navy">Generando la representación gráfica…</p>
-                <p className="text-[11.5px] text-slate">
-                  Plantilla {template.shortName} Ver. {template.version}
-                </p>
-              </Card>
-            ) : pdf.status === 'error' ? (
-              <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-soft text-danger">
-                  <AlertIcon className="h-5 w-5" />
-                </span>
-                <p className="text-[13px] font-semibold text-navy">No fue posible generar el PDF</p>
-                <p className="max-w-md text-[11.5px] leading-relaxed text-slate">{pdf.error}</p>
-              </Card>
-            ) : pdf.status === 'ready' && pdf.url && pdf.blob ? (
-              <Card className="overflow-hidden">
-                <Suspense
-                  fallback={
-                    <div className="flex min-h-[280px] items-center justify-center">
-                      <SpinnerIcon className="h-6 w-6 text-navy" />
+            <div className="space-y-3 lg:sticky lg:top-16">
+              {selectedStored ? (
+                <InfoNote tone="success">
+                  Este documento ya está almacenado en el servidor. No es necesario guardarlo de nuevo.
+                </InfoNote>
+              ) : (
+                <Card className="px-4 py-2.5 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-navy">Guardar DTE</p>
+                      <p className="mt-0.5 truncate text-xs text-slate">
+                        <span className="font-mono">{selected.fileName}</span> · Se solicitará la condición de pago.
+                      </p>
                     </div>
-                  }
-                >
-                  <PdfPreview
-                    url={pdf.url}
-                    blob={pdf.blob}
-                    fileName={nombreArchivoPdf(document)}
-                    title="Representación gráfica del DTE"
-                    subtitle={`${template.name} · ${template.shortName} Ver. ${template.version}`}
-                  />
-                </Suspense>
+                    <Button size="sm" onClick={() => abrirGuardado(selected.fileName)} disabled={saving}>
+                      {saving ? 'Guardando…' : 'Guardar DTE'}
+                    </Button>
+                  </div>
+                </Card>
+              )}
+
+              <Card className="px-4 py-2.5 sm:px-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-medium text-navy">Representación gráfica</p>
+                    <p className="mt-0.5 text-xs text-slate">
+                      {pdf.status === 'loading'
+                        ? 'Generando el PDF…'
+                        : 'Abre la vista previa, imprime o descarga el documento.'}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setMostrarPdf((valor) => !valor)}
+                    disabled={pdf.status !== 'ready'}
+                  >
+                    {mostrarPdf ? 'Ocultar vista previa' : 'Ver representación'}
+                  </Button>
+                </div>
               </Card>
+            </div>
+
+            {mostrarPdf ? (
+              pdf.status === 'loading' ? (
+                <Card className="flex min-h-[260px] flex-col items-center justify-center gap-3 px-6 py-12">
+                  <SpinnerIcon className="h-6 w-6 text-navy" />
+                  <p className="text-[12.5px] font-medium text-navy">Generando la representación gráfica…</p>
+                  <p className="text-xs text-slate">
+                    Plantilla {template.shortName} Ver. {template.version}
+                  </p>
+                </Card>
+              ) : pdf.status === 'error' ? (
+                <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-soft text-danger">
+                    <AlertIcon className="h-5 w-5" />
+                  </span>
+                  <p className="text-[13px] font-semibold text-navy">No se pudo generar el PDF</p>
+                  <p className="max-w-md text-xs leading-relaxed text-slate">{pdf.error}</p>
+                </Card>
+              ) : pdf.status === 'ready' && pdf.estandar && pdf.institucional ? (
+                <Card className="overflow-hidden">
+                  <Suspense
+                    fallback={
+                      <div className="flex min-h-[280px] items-center justify-center">
+                        <SpinnerIcon className="h-6 w-6 text-navy" />
+                      </div>
+                    }
+                  >
+                    <PdfPreview
+                      variants={{ estandar: pdf.estandar, institucional: pdf.institucional }}
+                      fileName={nombreArchivoPdf(document)}
+                      title="Representación gráfica del DTE"
+                      subtitle={`${template.name} · ${template.shortName} Ver. ${template.version}`}
+                    />
+                  </Suspense>
+                </Card>
+              ) : null
             ) : null}
           </>
         )}
       </div>
     </div>
 
+      {saveResult?.ventaId ? <ClienteDesdeVenta key={saveResult.ventaId} id={saveResult.ventaId}
+        mensaje={saveResult.message} cerrar={() => setSaveResult(null)} /> : null}
       <AlertDialog
-        open={saveResult !== null}
+        open={saveResult !== null && !saveResult.ventaId}
         title={
           saveResult?.kind === 'success'
             ? 'DTE guardado'
@@ -220,8 +271,8 @@ export function LeerDte() {
 
       <ConfirmDialog
         open={pendingDuplicateRemove !== null}
-        title={deleteConfirmText.title}
-        message={deleteConfirmText.message}
+        title={removeFromListConfirmText.title}
+        message={removeFromListConfirmText.message}
         onCancel={() => setPendingDuplicateRemove(null)}
         onConfirm={() => {
           if (pendingDuplicateRemove) workspace.removeEntry(pendingDuplicateRemove)
@@ -248,32 +299,29 @@ export function LeerDte() {
 }
 
 function clasificarErrorGuardado(err: unknown): { message: string; duplicado: boolean } {
-  const message = err instanceof Error ? err.message : 'No fue posible guardar el documento.'
+  const message = err instanceof Error ? err.message : 'No se pudo guardar el documento.'
   return { message, duplicado: /ya existe/i.test(message) }
 }
 
 function EmptyState() {
   return (
-    <Card className="flex min-h-[320px] flex-col items-center justify-center gap-3 px-6 py-14 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-[#f8fbff] text-navy">
-        <FileIcon className="h-7 w-7" />
+    <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-soft text-navy">
+        <FileIcon className="h-5 w-5" />
       </span>
-      <h2 className="font-display text-[16px] font-semibold text-navy">Carga un DTE para comenzar</h2>
-      <p className="max-w-md text-[12px] leading-relaxed text-slate">
-        Selecciona archivos JSON o una carpeta completa en el panel izquierdo. Identificaremos el tipo de documento, lo
-        validaremos y generaremos su representación gráfica.
-      </p>
-      <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] text-slate-soft">
-        <span className="rounded-md border border-line px-2 py-1">DTE-01 · Factura</span>
-        <span className="rounded-md border border-line px-2 py-1">DTE-03 · CCF</span>
-        <span className="rounded-md border border-line px-2 py-1">DTE-05 · Nota de crédito</span>
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-[15px] font-semibold text-navy">Carga un DTE para comenzar</h2>
+        <p className="mt-0.5 text-xs leading-relaxed text-slate">
+          Selecciona archivos JSON o una carpeta. Validaremos la estructura y generaremos la representación gráfica.
+        </p>
+        <p className="mt-1 text-xs text-slate">Compatible con DTE-01, DTE-03 y DTE-05.</p>
       </div>
     </Card>
   )
 }
 
 function EntryError({ entry }: { entry: DteFileEntry }) {
-  const mensaje = entry.error ?? 'No fue posible interpretar el documento.'
+  const mensaje = entry.error ?? 'No se pudo interpretar el documento.'
   return (
     <Card className="overflow-hidden">
       <div className="flex items-start gap-3 border-b border-line bg-danger-soft/60 px-4 py-4 sm:px-5">
@@ -282,15 +330,15 @@ function EntryError({ entry }: { entry: DteFileEntry }) {
         </span>
         <div className="min-w-0">
           <h2 className="font-display text-[14px] font-semibold text-navy">El archivo no puede representarse</h2>
-          <p className="truncate font-mono text-[11px] text-slate">{entry.fileName}</p>
+          <p className="truncate font-mono text-xs text-slate">{entry.fileName}</p>
         </div>
       </div>
 
       <div className="px-4 py-4 sm:px-5">
         <p className="whitespace-pre-line text-[12px] leading-relaxed text-danger">{mensaje}</p>
-        <div className="mt-4 rounded-lg border border-line bg-[#fbfdff] px-3 py-2.5">
-          <p className="text-[11px] font-medium text-navy">¿Qué puedes revisar?</p>
-          <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-slate">
+        <div className="mt-4 rounded-lg border border-line bg-surface-alt px-3 py-2.5">
+          <p className="text-xs font-medium text-navy">¿Qué puedes revisar?</p>
+          <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-slate">
             <li>Que el archivo tenga extensión .json y contenido JSON válido.</li>
             <li>Que corresponda a la estructura de un DTE emitido en El Salvador.</li>
             <li>Que su tipo y versión cuenten con plantilla de representación.</li>

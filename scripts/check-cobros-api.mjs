@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { crearCuentaConfiguraciones } from './cuenta-configuraciones-test.mjs'
 
 const base = new URL(process.env.COBROS_TEST_BASE_URL)
 const database = new URL(process.env.COBROS_TEST_DATABASE_URL)
@@ -84,6 +85,9 @@ if (process.argv.includes('--historico')) {
 }
 
 const auth = (await api('/api/auth/login', { method: 'POST', body: admin })).accessToken
+const configuracion = await crearCuentaConfiguraciones(datos =>
+  api('/api/users', { method: 'POST', token: auth, body: datos, expected: 201 }))
+const tokenConfig = (await api('/api/auth/login', { method: 'POST', body: configuracion })).accessToken
 const otro = { email: 'otro-cobros@example.test', password: admin.password }
 await api('/api/users', { method: 'POST', token: auth, body: { ...otro, role: 'Usuario' }, expected: 201 })
 const tokenOtro = (await api('/api/auth/login', { method: 'POST', body: otro })).accessToken
@@ -98,12 +102,12 @@ const importar = (dte, credito = false) => write('/api/dte', {
   ...(credito ? { modalidad: 'DIAS', diasCredito: 30 } : {}),
 }, 201)
 const venta = (total, opciones, credito = false) => importar(documento('03', total, opciones), credito)
-const catalogos = await get('/api/catalogos/cobros/administracion')
+const catalogos = await get('/api/catalogos/cobros/administracion', tokenConfig)
 const forma = (codigo) => catalogos.formas.find((f) => f.codigo === codigo).id
 assert.equal(catalogos.formas.length, 12)
 assert.equal(catalogos.formas.find((f) => f.codigo === '14').activo, false)
 assert.equal(catalogos.formas.find((f) => f.codigo === '14').nombre, 'Giro bancario')
-const banco = await write('/api/catalogos/cobros/bancos', { nombre: 'Banco de prueba', activo: true })
+const banco = await write('/api/catalogos/cobros/bancos', { nombre: 'Banco de prueba', activo: true }, 200, 'POST', tokenConfig)
 
 function pago(importe, revision, extra = {}) {
   return { importe, revision, clave: randomUUID(), formaPagoId: forma('01'), fecha, zonaHoraria, ...extra }
@@ -125,10 +129,11 @@ ok('CA-01, CA-02')
 const parcial = await venta(275.31)
 assert.equal((await cobrar(parcial, 100)).resumen.estado, 'PARCIAL')
 await saldo(parcial, 175.31)
-await cobrar(parcial, 100, { formaPagoId: forma('05'), institucionBancariaId: banco.id, referencia: 'TRANSFERENCIA-1' })
+await cobrar(parcial, 100, { formaPagoId: forma('05'), institucionBancariaId: banco.id, cuentaOrigen: 'CUENTA-001', referencia: 'TRANSFERENCIA-1' })
 await cobrar(parcial, 75.31)
 await saldo(parcial, 0)
 assert.deepEqual((await cobros(parcial)).items.map((x) => x.formaCodigo), ['01', '05', '01'])
+assert.equal((await cobros(parcial)).items.find((x) => x.formaCodigo === '05').cuentaOrigen, 'CUENTA-001')
 ok('CA-03 a CA-05')
 
 const factura = await importar(documento('01', 120, { items: [linea(90.40, { ivaItem: 10.40 }), linea(29.60)] }))
@@ -168,14 +173,15 @@ assert.ok((await auditoria(retenida)).items.some((a) => a.operacion === 'editarC
 ok('CA-10 a CA-12')
 
 await write(`${ruta(retenida)}/cobros`, pago(1, 5, { formaPagoId: forma('99'), otroMedio: '   ' }), 400)
-await write(`${ruta(retenida)}/cobros`, pago(1, 5, { formaPagoId: forma('05'), referencia: 'REF' }), 400)
+await write(`${ruta(retenida)}/cobros`, pago(1, 5, { formaPagoId: forma('05'), cuentaOrigen: 'CUENTA-1', referencia: 'REF' }), 400)
+await write(`${ruta(retenida)}/cobros`, pago(1, 5, { formaPagoId: forma('05'), institucionBancariaId: banco.id, referencia: 'REF' }), 400)
 await write(`${ruta(retenida)}/cobros`, pago(1, 5, { institucionBancariaId: banco.id }), 400)
-await write(`/api/catalogos/cobros/bancos/${banco.id}`, undefined, 409, 'DELETE')
-await write(`/api/catalogos/cobros/bancos/${banco.id}`, { nombre: banco.nombre, activo: false }, 200, 'PUT')
+await write(`/api/catalogos/cobros/bancos/${banco.id}`, undefined, 409, 'DELETE', tokenConfig)
+await write(`/api/catalogos/cobros/bancos/${banco.id}`, { nombre: banco.nombre, activo: false }, 200, 'PUT', tokenConfig)
 assert.ok(!(await get('/api/catalogos/cobros')).bancos.some((b) => b.id === banco.id))
 assert.ok((await cobros(parcial)).items.some((c) => c.institucionBancaria === banco.nombre))
 await write('/api/catalogos/cobros/bancos', { nombre: 'Otro banco', activo: true }, 403, 'POST', tokenOtro)
-await write('/api/catalogos/importar', { nombre: 'formas_pago', items: [{ codigo: '01', nombre: 'No oficial' }] }, 409)
+await write('/api/catalogos/importar', { nombre: 'formas_pago', items: [{ codigo: '01', nombre: 'No oficial' }] }, 409, 'POST', tokenConfig)
 ok('CA-13, CA-14 y permisos de catálogos')
 
 const atomica = await venta(100, { items: [linea(50)] })
@@ -425,17 +431,15 @@ ok('Resumen general por período y propietario, notas, ranking, filtros y estima
 
 const rutaRetenciones = reporteGeneral.replace('/ventas/general', '/retenciones')
 const reporteRetenciones = await get(rutaRetenciones)
-assert.deepEqual(reporteRetenciones.documentos.map((d) => [d.numeroControl, d.cliente, d.nit, d.nrc, d.declaradaDte, d.porItems, d.totalRetenido]),
-  [[primeraFiscal.numeroControl, 'Cliente mayor', '33333333333333', '001234-5', 0, 12, 12]])
-assert.deepEqual(reporteRetenciones.totales, [{ moneda: 'USD', declaradaDte: 0, porItems: 12, totalRetenido: 12 }])
+assert.deepEqual(reporteRetenciones.documentos.map((d) => [d.numeroControl, d.cliente, d.nit, d.nrc, d.retencion]),
+  [[primeraFiscal.numeroControl, 'Cliente mayor', '33333333333333', '001234-5', 12]])
+assert.deepEqual(reporteRetenciones.totales, [{ moneda: 'USD', totalRetenido: 12 }])
 assert.equal((await get(`${rutaRetenciones}&cliente=0012345`)).documentos.length, 1)
 assert.equal((await get(`${rutaRetenciones}&cliente=menor`)).totales[0].totalRetenido, 0)
-const [retencionAjena] = (await get(rutaRetenciones, tokenOtro)).documentos
-assert.equal(retencionAjena.totalRetenido, 3)
-assert.equal(retencionAjena.nit, '55555555555555')
-assert.equal(retencionAjena.nrc, null)
+// La retención declarada en el JSON sin ítems registrados no forma parte del reporte por ítems.
+assert.equal((await get(rutaRetenciones, tokenOtro)).documentos.length, 0)
 const [retencionMixta] = (await get(`${rutaRetenciones.replace('ambiente=01', 'ambiente=00')}&numeroControl=${fiscal.numeroControl}`)).documentos
-assert.deepEqual([retencionMixta.declaradaDte, retencionMixta.porItems, retencionMixta.totalRetenido], [8, 5, 13])
+assert.equal(retencionMixta.retencion, 5)
 assert.equal((await get('/api/reportes/retenciones?desde=2000-01-01&hasta=2000-01-31')).documentos.length, 0)
 await api(rutaRetenciones, { expected: 401 })
 await write(rutaRetenciones.replace('/retenciones?', '/retenciones/excel?') + '&version=anterior', undefined, 409, 'GET')
@@ -455,28 +459,39 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await page.locator('#login-email').fill(admin.email)
     await page.locator('#login-password').fill(admin.password)
     await page.locator('button[type=submit]').click()
-    await page.getByRole('button', { name: 'Configuraciones', exact: true }).click()
-    await page.getByText('01 · Billetes y monedas', { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Instituciones bancarias', exact: true }).click()
-    await page.getByText('Banco de prueba', { exact: true }).waitFor()
+    const configPage = await browser.newPage()
+    await configPage.goto(frontend.href)
+    await configPage.locator('#login-email').fill(configuracion.email)
+    await configPage.locator('#login-password').fill(configuracion.password)
+    await configPage.locator('button[type=submit]').click()
+    await configPage.getByRole('button', { name: 'Configuraciones', exact: true }).click()
+    await configPage.getByRole('button', { name: 'Formas de pago', exact: true }).click()
+    await configPage.getByText('01 · Billetes y monedas', { exact: true }).waitFor()
+    await configPage.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await configPage.getByRole('button', { name: 'Instituciones bancarias', exact: true }).click()
+    await configPage.getByText('Banco de prueba', { exact: true }).waitFor()
+    await configPage.close()
+    await page.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).click()
     await page.getByRole('button', { name: 'DTE Registrados', exact: true }).click()
     const botonSaldo = page.getByRole('button', { name: `Ver saldo de ${pruebaUi.numeroControl}: USD 100.00` })
     await botonSaldo.waitFor()
     const tarjeta = page.getByRole('listitem').filter({ has: botonSaldo })
-    const totalPos = await tarjeta.getByText('Total', { exact: true }).boundingBox()
+    const totalPos = await tarjeta.getByText(/^Total\s/).first().boundingBox()
     const saldoPos = await botonSaldo.boundingBox()
     assert.ok(totalPos && saldoPos && saldoPos.x > totalPos.x
       && totalPos.y >= saldoPos.y && totalPos.y < saldoPos.y + saldoPos.height,
     'El total y el saldo deben aparecer juntos en la tarjeta.')
+    const etiquetaSaldo = await botonSaldo.getAttribute('aria-label')
     await botonSaldo.click()
     const resumenVenta = page.getByRole('dialog', { name: 'Resumen de la venta' })
-    await resumenVenta.getByText('Saldo a la fecha', { exact: true }).waitFor()
+    await resumenVenta.getByText('Saldo a la fecha', { exact: true }).first().waitFor()
     await resumenVenta.getByText('Todavía no hay cobros registrados.', { exact: true }).waitFor()
     assert.equal(await page.getByRole('heading', { name: 'Selecciona un DTE para continuar' }).count(), 1)
     await page.keyboard.press('Escape')
     await resumenVenta.waitFor({ state: 'hidden' })
+    await page.waitForTimeout(300)
     await page.waitForFunction((label) => document.activeElement?.getAttribute('aria-label') === label,
-      await botonSaldo.getAttribute('aria-label'), { timeout: 5000 })
+      etiquetaSaldo, { timeout: 5000 })
     await page.getByRole('button').filter({ hasText: pruebaUi.numeroControl }).first().click()
     await page.getByRole('button', { name: 'Registrar cobro', exact: true }).click()
     await page.locator('#cobro-retencion').selectOption('si')
@@ -513,7 +528,7 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     const rangoConsultado = new URL(consultaInicial.url()).searchParams
     assert.equal(rangoConsultado.get('fechaDesde'), inicioMes)
     assert.equal(rangoConsultado.get('fechaHasta'), finMes)
-    const dialogoReporte = page.getByRole('dialog', { name: 'Resumen de venta' })
+    const dialogoReporte = page.getByRole('region', { name: 'Resumen de venta' })
     assert.equal(await dialogoReporte.getByLabel('Emisión desde').inputValue(), inicioMes)
     assert.equal(await dialogoReporte.getByLabel('Emisión hasta').inputValue(), finMes)
     await dialogoReporte.getByLabel('Número de control').fill(pruebaUi.numeroControl)
@@ -534,9 +549,9 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
         await descarga.saveAs(join(process.env.COBROS_TEST_OUTPUT, `resumen-venta.${extension}`))
     }
     ok('Selección, resumen y descargas de Excel y PDF desde Reportes')
-    await dialogoReporte.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dialogoReporte.getByRole('button', { name: 'Volver a reportes', exact: true }).click()
     await page.getByRole('button', { name: /Resumen general de ventas/ }).click()
-    const dialogoGeneral = page.getByRole('dialog', { name: 'Resumen general de ventas' })
+    const dialogoGeneral = page.getByRole('region', { name: 'Resumen general de ventas' })
     await dialogoGeneral.getByLabel('Emisión desde').fill(hoy)
     await dialogoGeneral.getByLabel('Emisión hasta').fill(hoy)
     const comboCliente = dialogoGeneral.getByRole('combobox', { name: 'Cliente', exact: true })
@@ -587,9 +602,9 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     if (process.env.COBROS_TEST_OUTPUT)
       await page.screenshot({ path: join(process.env.COBROS_TEST_OUTPUT, 'resumen-general-desktop.png') })
     ok('Filtros y descargas del resumen general desde el navegador')
-    await dialogoGeneral.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
+    await dialogoGeneral.getByRole('button', { name: 'Volver a reportes', exact: true }).click()
     await page.getByRole('button', { name: /DTE con retenciones de renta/ }).click()
-    const dialogoRetenciones = page.getByRole('dialog', { name: 'DTE con retenciones de renta' })
+    const dialogoRetenciones = page.getByRole('region', { name: 'DTE con retenciones de renta' })
     await dialogoRetenciones.getByLabel('Emisión desde').fill(hoy)
     await dialogoRetenciones.getByLabel('Emisión hasta').fill(hoy)
     await dialogoRetenciones.getByLabel('Cliente o documento').fill('0012345')
@@ -598,7 +613,7 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await listaRetenciones.getByText(primeraFiscal.numeroControl, { exact: true }).waitFor()
     await listaRetenciones.getByText('001234-5', { exact: true }).waitFor()
     await listaRetenciones.getByText('33333333333333', { exact: true }).waitFor()
-    const totalRetenciones = dialogoRetenciones.getByRole('region', { name: 'Total retenido del período' })
+    const totalRetenciones = dialogoRetenciones.getByRole('region', { name: 'Retención total del período' })
     await totalRetenciones.getByText('$12.00', { exact: true }).waitFor()
     for (const [formato, extension, firma] of [['Excel', 'xlsx', 'PK'], ['PDF', 'pdf', '%PDF-']]) {
       const [descarga] = await Promise.all([
@@ -618,6 +633,7 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await mobile.addCookies(await desktop.cookies())
     const mobilePage = await mobile.newPage()
     await mobilePage.goto(frontend.href)
+    await mobilePage.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).click()
     await mobilePage.getByRole('button', { name: 'DTE Registrados', exact: true }).click()
     await mobilePage.getByRole('button', { name: `Ver saldo de ${pruebaUi.numeroControl}: USD 62.00` }).click()
     await mobilePage.getByText('08:30:45 (UTC-06:00)', { exact: false }).last().waitFor()
@@ -625,13 +641,13 @@ if (process.env.COBROS_TEST_FRONTEND_URL) {
     await mobilePage.keyboard.press('Escape')
     await mobilePage.getByRole('button', { name: 'Reportes', exact: true }).click()
     await mobilePage.getByRole('button', { name: /Resumen general de ventas/ }).click()
-    const resumenMovil = mobilePage.getByRole('dialog', { name: 'Resumen general de ventas' })
+    const resumenMovil = mobilePage.getByRole('region', { name: 'Resumen general de ventas' })
     await resumenMovil.getByRole('button', { name: 'Descargar Excel' }).waitFor()
     assert.ok(await resumenMovil.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth &&
       [...dialog.querySelectorAll('input, select')].every((input) => input.getBoundingClientRect().right <= dialog.getBoundingClientRect().right)))
-    await mobilePage.keyboard.press('Escape')
+    await resumenMovil.getByRole('button', { name: 'Volver a reportes', exact: true }).click()
     await mobilePage.getByRole('button', { name: /DTE con retenciones de renta/ }).click()
-    const retencionesMovil = mobilePage.getByRole('dialog', { name: 'DTE con retenciones de renta' })
+    const retencionesMovil = mobilePage.getByRole('region', { name: 'DTE con retenciones de renta' })
     await retencionesMovil.getByText('001234-5', { exact: true }).waitFor()
     assert.ok(await retencionesMovil.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth))
     ok('Modal de saldo, abonos y actualización del listado en escritorio y móvil')

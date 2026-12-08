@@ -4,17 +4,27 @@ import { useSessionManager } from '../presentation/auth/useSessionManager'
 import { AppHeader } from '../presentation/layout/AppHeader'
 import { ProfileModal } from '../presentation/auth/ProfileModal'
 import { AppFooter } from '../presentation/layout/AppFooter'
-import { SpinnerIcon } from '../presentation/ui/Icons'
+import { MainMenu } from '../presentation/layout/MainMenu'
+import { ChevronLeftIcon, SpinnerIcon } from '../presentation/ui/Icons'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { LeerDte } from '../presentation/documents/screens/LeerDte'
 import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados'
 import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
 import { Reportes } from '../presentation/reportes/Reportes'
+import { ClientesPanel } from '../presentation/clientes/ClientesPanel'
+import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
+import { EmpresasPanel } from '../presentation/empresas/EmpresasPanel'
+import { ProveedoresPanel } from '../presentation/proveedores/ProveedoresPanel'
+import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
+import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
+import { ErrorState, LoadingState } from '../presentation/ui/States'
 
-type Modulo = 'leer' | 'registrados' | 'reportes' | 'configuraciones'
+type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores'
+type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
   const { email, booting } = useAuth()
+  if (window.location.pathname === '/aceptar-invitacion') return <AceptarInvitacion />
 
   if (booting) {
     return (
@@ -24,46 +34,87 @@ export default function App() {
     )
   }
 
-  return email ? <AppShell email={email} /> : <LoginScreen />
+  return email ? <AppShell key={email} email={email} /> : <LoginScreen />
 }
 
 function AppShell({ email }: { email: string }) {
   const { logout } = useAuth()
   useSessionManager()
-  const [modulo, setModulo] = useState<Modulo>('leer')
+  const [vista, setVista] = useState<Vista>('inicio')
+  const [pestana, setPestana] = useState<PestanaCobros>('leer')
   const [profileOpen, setProfileOpen] = useState(false)
+  const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
+  const puedeAbrir = vista === 'empresas' ? acceso?.administracionInnovasal
+    : vista === 'configuraciones' ? acceso?.configuraciones
+    : vista === 'proveedores' ? Boolean(acceso?.empresa)
+    : vista === 'cobros' || vista === 'clientes' ? acceso?.legado || acceso?.carteraEmpresa
+    : true
+  const vistaActual = puedeAbrir ? vista : 'inicio'
+
+  const volverAlMenu = () => {
+    setVista('inicio')
+    setPestana('leer')
+  }
+
+  const abrirCobros = () => {
+    setVista('cobros')
+    setPestana('leer')
+  }
 
   return (
     <div className="app-backdrop flex min-h-screen flex-col">
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
-      <nav className="mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8" aria-label="Módulos">
-        <div className="inline-flex flex-wrap rounded-xl border border-line bg-white p-1">
-          <ModuloButton active={modulo === 'leer'} onClick={() => setModulo('leer')}>
-            Leer DTE
-          </ModuloButton>
-          <ModuloButton active={modulo === 'registrados'} onClick={() => setModulo('registrados')}>
-            DTE Registrados
-          </ModuloButton>
-          <ModuloButton active={modulo === 'reportes'} onClick={() => setModulo('reportes')}>
-            Reportes
-          </ModuloButton>
-          <ModuloButton active={modulo === 'configuraciones'} onClick={() => setModulo('configuraciones')}>
-            Configuraciones
-          </ModuloButton>
-        </div>
-      </nav>
+      {!acceso || error ? (
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {error ? <ErrorState message={error} onRetry={recargar} /> : <LoadingState label="Cargando acceso…" />}
+        </main>
+      ) : vistaActual === 'inicio' ? (
+        <MainMenu acceso={acceso} onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista(modulo))} />
+      ) : (
+        <>
+          <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
+            <button
+              type="button"
+              onClick={volverAlMenu}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-slate transition-colors hover:bg-navy/5 hover:text-navy"
+            >
+              <ChevronLeftIcon className="h-4 w-4" />
+              Volver al menú principal
+            </button>
+          </div>
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-        {modulo === 'leer' && <LeerDte />}
-        {modulo === 'registrados' && <DteRegistrados />}
-        {modulo === 'reportes' && <Reportes />}
-        {modulo === 'configuraciones' && <ConfiguracionesCobros />}
-      </main>
+          {vistaActual === 'cobros' ? (
+            <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Cuentas por cobrar">
+              <div className="flex gap-1 overflow-x-auto border-b border-line">
+                <ModuloButton active={pestana === 'leer'} onClick={() => setPestana('leer')}>
+                  Leer DTE
+                </ModuloButton>
+                <ModuloButton active={pestana === 'registrados'} onClick={() => setPestana('registrados')}>
+                  DTE Registrados
+                </ModuloButton>
+                <ModuloButton active={pestana === 'reportes'} onClick={() => setPestana('reportes')}>
+                  Reportes
+                </ModuloButton>
+              </div>
+            </nav>
+          ) : null}
+
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
+            {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
+            {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
+            {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
+            {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
+            {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
+            {vistaActual === 'empresas' && <EmpresasPanel />}
+            {vistaActual === 'proveedores' && <ProveedoresPanel />}
+          </main>
+        </>
+      )}
 
       <AppFooter />
 
-      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />
     </div>
   )
 }
@@ -74,8 +125,10 @@ function ModuloButton({ active, onClick, children }: { active: boolean; onClick:
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-lg px-4 py-2 text-[13px] font-medium transition-colors ${
-        active ? 'bg-navy text-white' : 'text-navy hover:bg-navy/5'
+      className={`relative whitespace-nowrap border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors ${
+        active
+          ? 'border-navy text-navy'
+          : 'border-transparent text-slate hover:border-line-strong hover:text-navy'
       }`}
     >
       {children}

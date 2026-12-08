@@ -8,6 +8,8 @@ public sealed class CobroDocumento
     public FormaPago FormaPago { get; set; } = null!;
     public long? InstitucionBancariaId { get; set; }
     public InstitucionBancaria? InstitucionBancaria { get; set; }
+    /// <summary>Cuenta de la que proviene el cobro; obligatoria para transferencias.</summary>
+    public string? CuentaOrigen { get; set; }
     public decimal Importe { get; set; }
     public DateTime FechaUtc { get; set; }
     public short DesfaseMinutos { get; set; }

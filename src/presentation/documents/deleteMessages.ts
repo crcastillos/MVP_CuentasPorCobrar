@@ -9,12 +9,12 @@ export interface DeleteConfirmText {
  */
 export const DELETE_CONFIRM_OPTIONS: DeleteConfirmText[] = [
   {
-    title: 'Esta acción es permanente y no podrá deshacerse.',
-    message: 'El documento seleccionado se eliminará definitivamente.',
+    title: '¿Eliminar este documento?',
+    message: 'Se borrará de forma permanente y no podrá recuperarse.',
   },
   {
-    title: 'El registro se eliminará de forma definitiva.',
-    message: 'Una vez confirmada la eliminación, no podrás recuperarlo.',
+    title: '¿Eliminar este documento?',
+    message: 'El registro se eliminará de forma definitiva.',
   },
   {
     title: '¿Seguro que deseas eliminarlo?',
@@ -25,3 +25,9 @@ export const DELETE_CONFIRM_OPTIONS: DeleteConfirmText[] = [
 export const DELETE_CONFIRM_INDEX = 0
 
 export const deleteConfirmText: DeleteConfirmText = DELETE_CONFIRM_OPTIONS[DELETE_CONFIRM_INDEX]
+
+/** Quitar un archivo de la lista local no lo elimina del servidor. */
+export const removeFromListConfirmText: DeleteConfirmText = {
+  title: '¿Quitar este archivo de la lista?',
+  message: 'No se borra del servidor; solo deja de mostrarse aquí.',
+}

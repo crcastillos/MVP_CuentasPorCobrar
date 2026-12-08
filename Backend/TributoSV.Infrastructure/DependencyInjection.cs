@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +17,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (!ConexionPostgres.EsValida(connectionString))
+            throw new InvalidOperationException("Configura ConnectionStrings:DefaultConnection con una cadena PostgreSQL válida. Revisa la variable de entorno ConnectionStrings__DefaultConnection y los User Secrets del proyecto API.");
 
         services.AddDbContext<AppDbContext>(options =>
         {
@@ -63,7 +66,27 @@ public static class DependencyInjection
             };
         });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+        {
+            options.DefaultPolicy = RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Legado);
+            options.AddPolicy(RequisitoAccesoCuenta.Legado, options.DefaultPolicy);
+            options.AddPolicy(RequisitoAccesoCuenta.Personal, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Personal));
+            options.AddPolicy(RequisitoAccesoCuenta.Cartera, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Cartera));
+            options.AddPolicy(RequisitoAccesoCuenta.Configuraciones,
+                RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Configuraciones));
+            options.AddPolicy(RequisitoAccesoCuenta.ConsultarCatalogosMaestros,
+                RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.ConsultarCatalogosMaestros));
+            options.AddPolicy(RequisitoAccesoCuenta.Proveedores, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.AdministrarCartera,
+                RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.AdministrarCartera));
+            options.AddPolicy(RequisitoAccesoCuenta.AdministracionInnovasal,
+                RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.AdministracionInnovasal));
+        });
+        services.AddScoped<AccesoCuenta>();
+        services.AddScoped<TributoSV.Infrastructure.Proveedores.ProveedoresService>();
+        services.AddScoped<IAuthorizationHandler, AutorizarAccesoCuenta>();
+        services.AddScoped<EmpresasService>();
+        services.AddScoped<InvitacionesAdministradorService>();
 
         services.AddHttpContextAccessor();
         services.AddScoped<IIdentityService, IdentityService>();

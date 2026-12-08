@@ -10,6 +10,10 @@ public interface IDocumentService
         string usuarioId,
         DocumentQuery query,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> ExistentesAsync(
+        IReadOnlyList<string> codigosGeneracion,
+        string usuarioId,
+        CancellationToken cancellationToken = default);
     Task<DocumentoDetalleDto> GetAsync(long id, string usuarioId, CancellationToken cancellationToken = default);
     Task<string> GetJsonAsync(long id, string usuarioId, CancellationToken cancellationToken = default);
     Task<CondicionPagoDto> AsignarCondicionPagoAsync(

@@ -23,18 +23,25 @@ public sealed class RefreshTokenCleanupService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            try
+            while (!stoppingToken.IsCancellationRequested)
             {
-                await CleanAsync(stoppingToken);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Error al purgar los refresh tokens.");
-            }
+                try
+                {
+                    await CleanAsync(stoppingToken);
+                }
+                catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning(exception, "Error al purgar los refresh tokens.");
+                }
 
-            await Task.Delay(TimeSpan.FromHours(6), stoppingToken);
+                await Task.Delay(TimeSpan.FromHours(6), stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // El host está cerrando y canceló la consulta o la espera.
         }
     }
 

@@ -13,12 +13,14 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from '../../ui/Icons'
+import type { PdfVariant } from '../hooks/useGeneratedPdf'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
+export type PdfPreviewVariant = 'estandar' | 'institucional'
+
 interface PdfPreviewProps {
-  url: string
-  blob: Blob
+  variants: Record<PdfPreviewVariant, PdfVariant>
   fileName: string
   title: string
   subtitle: string
@@ -28,7 +30,15 @@ const MIN_ZOOM = 0.6
 const MAX_ZOOM = 2.4
 const STEP = 0.2
 
-export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewProps) {
+const DISEÑOS: Array<{ id: PdfPreviewVariant; label: string }> = [
+  { id: 'institucional', label: 'Institucional' },
+  { id: 'estandar', label: 'Estándar' },
+]
+
+export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewProps) {
+  const [vista, setVista] = useState<PdfPreviewVariant>('institucional')
+  const activo = variants[vista]
+
   const [documento, setDocumento] = useState<pdfjs.PDFDocumentProxy | null>(null)
   const [pageCount, setPageCount] = useState(0)
   const [page, setPage] = useState(1)
@@ -48,7 +58,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
     setPage(1)
     setError(null)
 
-    const loadingTask = pdfjs.getDocument({ url })
+    const loadingTask = pdfjs.getDocument({ url: activo.url })
     loadingTask.promise
       .then((loaded) => {
         if (cancelled) return
@@ -56,14 +66,14 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
         setPageCount(loaded.numPages)
       })
       .catch(() => {
-        if (!cancelled) setError('No fue posible leer el PDF generado para la vista previa.')
+        if (!cancelled) setError('No se pudo leer el PDF generado para la vista previa.')
       })
 
     return () => {
       cancelled = true
       loadingTask.destroy()
     }
-  }, [url])
+  }, [activo.url])
 
   useEffect(() => {
     const node = viewportRef.current
@@ -113,7 +123,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
         if (!cancelled) setRendering(false)
       } catch (renderError) {
         if (!cancelled && (renderError as { name?: string })?.name !== 'RenderingCancelledException') {
-          setError('No fue posible dibujar la página del PDF.')
+          setError('No se pudo dibujar la página del PDF.')
           setRendering(false)
         }
       }
@@ -131,8 +141,12 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
     setZoom((current) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((current + delta) * 100) / 100)))
   }, [])
 
-  const descargar = useCallback(() => descargarBlob(blob, fileName), [blob, fileName])
-  const imprimir = useCallback(() => imprimirBlob(blob), [blob])
+  const descargar = useCallback((id: PdfPreviewVariant) => {
+    const nombre = id === 'institucional' ? fileName.replace(/\.pdf$/i, '-institucional.pdf') : fileName
+    descargarBlob(variants[id].blob, nombre)
+  }, [variants, fileName])
+
+  const imprimir = useCallback(() => imprimirBlob(activo.blob), [activo.blob])
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -143,11 +157,27 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
           </span>
           <div className="min-w-0">
             <p className="truncate font-display text-[13px] font-semibold text-navy">{title}</p>
-            <p className="truncate text-[11px] text-slate">{subtitle}</p>
+            <p className="truncate text-xs text-slate">{subtitle}</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
+            {DISEÑOS.map((diseno) => (
+              <button
+                key={diseno.id}
+                type="button"
+                aria-pressed={vista === diseno.id}
+                onClick={() => setVista(diseno.id)}
+                className={`h-7 rounded-md px-2 text-xs font-medium transition-colors ${
+                  vista === diseno.id ? 'bg-navy text-white' : 'text-slate hover:bg-navy/5'
+                }`}
+              >
+                {diseno.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center rounded-lg border border-line-strong bg-white">
             <IconButton
               label="Página anterior"
@@ -157,7 +187,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
             >
               <ChevronLeftIcon className="h-4 w-4" />
             </IconButton>
-            <span className="min-w-14 px-1 text-center font-mono text-[11px] text-slate">
+            <span className="min-w-14 px-1 text-center font-mono text-xs text-slate">
               {pageCount ? `${page} / ${pageCount}` : '— / —'}
             </span>
             <IconButton
@@ -174,7 +204,7 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
             <IconButton label="Reducir" onClick={() => cambiarZoom(-STEP)} disabled={zoom <= MIN_ZOOM} className="h-8">
               <ZoomOutIcon className="h-4 w-4" />
             </IconButton>
-            <span className="min-w-11 text-center font-mono text-[11px] text-slate">{zoomLabel}</span>
+            <span className="min-w-11 text-center font-mono text-xs text-slate">{zoomLabel}</span>
             <IconButton label="Ampliar" onClick={() => cambiarZoom(STEP)} disabled={zoom >= MAX_ZOOM} className="h-8">
               <ZoomInIcon className="h-4 w-4" />
             </IconButton>
@@ -184,16 +214,33 @@ export function PdfPreview({ url, blob, fileName, title, subtitle }: PdfPreviewP
             <PrintIcon className="h-4 w-4" />
             <span className="hidden sm:inline">Imprimir</span>
           </Button>
-          <Button size="sm" onClick={descargar} className="h-8">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => descargar('estandar')}
+            className="h-8"
+            aria-label="Descargar PDF estándar"
+            title="Descargar PDF estándar"
+          >
             <DownloadIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Descargar PDF</span>
+            <span className="hidden md:inline">Estándar</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => descargar('institucional')}
+            className="h-8"
+            aria-label="Descargar PDF institucional"
+            title="Descargar PDF institucional"
+          >
+            <DownloadIcon className="h-4 w-4" />
+            <span className="hidden md:inline">Institucional</span>
           </Button>
         </div>
       </div>
 
       <div
         ref={viewportRef}
-        className="scrollbar-thin relative overflow-auto rounded-b-2xl bg-[#eaf0f7] px-3 py-5 sm:px-6 sm:py-7"
+        className="scrollbar-thin relative overflow-auto rounded-b-2xl bg-surface-muted px-3 py-5 sm:px-6 sm:py-7"
         style={{ maxHeight: 'min(78vh, 900px)' }}
       >
         <div className="mx-auto w-fit">

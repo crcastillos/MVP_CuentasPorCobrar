@@ -22,7 +22,7 @@ export function Pagination({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-      <p className="text-[11px] text-slate">
+      <p className="text-xs text-slate">
         Mostrando{' '}
         <span className="font-medium text-navy">
           {from}–{to}
@@ -36,7 +36,7 @@ export function Pagination({
         </PageBtn>
         {numbers.map((n, index) =>
           n === '…' ? (
-            <span key={`e-${index}`} className="px-1 text-[11px] text-slate-soft">
+            <span key={`e-${index}`} className="px-1 text-xs text-slate">
               …
             </span>
           ) : (
@@ -50,12 +50,12 @@ export function Pagination({
         </PageBtn>
       </div>
 
-      <label className="flex items-center gap-1.5 text-[11px] text-slate">
+      <label className="flex items-center gap-1.5 text-xs text-slate">
         Por página
         <select
           value={pageSize}
           onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          className="rounded-md border border-line bg-white px-2 py-1 text-[11.5px] text-ink"
+          className="rounded-md border border-line bg-white px-2 py-1 text-xs text-ink"
         >
           {PAGE_SIZES.map((size) => (
             <option key={size} value={size}>
@@ -88,12 +88,12 @@ function PageBtn({
       disabled={disabled}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 text-[11.5px] font-medium transition-colors ${
+      className={`flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 text-xs font-medium transition-colors ${
         active
           ? 'border-navy bg-navy text-white'
           : disabled
             ? 'cursor-not-allowed border-line text-slate-soft'
-            : 'border-line text-navy hover:border-navy/40 hover:bg-[#f8fbff]'
+            : 'border-line text-navy hover:border-navy/40 hover:bg-surface-soft'
       }`}
     >
       {children}

@@ -48,7 +48,7 @@ export function DatePicker({
       required={required}
     >
       <div className="relative">
-        <CalendarIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-soft" />
+        <CalendarIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
         <input
           ref={inputRef}
           id={inputId}

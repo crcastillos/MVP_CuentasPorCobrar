@@ -50,11 +50,13 @@ function isAuthPath(path: string): boolean {
 export class ApiError extends Error {
   readonly status: number
   readonly codigo?: string
+  readonly campo?: string
 
-  constructor(message: string, status: number, codigo?: string) {
+  constructor(message: string, status: number, codigo?: string, campo?: string) {
     super(message)
     this.status = status
     this.codigo = codigo
+    this.campo = campo
   }
 }
 
@@ -124,14 +126,16 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
   if (!res.ok) {
     let message = `Error ${res.status}`
     let codigo: string | undefined
+    let campo: string | undefined
     try {
-      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string }
+      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string; campo?: string }
       message = problem.detail ?? problem.title ?? message
       codigo = problem.codigo ?? undefined
+      campo = problem.campo ?? undefined
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new ApiError(message, res.status, codigo)
+    throw new ApiError(message, res.status, codigo, campo)
   }
 
   return res

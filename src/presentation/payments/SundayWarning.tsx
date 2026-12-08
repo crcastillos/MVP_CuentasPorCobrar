@@ -46,7 +46,7 @@ export function SundayWarning({
           <p className="text-[12px] font-semibold">
             {mode === 'DIAS' ? 'La fecha calculada cae en domingo' : 'La fecha seleccionada es domingo'}
           </p>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-warn/90">
+          <p className="mt-0.5 text-xs leading-relaxed text-warn/90">
             {formatIsoDateLong(fechaVencimiento)}. {mode === 'DIAS'
               ? 'Elige cómo continuar para mantener una fecha hábil:'
               : 'Puedes conservarla o elegir otra fecha.'}
@@ -76,8 +76,8 @@ export function SundayWarning({
               </Button>
             </div>
           ) : confirmed ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[11.5px] font-medium">
-              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-warn/15 text-[10px]">✓</span>
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium">
+              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-warn/15 text-xs">✓</span>
               Fecha de domingo confirmada. Puedes guardar el cambio.
             </p>
           ) : (

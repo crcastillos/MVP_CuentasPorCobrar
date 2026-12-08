@@ -10,12 +10,12 @@ public sealed partial class CuentasPorCobrarService
 {
     public async Task<PagedResult<NotaCreditoDto>> NotasAsync(long id, string usuario, int page, int size, CancellationToken ct)
     {
-        var ccf = await _db.Documentos.AsNoTracking()
-            .Where(d => d.Id == id && d.UsuarioId == usuario && d.TipoDte == "03")
+        var ccf = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => d.Id == id && d.TipoDte == "03")
             .Select(d => new { d.CodigoGeneracion, d.NumeroControl }).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Comprobante de crédito fiscal no encontrado.");
         var codigo = ccf.CodigoGeneracion.ToUpperInvariant();
-        var query = _db.Documentos.AsNoTracking().Where(d => d.UsuarioId == usuario && d.TipoDte == "05"
+        var query = _db.DocumentosDeCartera(usuario).AsNoTracking().Where(d => d.TipoDte == "05"
             && d.Relacionados.Any(r => r.TipoDocumento == "03" && r.TipoGeneracion == 2
                 && r.NumeroDocumento.ToUpper() == codigo));
         var total = await query.CountAsync(ct);
@@ -107,8 +107,8 @@ public sealed partial class CuentasPorCobrarService
 
     private async Task<ResolucionNota> ResolverNotaAsync(long id, string usuario, CancellationToken ct)
     {
-        var nota = await _db.Documentos.AsNoTracking().Include(d => d.Relacionados).Include(d => d.Emisor).Include(d => d.Receptor)
-            .SingleOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuario && d.TipoDte == "05", ct)
+        var nota = await _db.DocumentosDeCartera(usuario).AsNoTracking().Include(d => d.Relacionados).Include(d => d.Emisor).Include(d => d.Receptor)
+            .SingleOrDefaultAsync(d => d.Id == id && d.TipoDte == "05", ct)
             ?? throw new NotFoundException("Nota de crédito no encontrada.");
 
         if (nota.Relacionados.Count > 1)
@@ -118,8 +118,8 @@ public sealed partial class CuentasPorCobrarService
             || !Guid.TryParseExact(referencia.NumeroDocumento, "D", out var uuid))
             return new(nota, null, nota.TotalPagar, "La nota debe identificar un único CCF electrónico.");
         var codigo = uuid.ToString("D").ToUpperInvariant();
-        var candidatos = await _db.Documentos.AsNoTracking().Include(d => d.Emisor).Include(d => d.Receptor)
-            .Where(d => d.UsuarioId == usuario && d.TipoDte == "03" && d.CodigoGeneracion.ToUpper() == codigo)
+        var candidatos = await _db.DocumentosDeCartera(usuario).AsNoTracking().Include(d => d.Emisor).Include(d => d.Receptor)
+            .Where(d => d.TipoDte == "03" && d.CodigoGeneracion.ToUpper() == codigo)
             .Take(2).ToListAsync(ct);
         if (candidatos.Count != 1)
             return new(nota, null, nota.TotalPagar, "No se encontró un CCF relacionado que se pueda aplicar.");

@@ -8,10 +8,10 @@ public sealed record ResumenFinancieroDto(long DocumentoId, long Revision, decim
     string? CondicionPago, DateOnly? FechaVencimiento, string Estado, bool Vencido, bool TieneRetencion);
 
 public sealed record CobroDto(long Id, long FormaPagoId, string FormaCodigo, string FormaNombre,
-    long? InstitucionBancariaId, string? InstitucionBancaria, decimal Importe, DateTime FechaUtc,
+    long? InstitucionBancariaId, string? InstitucionBancaria, string? CuentaOrigen, decimal Importe, DateTime FechaUtc,
     short DesfaseMinutos, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
     DateTime? AnuladoEn, string? AnuladoPor, string? MotivoAnulacion, bool FormaActiva,
-    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio);
+    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio, bool CuentaOrigenObligatoria);
 
 public sealed record RetencionItemDto(long Id, int Numero, string Descripcion, decimal Cantidad,
     decimal VentaGravada, decimal? Base, decimal Tasa, decimal? Importe, string? MotivoNoElegible);
@@ -31,9 +31,9 @@ public sealed record ResultadoFinancieroDto(ResumenFinancieroDto Resumen, long? 
 public sealed record RetencionSeleccion(IReadOnlyList<long> ItemIds, bool RevisionFiscalConfirmada = false,
     string? Justificacion = null);
 public sealed record PrevisualizarRetencionRequest(IReadOnlyList<long> ItemIds);
-public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string Motivo);
+public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string? Motivo = null);
 public sealed record GuardarCobroRequest(long Revision, Guid Clave, long FormaPagoId, long? InstitucionBancariaId,
-    decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
-    RetencionSeleccion? Retencion = null);
+    string? CuentaOrigen, decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio,
+    string? Comentario, RetencionSeleccion? Retencion = null);
 public sealed record AnularCobroRequest(long Revision, Guid Clave, string Motivo);
 public sealed record MutacionNotaRequest(long Revision, Guid Clave, string Accion, string? Motivo);

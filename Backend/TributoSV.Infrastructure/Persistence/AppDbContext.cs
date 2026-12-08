@@ -41,18 +41,43 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<FormaPago> FormasPago { get; set; } = null!;
     public DbSet<ActividadEconomica> ActividadesEconomicas { get; set; } = null!;
     public DbSet<CatalogoImportacion> CatalogoImportaciones { get; set; } = null!;
+    public DbSet<Pais> Paises { get; set; } = null!;
+    public DbSet<TipoPersona> TiposPersona { get; set; } = null!;
+    public DbSet<DomicilioFiscal> DomiciliosFiscales { get; set; } = null!;
+    public DbSet<CatalogoMaestro> CatalogosMaestros { get; set; } = null!;
+    public DbSet<Cliente> Clientes { get; set; } = null!;
+    public DbSet<Empresa> Empresas { get; set; } = null!;
+    public DbSet<Proveedor> Proveedores { get; set; } = null!;
+    public DbSet<InvitacionAdministrador> InvitacionesAdministrador { get; set; } = null!;
+    public DbSet<PertenenciaEmpresa> PertenenciasEmpresa { get; set; } = null!;
+    public DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; set; } = null!;
 
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<OneTimeCode> OneTimeCodes { get; set; } = null!;
     public DbSet<SmtpSettings> SmtpSettings { get; set; } = null!;
 
+    public long? EmpresaCarteraId { get; internal set; }
+
+    public IQueryable<Documento> DocumentosDeCartera(string usuarioId) => EmpresaCarteraId is { } empresaId
+        ? Documentos.Where(d => d.EmpresaId == empresaId)
+        : Documentos.Where(d => d.EmpresaId == null && d.UsuarioId == usuarioId);
+
+    public IQueryable<Cliente> ClientesDeCartera() => Clientes.Where(c => c.EmpresaId == EmpresaCarteraId);
+
+    public Task BloquearCorreoCuentaAsync(string correoNormalizado, CancellationToken ct)
+        => Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"cuenta-correo:" + correoNormalizado}, 0))", ct);
+
     public Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted)
         => Database.BeginTransactionAsync(aislamiento, ct);
 
     public async Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct)
-        => (await Database.SqlQuery<long>(
-            $"SELECT id AS \"Value\" FROM documentos WHERE id = {id} AND usuario_id = {usuarioId} FOR UPDATE"
-        ).ToListAsync(ct)).Count != 0;
+    {
+        var consulta = EmpresaCarteraId is { } empresaId
+            ? Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM documentos WHERE id = {id} AND empresa_id = {empresaId} FOR UPDATE")
+            : Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM documentos WHERE id = {id} AND empresa_id IS NULL AND usuario_id = {usuarioId} FOR UPDATE");
+        return (await consulta.ToListAsync(ct)).Count != 0;
+    }
 
     public async Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct)
     {
@@ -62,6 +87,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             await Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT id FROM instituciones_bancarias WHERE id = {id} FOR SHARE", ct);
     }
+
+    public async Task<bool> BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct)
+    {
+        var encabezados = await Database.SqlQuery<string>(
+            $"SELECT codigo FROM catalogos_maestros WHERE codigo = {codigo} FOR UPDATE").ToListAsync(ct);
+        return encabezados.Count != 0;
+    }
+
+    public Task<List<string>> CodigosDesdeJsonOriginalAsync(string rutaJson, CancellationToken ct)
+        => Database.SqlQuery<string>($"""
+            SELECT DISTINCT v.codigo #>> ARRAY[]::text[] AS "Value"
+            FROM documentos d
+            CROSS JOIN LATERAL jsonb_path_query(d.json_original, CAST({rutaJson} AS jsonpath)) AS v(codigo)
+            WHERE jsonb_typeof(v.codigo) IN ('string', 'number')
+            """).ToListAsync(ct);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

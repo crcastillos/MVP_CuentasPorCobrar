@@ -66,7 +66,10 @@ public class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
             .HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
 
         // Índices
-        b.HasIndex(x => x.CodigoGeneracion).IsUnique();
+        b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.CodigoGeneracion).IsUnique().HasFilter("empresa_id IS NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.CodigoGeneracion }).IsUnique().HasFilter("empresa_id IS NOT NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.FechaEmision });
         b.HasIndex(x => x.UsuarioId);
         b.HasIndex(x => new { x.UsuarioId, x.FechaEmision });
         b.HasIndex(x => new { x.TipoDte, x.Version });

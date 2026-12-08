@@ -34,8 +34,8 @@ public sealed partial class CuentasPorCobrarService
     {
         // La identidad, los importes y los cobros se leen en la misma instantánea.
         await using var transaccion = await _db.IniciarTransaccionAsync(ct, IsolationLevel.RepeatableRead);
-        var venta = await _db.Documentos.AsNoTracking()
-            .Where(d => d.Id == id && d.UsuarioId == usuario && (d.TipoDte == "01" || d.TipoDte == "03"))
+        var venta = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => d.Id == id && (d.TipoDte == "01" || d.TipoDte == "03"))
             .Select(d => new { d.NumeroControl, d.TipoDte, d.FechaEmision, Emisor = d.Emisor.Nombre, Cliente = d.Receptor.Nombre })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Venta no encontrada.");
         var resumen = await ResumenAsync(id, usuario, ct);

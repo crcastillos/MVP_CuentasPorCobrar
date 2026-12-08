@@ -32,7 +32,7 @@ public class Departamento : ICatalogo
     public DateTime UpdatedAt { get; set; }
 }
 
-public class Municipio : ICatalogo
+public class Municipio : ICatalogoTerritorial
 {
     public long Id { get; set; }
     public string Codigo { get; set; } = null!;
@@ -47,7 +47,7 @@ public class Municipio : ICatalogo
     public DateTime UpdatedAt { get; set; }
 }
 
-public class Distrito : ICatalogo
+public class Distrito : ICatalogoTerritorial
 {
     public long Id { get; set; }
     public string Codigo { get; set; } = null!;

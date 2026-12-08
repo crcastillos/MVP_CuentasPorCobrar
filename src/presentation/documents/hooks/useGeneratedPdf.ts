@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DteDocument } from '../../../domain/documents/dte'
 
+export interface PdfVariant {
+  blob: Blob
+  url: string
+}
 
 interface PdfState {
   status: 'idle' | 'loading' | 'ready' | 'error'
-  blob?: Blob
-  url?: string
+  estandar?: PdfVariant
+  institucional?: PdfVariant
   error?: string
 }
 
-const cache = new Map<string, { blob: Blob; url: string }>()
+const cache = new Map<string, { estandar: PdfVariant; institucional: PdfVariant }>()
 
 export function useGeneratedPdf(document: DteDocument | null) {
   const [state, setState] = useState<PdfState>({ status: 'idle' })
@@ -31,7 +35,7 @@ export function useGeneratedPdf(document: DteDocument | null) {
     const key = document.identificacion.codigoGeneracion
     const cached = cache.get(key)
     if (cached) {
-      setState({ status: 'ready', blob: cached.blob, url: cached.url })
+      setState({ status: 'ready', ...cached })
       return
     }
 
@@ -39,12 +43,15 @@ export function useGeneratedPdf(document: DteDocument | null) {
     setState({ status: 'loading' })
 
     import('../../../infrastructure/pdf/generate')
-      .then(({ generarPdf }) => generarPdf(document))
-      .then((blob) => {
+      .then(({ generarPdfs }) => generarPdfs(document))
+      .then(({ estandar, institucional }) => {
         if (cancelled) return
-        const url = URL.createObjectURL(blob)
-        cache.set(key, { blob, url })
-        setState({ status: 'ready', blob, url })
+        const variantes = {
+          estandar: { blob: estandar, url: URL.createObjectURL(estandar) },
+          institucional: { blob: institucional, url: URL.createObjectURL(institucional) },
+        }
+        cache.set(key, variantes)
+        setState({ status: 'ready', ...variantes })
       })
       .catch((error: unknown) => {
         if (cancelled) return

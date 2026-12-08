@@ -16,15 +16,23 @@ const instalarSelect2 = (moduloSelect2 as unknown as {
   default: (ventana: Window, jquery: JQueryStatic) => void
 }).default
 
-export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar }: {
+export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar, disabled = false, requerido, errorId }: {
   id: string
   etiqueta: string
   placeholder: string
   valor: OpcionSelect2 | null
   alCambiar: (opcion: OpcionSelect2 | null) => void
   buscar: (texto: string, pagina: number, signal: AbortSignal) => Promise<Resultados>
+  disabled?: boolean
+  requerido?: boolean
+  errorId?: string
 }) {
   const campo = useRef<HTMLSelectElement>(null)
+  const acciones = useRef({ alCambiar, buscar })
+
+  useEffect(() => {
+    acciones.current = { alCambiar, buscar }
+  }, [alCambiar, buscar])
 
   useEffect(() => {
     const select = campo.current
@@ -58,7 +66,7 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar }:
           if (!activo) return peticion
           solicitud = control
           const { texto, pagina } = params.data as { texto: string; pagina: number }
-          void buscar(texto, pagina, control.signal).then((datos) => {
+          void acciones.current.buscar(texto, pagina, control.signal).then((datos) => {
             if (activo && !control.signal.aborted) resolver(datos)
           }).catch(() => {
             if (activo && !control.signal.aborted) rechazar()
@@ -79,7 +87,7 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar }:
     })
     $select.on('change.reactSelect2', () => {
       const opcion = select.selectedOptions[0]
-      alCambiar(opcion?.value ? { id: opcion.value, text: opcion.text } : null)
+      acciones.current.alCambiar(opcion?.value ? { id: opcion.value, text: opcion.text } : null)
     })
 
     function cerrarAlPulsarFuera(evento: PointerEvent) {
@@ -97,7 +105,7 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar }:
       contenedor.removeEventListener('pointerdown', cerrarAlPulsarFuera, true)
       $select.off('.reactSelect2').select2('destroy')
     }
-  }, [alCambiar, buscar, etiqueta, placeholder])
+  }, [etiqueta, placeholder])
 
   useEffect(() => {
     const select = campo.current
@@ -106,11 +114,19 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar }:
       select.add(new Option(valor.text, valor.id))
     }
     $(select).val(valor?.id ?? '').trigger('change.select2')
-  }, [valor, buscar])
+  }, [valor, etiqueta, placeholder])
+
+  useEffect(() => {
+    if (!campo.current) return
+    const combo = $(campo.current).next('.select2-container').find('[role="combobox"]')
+    combo.attr('aria-required', requerido ? 'true' : null)
+      .attr('aria-invalid', errorId ? 'true' : null)
+      .attr('aria-describedby', errorId ?? null)
+  }, [requerido, errorId, etiqueta, placeholder])
 
   return (
     <div className="filtro-select2 min-w-0">
-      <select ref={campo} id={id} className="w-full" aria-label={etiqueta}>
+      <select ref={campo} id={id} className="w-full" aria-label={etiqueta} disabled={disabled}>
         <option value="">{placeholder}</option>
       </select>
     </div>

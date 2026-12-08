@@ -18,7 +18,7 @@ export function RetencionCampos({ consulta, valor, onChange, moneda }: {
         {consulta.items.map((item) => {
           const seleccionado = valor.itemIds.includes(item.id)
           return (
-            <label key={item.id} className="flex gap-2 rounded-lg bg-[#f5f8fc] p-2.5 text-sm text-ink">
+            <label key={item.id} className="flex gap-2 rounded-lg bg-surface-input p-2.5 text-sm text-ink">
               <input type="checkbox" className="mt-1 self-start"
                 checked={seleccionado} disabled={item.base === null}
                 onChange={() => onChange({

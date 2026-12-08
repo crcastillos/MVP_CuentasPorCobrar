@@ -24,7 +24,7 @@ export function PaymentConditionSelector({
 
   return (
     <fieldset className="min-w-0" disabled={disabled}>
-      <legend className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">
+      <legend className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
         Condición de pago <span className="text-danger">*</span>
       </legend>
 
@@ -37,7 +37,7 @@ export function PaymentConditionSelector({
               className={`flex cursor-pointer gap-2.5 rounded-xl border px-3 py-3 transition-colors focus-within:ring-2 focus-within:ring-sky/40 ${
                 active
                   ? 'border-navy/45 bg-navy/[0.045] ring-1 ring-navy/10'
-                  : 'border-line bg-white hover:border-line-strong hover:bg-[#fbfdff]'
+                  : 'border-line bg-white hover:border-line-strong hover:bg-surface-alt'
               } ${disabled ? 'cursor-not-allowed opacity-70' : ''}`}
             >
               <input
@@ -51,10 +51,10 @@ export function PaymentConditionSelector({
               />
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5 font-display text-[13px] font-semibold text-navy">
-                  <Icon className="h-4 w-4 text-sky" />
+                  <Icon className="h-4 w-4 text-link" />
                   {PAYMENT_CONDITION_LABELS[option]}
                 </span>
-                <span className="mt-1 block text-[11px] leading-relaxed text-slate">
+                <span className="mt-1 block text-xs leading-relaxed text-slate">
                   {PAYMENT_CONDITION_DESCRIPTIONS[option]}
                 </span>
               </span>
@@ -64,7 +64,7 @@ export function PaymentConditionSelector({
       </div>
 
       {error ? (
-        <p role="alert" className="mt-1.5 text-[11px] leading-relaxed text-danger">
+        <p role="alert" className="mt-1.5 text-xs leading-relaxed text-danger">
           {error}
         </p>
       ) : null}

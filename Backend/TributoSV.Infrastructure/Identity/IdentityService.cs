@@ -294,6 +294,11 @@ public class IdentityService : IIdentityService
 
     public async Task<UserDto> CreateUserAsync(CreateUserRequest request, CancellationToken cancellationToken)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var emailNormalizado = _userManager.NormalizeEmail(request.Email)!;
+        await _db.BloquearCorreoCuentaAsync(emailNormalizado, cancellationToken);
+        if (await _db.InvitacionesAdministrador.AnyAsync(x => x.EmailNormalizado == emailNormalizado, cancellationToken))
+            throw new ConflictException("Ese correo está reservado para una invitación de empresa.");
         var user = new ApplicationUser
         {
             UserName = request.Email,
@@ -315,6 +320,7 @@ public class IdentityService : IIdentityService
         }
 
         var roles = await _userManager.GetRolesAsync(user);
+        await transaction.CommitAsync(cancellationToken);
         return new UserDto(user.Id, user.Email!, user.NombreCompleto, roles);
     }
 
@@ -336,8 +342,12 @@ public class IdentityService : IIdentityService
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         await LockRefreshTokensAsync(userId, cancellationToken);
+        await _db.Database.SqlQuery<string>($"""SELECT id AS "Value" FROM "AspNetUsers" WHERE id = {userId} FOR UPDATE""")
+            .ToListAsync(cancellationToken);
         var user = await _userManager.FindByIdAsync(userId)
             ?? throw new NotFoundException("Usuario no encontrado.");
+        if (user.ReservadaParaEmpresa)
+            throw new ConflictException("Esta cuenta se administra mediante su pertenencia a una empresa.");
 
         var current = await _userManager.GetRolesAsync(user);
         if (current.Count > 0)

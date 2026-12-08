@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
 import {
@@ -10,40 +10,66 @@ import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { FormDialog } from '../ui/FormDialog'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { CollapsibleSection } from '../ui/Layout'
 import { DownloadIcon } from '../ui/Icons'
+import { DetalleRetencionModal } from './DetalleRetencionModal'
 import { FiltrosPeriodoReporte } from './FiltrosPeriodoReporte'
+import { MarcoReporte } from './MarcoReporte'
 
-export function ReporteRetencionesModal({ cerrar }: { cerrar: () => void }) {
+type VerDetalle = (dte: DteRetenidoReporte, origen: HTMLButtonElement) => void
+
+export function ReporteRetencionesModal({ cerrar, pagina = false }: { cerrar: () => void; pagina?: boolean }) {
   const [filtros, setFiltros] = useState<FiltrosReporteGeneral>(() => ({ ...getMonthRange(), ambiente: '01' }))
   const [consulta, setConsulta] = useState(0)
+  const [detalle, setDetalle] = useState<DteRetenidoReporte | null>(null)
+  const origenDetalle = useRef<HTMLButtonElement | null>(null)
+  const verDetalle: VerDetalle = (dte, origen) => {
+    origenDetalle.current = origen
+    setDetalle(dte)
+  }
+
+  function cerrarDetalle() {
+    setDetalle(null)
+    window.requestAnimationFrame(() => origenDetalle.current?.focus({ preventScroll: true }))
+  }
+
   return (
-    <FormDialog open title="DTE con retenciones de renta" size="lg" onClose={cerrar}
-      footer={<Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
-      <div className="space-y-5">
-        <FiltrosPeriodoReporte prefijo="retenciones" filtros={filtros} aplicar={(nuevos) => {
-          setFiltros(nuevos)
-          setConsulta((valor) => valor + 1)
-        }} />
-        <ResultadoRetenciones key={consulta} filtros={filtros} />
-      </div>
-    </FormDialog>
+    <>
+      <MarcoReporte pagina={pagina} title="DTE con retenciones de renta" size="xl" onClose={cerrar} suspended={detalle !== null}
+        footer={pagina ? undefined : <Button variant="secondary" onClick={cerrar}>Cerrar</Button>}>
+        <div className="space-y-2.5">
+          <CollapsibleSection
+            title="Filtros del período"
+            summary={`${formatIsoDateShort(filtros.desde)}–${formatIsoDateShort(filtros.hasta)}`}
+            defaultOpen
+          >
+            <FiltrosPeriodoReporte prefijo="retenciones" filtros={filtros} aplicar={(nuevos) => {
+              setFiltros(nuevos)
+              setConsulta((valor) => valor + 1)
+            }} />
+          </CollapsibleSection>
+          <ResultadoRetenciones key={consulta} filtros={filtros} verDetalle={verDetalle} />
+        </div>
+      </MarcoReporte>
+      {detalle ? <DetalleRetencionModal dte={detalle} cerrar={cerrarDetalle} /> : null}
+    </>
   )
 }
 
-function ResultadoRetenciones({ filtros }: { filtros: FiltrosReporteGeneral }) {
+function ResultadoRetenciones({ filtros, verDetalle }: {
+  filtros: FiltrosReporteGeneral
+  verDetalle: VerDetalle
+}) {
   const leer = useCallback((signal: AbortSignal) => obtenerReporteRetenciones(filtros, signal), [filtros])
   const consulta = useLecturaFinanciera(leer)
   const [descarga, setDescarga] = useState<'xlsx' | 'pdf' | null>(null)
   const [errorDescarga, setErrorDescarga] = useState<string>()
   const reporte = consulta.data
   if (consulta.error) return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-danger" role="alert">{consulta.error}</p>
-      <Button size="sm" variant="secondary" onClick={consulta.recargar}>Reintentar</Button>
-    </div>
+    <ErrorState message={consulta.error} onRetry={consulta.recargar} />
   )
-  if (!reporte) return <p role="status" className="text-sm text-slate">Consultando retenciones…</p>
+  if (!reporte) return <LoadingState label="Consultando retenciones…" />
 
   async function descargar(datos: ReporteRetenciones, formato: 'xlsx' | 'pdf') {
     setDescarga(formato)
@@ -61,10 +87,10 @@ function ResultadoRetenciones({ filtros }: { filtros: FiltrosReporteGeneral }) {
   }
 
   return (
-    <section aria-label="Resultados de retenciones" className="space-y-3 border-t border-line pt-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-navy">
+    <section aria-label="Resultados de retenciones" className="space-y-2 border-t border-line pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-[14px] font-semibold text-navy">
             {formatIsoDateShort(reporte.filtros.desde)} a {formatIsoDateShort(reporte.filtros.hasta)}
           </h3>
           <p className="text-xs text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
@@ -72,7 +98,7 @@ function ResultadoRetenciones({ filtros }: { filtros: FiltrosReporteGeneral }) {
             Emisor {reporte.filtros.emisor || 'todos'} · Cliente {reporte.filtros.cliente || 'todos'} · DTE {reporte.filtros.numeroControl || 'todos'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           <Button size="sm" disabled={descarga !== null} onClick={() => void descargar(reporte, 'xlsx')}>
             <DownloadIcon className="h-4 w-4" />{descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
           </Button>
@@ -81,14 +107,20 @@ function ResultadoRetenciones({ filtros }: { filtros: FiltrosReporteGeneral }) {
           </Button>
         </div>
       </div>
-      {errorDescarga ? <p className="text-sm text-danger" role="alert">{errorDescarga}</p> : null}
-      <p className="text-xs leading-relaxed text-slate">{reporte.alcance}</p>
-      <section aria-label="Total retenido del período" className="rounded-xl bg-navy px-4 py-3 text-white">
-        <h4 className="font-display text-sm font-semibold">Total retenido del período</h4>
-        <p className="mt-1 text-xs text-white/85">{reporte.documentos.length} DTE con retención</p>
-        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+      {errorDescarga ? <ErrorState message={errorDescarga} size="sm" /> : null}
+      <details className="text-xs text-slate">
+        <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+        <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
+      </details>
+      <section aria-label="Retención total del período"
+        className="grid gap-3 rounded-xl bg-navy px-4 py-3 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="min-w-0">
+          <h4 className="font-display text-sm font-semibold">Retención total</h4>
+          <p className="mt-0.5 text-xs text-white/85">{reporte.documentos.length} DTE con retención</p>
+        </div>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 sm:justify-end">
           {reporte.totales.map((total) => (
-            <div key={total.moneda} className="min-w-0">
+            <div key={total.moneda} className="flex min-w-0 items-baseline gap-2">
               <dt className="text-xs text-white/85">{total.moneda}</dt>
               <dd className="break-words font-display text-lg font-semibold tabular-nums">{monto(total.totalRetenido, total.moneda)}</dd>
             </div>
@@ -96,21 +128,24 @@ function ResultadoRetenciones({ filtros }: { filtros: FiltrosReporteGeneral }) {
         </dl>
       </section>
       {reporte.documentos.length === 0
-        ? <p className="text-sm text-slate">No hay DTE con retención para los filtros consultados.</p>
-        : <ListaRetenciones key={reporte.version} documentos={reporte.documentos} />}
+        ? <EmptyState title="No hay DTE con retención para los filtros consultados." />
+        : <ListaRetenciones key={reporte.version} documentos={reporte.documentos} verDetalle={verDetalle} />}
     </section>
   )
 }
 
-function ListaRetenciones({ documentos }: { documentos: DteRetenidoReporte[] }) {
+function ListaRetenciones({ documentos, verDetalle }: {
+  documentos: DteRetenidoReporte[]
+  verDetalle: VerDetalle
+}) {
   const [pagina, setPagina] = useState(1)
   const [tamano, setTamano] = useState(10)
   const inicio = (pagina - 1) * tamano
   return (
-    <div className="rounded-xl border border-line">
+    <div className="overflow-hidden rounded-xl border border-line">
       <ul aria-label="DTE con retención" className="divide-y divide-line">
         {documentos.slice(inicio, inicio + tamano).map((dte) => (
-          <li key={dte.documentoId} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem]">
+          <li key={dte.documentoId} className="grid gap-x-4 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(11rem,auto)] sm:items-center">
             <div className="min-w-0">
               <p className="text-xs text-slate">DTE-{dte.tipoDte} · {formatIsoDateShort(dte.fechaEmision)}</p>
               <p className="break-all font-mono text-xs font-medium text-navy">{dte.numeroControl}</p>
@@ -123,14 +158,13 @@ function ListaRetenciones({ documentos }: { documentos: DteRetenidoReporte[] }) 
               </dl>
             </div>
             <dl className="min-w-0 sm:text-right">
-              <div><dt className="text-xs text-slate">Total retenido</dt>
-                <dd className="break-words font-display text-base font-semibold tabular-nums text-navy">{monto(dte.totalRetenido, dte.moneda)}</dd></div>
-              <div className="text-xs text-slate">
-                <dt className="mr-1 inline">Declarada en DTE</dt><dd className="inline tabular-nums">{monto(dte.declaradaDte, dte.moneda)}</dd>
-              </div>
-              <div className="text-xs text-slate">
-                <dt className="mr-1 inline">Por ítems</dt><dd className="inline tabular-nums">{monto(dte.porItems, dte.moneda)}</dd>
-              </div>
+              <dt className="text-xs text-slate">Retención</dt>
+              <dd>
+                <button type="button" aria-haspopup="dialog" onClick={(evento) => verDetalle(dte, evento.currentTarget)}
+                  className="break-words rounded font-display text-base font-semibold tabular-nums text-navy underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-sky">
+                  {monto(dte.retencion, dte.moneda)}
+                </button>
+              </dd>
             </dl>
           </li>
         ))}

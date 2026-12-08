@@ -20,7 +20,8 @@ public sealed record DocumentoResumenDto(
     DateOnly? FechaVencimiento = null,
     int? DiasCredito = null,
     decimal? SaldoPendiente = null,
-    string? Moneda = null);
+    string? Moneda = null,
+    decimal? RetencionAplicada = null);
 
 public sealed record DocumentoItemDto(
     int NumItem,
@@ -73,3 +74,9 @@ public sealed record DocumentQuery(
     bool SoloVentas = false);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+
+/// <summary>Solicitud para saber cuáles códigos de generación ya están almacenados en el servidor.</summary>
+public sealed record VerificarExistenciasRequest(string[]? CodigosGeneracion);
+
+/// <summary>Códigos de generación que ya existen en el servidor.</summary>
+public sealed record ExistenciasDocumentosDto(IReadOnlyList<string> Existentes);

@@ -1,4 +1,9 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+
+const estilosEtiqueta = {
+  default: 'text-xs font-medium uppercase tracking-[0.06em] text-slate',
+  plain: 'text-xs font-medium text-slate',
+}
 
 /** Label + hint + error accesibles para los controles del formulario. */
 export function Field({
@@ -9,34 +14,56 @@ export function Field({
   error,
   errorId,
   required = false,
+  labelStyle = 'default',
   children,
 }: {
   label: string
-  htmlFor: string
+  /** Id del control. Si se omite, la etiqueta nombra al grupo que envuelve los controles. */
+  htmlFor?: string
   hint?: string
   hintId?: string
   error?: string | null
   errorId?: string
   required?: boolean
+  labelStyle?: keyof typeof estilosEtiqueta
   children: ReactNode
 }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={htmlFor} className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-soft">
-        {label}
-        {required ? <span className="ml-0.5 text-danger">*</span> : null}
-      </label>
+  const idGrupo = useId()
+  const marcaRequerido = required ? <span className="ml-0.5 text-danger">*</span> : null
+  const etiqueta = htmlFor ? (
+    <label htmlFor={htmlFor} className={estilosEtiqueta[labelStyle]}>
+      {label}
+      {marcaRequerido}
+    </label>
+  ) : (
+    <span id={idGrupo} className={estilosEtiqueta[labelStyle]}>
+      {label}
+      {marcaRequerido}
+    </span>
+  )
+
+  const contenido = (
+    <>
+      {etiqueta}
       {children}
       {hint ? (
-        <p id={hintId} className="text-[11px] leading-relaxed text-slate">
+        <p id={hintId} className="text-xs leading-relaxed text-slate">
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-[11px] leading-relaxed text-danger">
+        <p id={errorId} role="alert" className="text-xs leading-relaxed text-danger">
           {error}
         </p>
       ) : null}
+    </>
+  )
+
+  return htmlFor ? (
+    <div className="flex flex-col gap-1">{contenido}</div>
+  ) : (
+    <div role="group" aria-labelledby={idGrupo} className="flex flex-col gap-1">
+      {contenido}
     </div>
   )
 }
