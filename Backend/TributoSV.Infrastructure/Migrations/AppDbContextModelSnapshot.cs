@@ -2112,6 +2112,42 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("clientes_estado_auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.EstadoProveedorAuditoria", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activo");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<long>("ProveedorId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_estados_proveedor_auditoria");
+
+                    b.HasIndex("ProveedorId")
+                        .HasDatabaseName("ix_estados_proveedor_auditoria_proveedor_id");
+
+                    b.ToTable("estados_proveedor_auditoria", (string)null);
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.FormaPago", b =>
                 {
                     b.Property<long>("Id")
@@ -2494,6 +2530,12 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("actividad");
 
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
                     b.Property<string>("Complemento")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -2563,6 +2605,13 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)")
                         .HasColumnName("nrc");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("revision");
 
                     b.Property<string>("Telefono")
                         .IsRequired()
@@ -3983,6 +4032,16 @@ namespace TributoSV.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_clientes_estado_auditoria_clientes_cliente_id");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.EstadoProveedorAuditoria", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Proveedor", null)
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estados_proveedor_auditoria_proveedores_proveedor_id");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.InvitacionAdministrador", b =>

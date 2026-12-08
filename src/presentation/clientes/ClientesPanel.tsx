@@ -5,9 +5,9 @@ import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Card'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
-import { Field } from '../ui/Field'
+import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
 import { PageHeader } from '../ui/Layout'
-import { confirmarCambio, controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { confirmarCambio, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { ClienteDialog } from './ClienteDialog'
 
 const leerUsuario = () => getMe()
@@ -48,18 +48,9 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
     <PageHeader title="Clientes" description="Consulta y administra las fichas de clientes."
       actions={<Button onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>} />
     <Card className="px-4 py-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Buscar" htmlFor="clientes-buscar">
-          <input id="clientes-buscar" type="search" className={controlFinanciero} value={buscar}
-            placeholder="Nombre, identificación o NRC" onChange={(e) => { setBuscar(e.target.value); setPage(1) }} />
-        </Field>
-        <Field label="Estado" htmlFor="clientes-estado">
-          <select id="clientes-estado" className={controlFinanciero} value={activo}
-            onChange={(e) => { setActivo(e.target.value); setPage(1) }}>
-            <option value="">Todos</option><option value="true">Activos</option><option value="false">Inactivos</option>
-          </select>
-        </Field>
-      </div>
+      <FiltrosListadoFichas id="clientes" etiqueta="Buscar" placeholder="Nombre, identificación o NRC"
+        buscar={buscar} estado={activo} alBuscar={valor => { setBuscar(valor); setPage(1) }}
+        alFiltrar={valor => { setActivo(valor); setPage(1) }} />
       {error || consulta.error ? <ErrorState message={error || consulta.error || ''} className="mt-3" /> : null}
     </Card>
     {!datos && !consulta.error ? <LoadingState label="Cargando clientes…" /> : null}

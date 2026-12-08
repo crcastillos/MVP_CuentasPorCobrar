@@ -1,16 +1,20 @@
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { ApiError } from '../../infrastructure/http/client'
 import {
-  catalogosProveedores, confirmarProveedorJson, crearProveedor, listarProveedores, previsualizarProveedorJson,
-  type AltaProveedor, type PrevisualizacionProveedorJson,
+  cambiarEstadoProveedor, catalogosProveedores, confirmarProveedorJson, consultarProveedor, crearProveedor,
+  editarProveedor, listarProveedores, previsualizarProveedorJson,
+  type AltaProveedor, type PrevisualizacionProveedorJson, type Proveedor, type ProveedorDetalle,
 } from '../../infrastructure/http/proveedores'
-import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { Pagination } from '../documents/components/Pagination'
+import { confirmarCambio, controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
+import { Badge, Card, CardHeader } from '../ui/Card'
 import { Field } from '../ui/Field'
+import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
 import { Select2 } from '../ui/Select2'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 
 const inicial: AltaProveedor = {
   tipoPersona: '', nombre: '', nombreComercial: '', nit: '', dui: '', nrc: '', actividad: '',
@@ -24,11 +28,37 @@ const buscarNormalizado = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '
 
 export function ProveedoresPanel() {
   const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState('')
   const [pagina, setPagina] = useState(1)
+  const [tamano, setTamano] = useState(20)
   const [modo, setModo] = useState<'manual' | 'json' | null>(null)
+  const [abierto, setAbierto] = useState<number | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
-  const leer = useCallback((signal: AbortSignal) => listarProveedores(busqueda, pagina, signal), [busqueda, pagina])
+  const leer = useCallback((signal: AbortSignal) => listarProveedores(busqueda, filtro, pagina, tamano, signal),
+    [busqueda, filtro, pagina, tamano])
   const lista = useLecturaFinanciera(leer)
+  const datos = lista.data
+
+  async function estado(proveedor: Proveedor) {
+    const accion = proveedor.activo ? 'Desactivar' : 'Reactivar'
+    setOcupado(true)
+    try {
+      if (!await confirmarCambio(`${accion} proveedor`, proveedor.nombre, accion)) return
+      setError('')
+      setMensaje('')
+      const actualizado = await cambiarEstadoProveedor(proveedor)
+      setPagina(datos?.page ?? 1)
+      lista.recargar()
+      setMensaje(actualizado.activo ? 'Se reactivó el proveedor.' : 'Se desactivó el proveedor.')
+    } catch (causa) {
+      setError(mensajeError(causa))
+      lista.recargar()
+    } finally {
+      setOcupado(false)
+    }
+  }
 
   return <div className="space-y-4">
     <PageHeader title="Proveedores" actions={<>
@@ -36,35 +66,89 @@ export function ProveedoresPanel() {
       <Button variant="secondary" onClick={() => { setMensaje(''); setModo('json') }}>Desde JSON</Button>
     </>} />
     {mensaje && <p role="status" className="rounded-lg bg-teal-soft p-3 text-sm">{mensaje}</p>}
-    <Field label="Buscar proveedor" htmlFor="buscar-proveedor">
-      <input id="buscar-proveedor" type="search" className={controlFinanciero} maxLength={250}
-        value={busqueda} onChange={e => { setBusqueda(e.target.value); setPagina(1) }} />
-    </Field>
+    <Card className="px-4 py-3">
+      <FiltrosListadoFichas id="proveedores" etiqueta="Buscar proveedor" placeholder="Nombre, identificación o NRC" maxLength={250}
+        buscar={busqueda} estado={filtro} alBuscar={valor => { setBusqueda(valor); setPagina(1) }}
+        alFiltrar={valor => { setFiltro(valor); setPagina(1) }} />
+    </Card>
+    {error && <ErrorState message={error} />}
     {lista.error ? <ErrorState message={lista.error} onRetry={lista.recargar} />
-      : !lista.data ? <LoadingState label="Cargando proveedores…" />
+      : !datos ? <LoadingState label="Cargando proveedores…" />
       : <>
-        {lista.data.items.length ? <ul className="divide-y divide-line rounded-lg border border-line bg-white">
-          {lista.data.items.map(p => <li key={p.id} className="px-4 py-3">
-            <p className="break-words font-semibold">{p.nombre}</p>
-            <p className="text-sm text-slate">{[p.tipoPersona === '1' ? 'Natural' : 'Jurídica',
-              p.nit && 'NIT ' + p.nit, p.dui && 'DUI ' + p.dui, 'NRC ' + p.nrc].filter(Boolean).join(' · ')}</p>
-          </li>)}
-        </ul> : <p className="text-sm text-slate">{busqueda ? 'No se encontraron proveedores.' : 'Todavía no hay proveedores.'}</p>}
-        {lista.data.total > lista.data.pageSize && <nav aria-label="Páginas de proveedores" className="flex items-center gap-3">
-          <Button size="sm" variant="secondary" disabled={pagina === 1} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
-          <span className="text-sm">Página {pagina}</span>
-          <Button size="sm" variant="secondary" disabled={pagina * lista.data.pageSize >= lista.data.total}
-            onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
+        {datos.items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {datos.items.map(p => <Card key={p.id} className="min-w-0 [overflow-wrap:anywhere]">
+            <CardHeader title={p.nombre} description={p.nombreComercial ?? undefined} action={<EstadoProveedor activo={p.activo} />} />
+            <div className="space-y-2 p-4">
+              <p className="text-sm text-slate">{[p.tipoPersona === '1' ? 'Natural' : 'Jurídica',
+                p.nit && 'NIT ' + p.nit, p.dui && 'DUI ' + p.dui, 'NRC ' + p.nrc].filter(Boolean).join(' · ')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setAbierto(p.id)}>Abrir ficha</Button>
+                <Button variant="secondary" size="sm" disabled={ocupado} onClick={() => void estado(p)}>
+                  {p.activo ? 'Desactivar' : 'Reactivar'}
+                </Button>
+              </div>
+            </div>
+          </Card>)}
+        </div> : <EmptyState title={busqueda || filtro ? 'No se encontraron proveedores.' : 'Todavía no hay proveedores.'}
+          description={busqueda || filtro ? 'Ajusta la búsqueda o el filtro de estado.' : undefined} />}
+        {datos.total > 0 && <nav aria-label="Páginas de proveedores">
+          <Pagination page={datos.page} pageSize={datos.pageSize} total={datos.total} onPageChange={setPagina}
+            onPageSizeChange={valor => { setTamano(valor); setPagina(1) }} />
         </nav>}
       </>}
     {modo && <FlujoProveedor modo={modo} cerrar={() => setModo(null)} guardado={(nombre, creado) => {
       setModo(null)
       setBusqueda(nombre)
+      setFiltro('')
       setPagina(1)
       setMensaje(creado ? 'Se registró el proveedor.' : 'Se reutilizó la ficha existente.')
       lista.recargar()
     }} />}
+    {abierto !== null && <FichaAbierta id={abierto} cerrar={() => setAbierto(null)} guardado={() => {
+      setAbierto(null)
+      lista.recargar()
+      setMensaje('Se guardaron los cambios en el proveedor.')
+    }} />}
   </div>
+}
+
+function EstadoProveedor({ activo }: { activo: boolean }) {
+  return <Badge tone={activo ? 'teal' : 'neutral'}>{activo ? 'Activo' : 'Inactivo'}</Badge>
+}
+
+function FichaAbierta({ id, cerrar, guardado }: { id: number; cerrar: () => void; guardado: () => void }) {
+  const leer = useCallback((signal: AbortSignal) => consultarProveedor(id, signal), [id])
+  const consulta = useLecturaFinanciera(leer)
+  const [editar, setEditar] = useState(false)
+  const detalle = consulta.data
+  if (editar && detalle) return <ProveedorDialog vista={null} edicion={detalle} cerrar={() => setEditar(false)} guardado={guardado} />
+  const p = detalle?.proveedor
+  const f = detalle?.ficha
+  return <FormDialog open title="Ficha del proveedor" size="lg" onClose={cerrar}>
+    {consulta.error ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
+      : detalle && p && f ? <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{p.nombre}</h3>
+          <EstadoProveedor activo={p.activo} />
+        </div>
+        <dl className="grid gap-3 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
+          {[
+            ['Tipo de persona', p.tipoPersona === '1' ? 'Natural' : 'Jurídica'],
+            ['Nombre comercial', p.nombreComercial], ['NIT', p.nit], ...(p.tipoPersona === '1' ? [['DUI', p.dui]] : []),
+            ['NRC', p.nrc], ['Actividad económica', `(${f.actividad}) ${detalle.actividadNombre}`],
+            ['Teléfono', f.telefono], ['Correo', f.correo],
+            ['Departamento', `(${f.departamento}) ${detalle.departamentoNombre}`],
+            ['Municipio', `(${f.municipio}) ${detalle.municipioNombre}`],
+            ['Distrito', `(${f.distrito}) ${detalle.distritoNombre}`], ['Complemento de la dirección', f.complemento],
+          ].map(([label, valor]) => <div key={label}><dt className="font-medium">{label}</dt>
+            <dd className="whitespace-pre-line text-slate">{valor || '—'}</dd></div>)}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setEditar(true)}>Editar ficha</Button>
+          <Button variant="secondary" onClick={cerrar}>Cerrar</Button>
+        </div>
+      </div> : <LoadingState label="Cargando ficha…" />}
+  </FormDialog>
 }
 
 type Acciones = { cerrar: () => void; guardado: (nombre: string, creado: boolean) => void }
@@ -103,6 +187,7 @@ function FlujoProveedor({ modo, cerrar, guardado }: Acciones & { modo: 'manual' 
       {vista?.existente ? <>
         <RevisionCompra vista={vista} confirmado={confirmar} cambiar={setConfirmar} />
         <p>Proveedor existente <strong>{vista.existente.nombre}</strong></p>
+        {!vista.existente.activo && <p className="text-sm text-slate">La ficha está inactiva y conservará su estado.</p>}
       </> : <Field label="Archivo JSON de compra" htmlFor="json-proveedor" required>
         <input id="json-proveedor" type="file" accept=".json,application/json" required disabled={ocupado}
           onChange={e => { setArchivo(e.target.files?.[0] ?? null); setError('') }} />
@@ -133,10 +218,13 @@ function RevisionCompra({ vista, confirmado, cambiar }: {
   </div>
 }
 
-function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: PrevisualizacionProveedorJson | null }) {
+function ProveedorDialog({ vista, edicion, cerrar, guardado }: Acciones & {
+  vista: PrevisualizacionProveedorJson | null
+  edicion?: ProveedorDetalle
+}) {
   const id = useId()
   const [ficha, setFicha] = useState(() => {
-    const datos = vista?.ficha
+    const datos = edicion ? { ...edicion.proveedor, ...edicion.ficha } : vista?.ficha
     if (!datos) return inicial
     const precargada = { ...inicial }
     for (const campo of Object.keys(precargada) as (keyof AltaProveedor)[]) precargada[campo] = datos[campo] ?? ''
@@ -153,6 +241,10 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
   const municipios = datos?.municipios.filter(x => x.departamento === ficha.departamento) ?? []
   const municipio = municipios.find(x => x.codigo === ficha.municipio)
   const distritos = datos?.distritos.filter(x => x.departamento === ficha.departamento && municipio?.distritos.includes(x.codigo)) ?? []
+  const etiquetasGuardadas = edicion && {
+    actividad: edicion.actividadNombre, departamento: edicion.departamentoNombre,
+    municipio: edicion.municipioNombre, distrito: edicion.distritoNombre,
+  }
 
   function cambiar(campo: keyof AltaProveedor, valor: string) {
     setError('')
@@ -166,12 +258,14 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
   }
 
   function texto(campo: keyof AltaProveedor, label: string, maxLength: number, required = true, tipo = 'text', minLength?: number) {
-    const props = { id: id + campo, className: `${controlFinanciero} w-full`, maxLength, required, minLength,
+    const soloLectura = !!edicion && (campo === 'nit' || campo === 'dui' || campo === 'nrc')
+    const props = { id: id + campo, className: `${controlFinanciero} w-full`, maxLength, required: required && !soloLectura, minLength,
+      readOnly: soloLectura,
       value: ficha[campo], disabled: guardando, 'aria-invalid': campoError === campo || undefined,
       'aria-describedby': campoError === campo ? id + 'error' : undefined,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => cambiar(campo, e.target.value) }
-    return <Field label={label} htmlFor={id + campo} required={required}
-      hint={campo === 'nit' && natural ? 'Ingresa el NIT o el DUI.' : undefined}>
+    return <Field label={label} htmlFor={id + campo} required={required && !soloLectura}
+      hint={campo === 'nit' && natural && !edicion ? 'Ingresa el NIT o el DUI.' : undefined}>
       {campo === 'complemento' ? <textarea {...props} rows={3} /> : <input {...props} type={tipo} />}
     </Field>
   }
@@ -179,9 +273,12 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
   function selector(campo: keyof typeof etiquetas, opciones: { codigo: string; nombre: string }[], disabled = false) {
     const label = etiquetas[campo]
     const resultados = opciones.map(x => ({ id: x.codigo, text: `(${x.codigo}) ${x.nombre}` }))
+    const guardado = campo !== 'tipoPersona' && edicion?.ficha[campo] === ficha[campo] && etiquetasGuardadas?.[campo]
+    const seleccionado = resultados.find(x => x.id === ficha[campo])
+      ?? (guardado ? { id: ficha[campo], text: `(${ficha[campo]}) ${guardado}` } : null)
     return <Field label={label} htmlFor={id + campo} required>
       <Select2 id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
-        disabled={guardando || disabled} valor={resultados.find(x => x.id === ficha[campo]) ?? null}
+        disabled={guardando || disabled} valor={seleccionado}
         errorId={campoError === campo ? id + 'error' : undefined}
         alCambiar={opcion => cambiar(campo, opcion?.id ?? '')} buscar={async termino => ({
           results: resultados.filter(x => buscarNormalizado(x.text).includes(buscarNormalizado(termino.trim()))),
@@ -229,7 +326,13 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
     setError('')
     setCampoError(undefined)
     try {
-      if (vista) {
+      if (edicion) {
+        const { nombre, nombreComercial, actividad, departamento, municipio, distrito, complemento, telefono, correo } = ficha
+        const proveedor = await editarProveedor(edicion.proveedor, {
+          nombre, nombreComercial, actividad, departamento, municipio, distrito, complemento, telefono, correo,
+        })
+        guardado(proveedor.nombre, false)
+      } else if (vista) {
         const resultado = await confirmarProveedorJson(vista.comprobante, confirmar, ficha)
         guardado(resultado.proveedor.nombre, resultado.creado)
       } else {
@@ -244,13 +347,16 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
     }
   }
 
-  return <FormDialog open title={vista ? 'Nuevo proveedor desde JSON' : 'Nuevo proveedor'} size="lg" onClose={cerrar} saving={guardando}>
+  return <FormDialog open title={edicion ? 'Editar proveedor' : vista ? 'Nuevo proveedor desde JSON' : 'Nuevo proveedor'}
+    size="lg" onClose={cerrar} saving={guardando}>
     {catalogos.error ? <ErrorState message={catalogos.error} onRetry={catalogos.recargar} />
       : !datos ? <LoadingState label="Cargando catálogos…" />
       : <form onSubmit={e => void guardar(e)} className="space-y-4">
         {vista && <RevisionCompra vista={vista} confirmado={confirmar} cambiar={setConfirmar} />}
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {selector('tipoPersona', datos.tipos)}
+          {edicion ? <Field label="Tipo de persona" htmlFor={id + 'tipoPersona'}>
+            <input id={id + 'tipoPersona'} className={`${controlFinanciero} w-full`} value={natural ? 'Natural' : 'Jurídica'} readOnly />
+          </Field> : selector('tipoPersona', datos.tipos)}
           {texto('nombre', natural ? 'Nombre completo' : juridica ? 'Razón social' : 'Nombre completo o razón social', 250)}
           {texto('nombreComercial', 'Nombre comercial', 150, false)}
           {texto('nit', 'NIT', 32, juridica)}
@@ -271,7 +377,9 @@ function ProveedorDialog({ vista, cerrar, guardado }: Acciones & { vista: Previs
         </fieldset>
         {error && <p id={id + 'error'} role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex gap-2">
-          <Button type="submit" disabled={guardando || (vista?.requiereConfirmarReceptor && !confirmar)}>Registrar proveedor</Button>
+          <Button type="submit" disabled={guardando || (vista?.requiereConfirmarReceptor && !confirmar)}>
+            {edicion ? 'Guardar cambios' : 'Registrar proveedor'}
+          </Button>
           <Button variant="secondary" onClick={cerrar} disabled={guardando}>Cancelar</Button>
         </div>
       </form>}

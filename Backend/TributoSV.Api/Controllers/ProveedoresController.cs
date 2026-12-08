@@ -14,8 +14,29 @@ namespace TributoSV.Api.Controllers;
 public sealed class ProveedoresController(ProveedoresService servicio, AccesoCuenta acceso, ICurrentUserService usuario) : ControllerBase
 {
     [HttpGet]
-    public async Task<PaginaProveedores> Listar(string? buscar, CancellationToken ct, int page = 1)
-        => await servicio.ListarAsync(await EmpresaAsync(ct), buscar, page, ct);
+    public async Task<PaginaProveedores> Listar(string? buscar, bool? activo, CancellationToken ct, int page = 1, int pageSize = 25)
+        => await servicio.ListarAsync(await EmpresaAsync(ct), buscar, activo, page, pageSize, ct);
+
+    [HttpGet("{id:long}")]
+    public async Task<ActionResult<ProveedorDetalleDto>> Consultar(long id, CancellationToken ct)
+    {
+        var ficha = await servicio.ConsultarAsync(await EmpresaAsync(ct), id, ct);
+        return ficha is null ? NotFound() : Ok(ficha);
+    }
+
+    [HttpPut("{id:long}")]
+    public async Task<ActionResult<ProveedorDto>> Editar(long id, EditarProveedorRequest request, CancellationToken ct)
+    {
+        var ficha = await servicio.EditarAsync(await EmpresaAsync(ct), id, request, ct);
+        return ficha is null ? NotFound() : Ok(ficha);
+    }
+
+    [HttpPut("{id:long}/estado")]
+    public async Task<ActionResult<ProveedorDto>> CambiarEstado(long id, EstadoProveedorRequest request, CancellationToken ct)
+    {
+        var ficha = await servicio.CambiarEstadoAsync(await EmpresaAsync(ct), id, usuario.UserId!, request, ct);
+        return ficha is null ? NotFound() : Ok(ficha);
+    }
 
     [HttpGet("catalogos")]
     public Task<CatalogosFichaFiscal> Catalogos([FromServices] CatalogosMaestrosService catalogos, CancellationToken ct)

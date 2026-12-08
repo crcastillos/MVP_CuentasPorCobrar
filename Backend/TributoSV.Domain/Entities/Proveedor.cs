@@ -19,4 +19,15 @@ public sealed class Proveedor
     public required string Correo { get; set; }
     public required string CreadoPor { get; set; }
     public DateTime CreadoEnUtc { get; set; }
+    public bool Activo { get; set; } = true;
+    public long Revision { get; set; }
+}
+
+public sealed class EstadoProveedorAuditoria
+{
+    public long Id { get; set; }
+    public long ProveedorId { get; set; }
+    public bool Activo { get; set; }
+    public required string UsuarioId { get; set; }
+    public DateTime FechaUtc { get; set; }
 }

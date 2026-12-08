@@ -34,6 +34,8 @@ public sealed class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
         b.Property(x => x.Complemento).HasMaxLength(200);
         b.Property(x => x.Telefono).HasMaxLength(30);
         b.Property(x => x.Correo).HasMaxLength(100);
+        b.Property(x => x.Activo).HasDefaultValue(true);
+        b.Property(x => x.Revision).HasDefaultValue(0L).IsConcurrencyToken();
 
         b.HasIndex(x => new { x.EmpresaId, x.Nombre, x.Id });
         b.HasIndex(x => new { x.EmpresaId, x.Nit }).IsUnique().HasDatabaseName(NitUnico).HasFilter("nit IS NOT NULL");
@@ -48,5 +50,15 @@ public sealed class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
             .HasPrincipalKey(x => new { x.Departamento, x.Codigo }).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Distrito>().WithMany().HasForeignKey(x => new { x.Departamento, x.Distrito })
             .HasPrincipalKey(x => new { x.Departamento, x.Codigo }).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class EstadoProveedorAuditoriaConfiguration : IEntityTypeConfiguration<EstadoProveedorAuditoria>
+{
+    public void Configure(EntityTypeBuilder<EstadoProveedorAuditoria> b)
+    {
+        b.ToTable("estados_proveedor_auditoria");
+        b.Property(x => x.UsuarioId).HasMaxLength(450);
+        b.HasOne<Proveedor>().WithMany().HasForeignKey(x => x.ProveedorId).OnDelete(DeleteBehavior.Restrict);
     }
 }

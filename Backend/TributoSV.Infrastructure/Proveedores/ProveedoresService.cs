@@ -1,4 +1,6 @@
 using System.Net.Mail;
+using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
@@ -15,11 +17,24 @@ public sealed record AltaProveedorRequest(string? TipoPersona, string? Nombre, s
     string? Nit, string? Dui, string? Nrc, string? Actividad, string? Departamento, string? Municipio,
     string? Distrito, string? Complemento, string? Telefono, string? Correo);
 
-public sealed record ProveedorDto(long Id, string TipoPersona, string Nombre, string? Nit, string? Dui, string Nrc);
+public sealed record FichaProveedor(string? Nombre, string? NombreComercial, string? Actividad, string? Departamento,
+    string? Municipio, string? Distrito, string? Complemento, string? Telefono, string? Correo);
+public sealed record EditarProveedorRequest(FichaProveedor Ficha, [property: JsonRequired] long Revision);
+public sealed record EstadoProveedorRequest([property: JsonRequired] bool Activo, [property: JsonRequired] long Revision);
+public sealed record ProveedorDto(long Id, string TipoPersona, string Nombre, string? Nit, string? Dui, string Nrc,
+    string? NombreComercial, bool Activo, long Revision);
+public sealed record ProveedorDetalleDto(ProveedorDto Proveedor, FichaProveedor Ficha,
+    string ActividadNombre, string DepartamentoNombre, string MunicipioNombre, string DistritoNombre);
 public sealed record PaginaProveedores(IReadOnlyList<ProveedorDto> Items, int Total, int Page, int PageSize);
 
 public sealed class ProveedoresService(AppDbContext db)
 {
+    private static readonly Expression<Func<Proveedor, ProveedorDto>> Resumen = p =>
+        new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision);
+    private static readonly Func<Proveedor, ProveedorDto> MapearResumen = Resumen.Compile();
+
+    private IQueryable<Proveedor> EnEmpresa(long empresaId) => db.Proveedores.Where(p => p.EmpresaId == empresaId);
+
     public static string? IdentificadorFiscal(string? valor, string campo = "nit")
     {
         var numero = Documento(valor, campo, 9, 14);
@@ -32,35 +47,97 @@ public sealed class ProveedoresService(AppDbContext db)
 
     public async Task<ProveedorDto?> ResolverDesdeDteAsync(long empresaId, string identificador, string nrc, CancellationToken ct)
     {
-        var candidatos = await db.Proveedores.AsNoTracking().Where(p => p.EmpresaId == empresaId &&
-            (p.Nit == identificador || p.Dui == identificador || p.Nrc == nrc)).ToListAsync(ct);
+        var candidatos = await EnEmpresa(empresaId).AsNoTracking().Where(p =>
+            p.Nit == identificador || p.Dui == identificador || p.Nrc == nrc).ToListAsync(ct);
         if (candidatos.Count == 0) return null;
         var candidato = candidatos[0];
         if (candidatos.Count != 1 || candidato.Nrc != nrc ||
             (candidato.Nit != identificador && candidato.Dui != identificador))
             throw new ConflictException("Los identificadores fiscales requieren revisión. No se guardó una ficha.",
                 "PROVEEDOR_IDENTIFICACION_EN_REVISION");
-        return new(candidato.Id, candidato.TipoPersona, candidato.Nombre, candidato.Nit, candidato.Dui, candidato.Nrc);
+        return MapearResumen(candidato);
     }
 
-    public async Task<PaginaProveedores> ListarAsync(long empresaId, string? buscar, int pagina, CancellationToken ct)
+    public async Task<PaginaProveedores> ListarAsync(long empresaId, string? buscar, bool? activo, int pagina, int tamano, CancellationToken ct)
     {
-        const int tamano = 25;
+        if (tamano is not (10 or 20 or 25 or 50)) tamano = 25;
         pagina = Math.Clamp(pagina, 1, 100_000);
-        var consulta = db.Proveedores.AsNoTracking().Where(x => x.EmpresaId == empresaId);
+        var consulta = EnEmpresa(empresaId).AsNoTracking();
+        if (activo.HasValue) consulta = consulta.Where(x => x.Activo == activo.Value);
         if (!string.IsNullOrWhiteSpace(buscar))
         {
             var termino = buscar.Trim().ToLowerInvariant();
             var identificador = termino.Replace("-", "").Replace(" ", "");
-            consulta = consulta.Where(x => x.Nombre.ToLower().Contains(termino) || identificador != "" &&
+            consulta = consulta.Where(x => x.Nombre.ToLower().Contains(termino) ||
+                (x.NombreComercial != null && x.NombreComercial.ToLower().Contains(termino)) || identificador != "" &&
                 ((x.Nit != null && x.Nit.Contains(identificador)) ||
                  (x.Dui != null && x.Dui.Contains(identificador)) || x.Nrc.Contains(identificador)));
         }
         var total = await consulta.CountAsync(ct);
+        pagina = Math.Min(pagina, Math.Max(1, (int)Math.Ceiling(total / (double)tamano)));
         var filas = await consulta.OrderBy(x => x.Nombre).ThenBy(x => x.Id).Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(x => new ProveedorDto(x.Id, x.TipoPersona, x.Nombre, x.Nit, x.Dui, x.Nrc)).ToListAsync(ct);
+            .Select(Resumen).ToListAsync(ct);
         return new(filas, total, pagina, tamano);
     }
+
+    public Task<ProveedorDetalleDto?> ConsultarAsync(long empresaId, long id, CancellationToken ct) =>
+        EnEmpresa(empresaId).AsNoTracking().Where(p => p.Id == id).Select(p => new ProveedorDetalleDto(
+            new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision),
+            new(p.Nombre, p.NombreComercial, p.Actividad, p.Departamento, p.Municipio, p.Distrito,
+                p.Complemento, p.Telefono, p.Correo),
+            db.ActividadesEconomicas.Where(x => x.Codigo == p.Actividad).Select(x => x.Nombre).First(),
+            db.Departamentos.Where(x => x.Codigo == p.Departamento).Select(x => x.Nombre).First(),
+            db.Municipios.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Municipio).Select(x => x.Nombre).First(),
+            db.Distritos.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Distrito).Select(x => x.Nombre).First()))
+        .SingleOrDefaultAsync(ct);
+
+    public async Task<ProveedorDto?> EditarAsync(long empresaId, long id, EditarProveedorRequest request, CancellationToken ct)
+    {
+        var p = await EnEmpresa(empresaId).SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
+        VerificarRevision(p, request.Revision);
+        var ficha = ValidarFicha(request.Ficha);
+        await ValidarCatalogosAsync(ficha, ct, p);
+        p.Nombre = ficha.Nombre!;
+        p.NombreComercial = ficha.NombreComercial;
+        p.Actividad = ficha.Actividad!;
+        p.Departamento = ficha.Departamento!;
+        p.Municipio = ficha.Municipio!;
+        p.Distrito = ficha.Distrito!;
+        p.Complemento = ficha.Complemento!;
+        p.Telefono = ficha.Telefono!;
+        p.Correo = ficha.Correo!;
+        await GuardarCambioAsync(p, ct);
+        return MapearResumen(p);
+    }
+
+    public async Task<ProveedorDto?> CambiarEstadoAsync(long empresaId, long id, string operador,
+        EstadoProveedorRequest request, CancellationToken ct)
+    {
+        var p = await EnEmpresa(empresaId).SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (p is null) return null;
+        if (p.Activo == request.Activo) return MapearResumen(p);
+        VerificarRevision(p, request.Revision);
+        p.Activo = request.Activo;
+        db.Add(new EstadoProveedorAuditoria { ProveedorId = p.Id, Activo = p.Activo, UsuarioId = operador, FechaUtc = DateTime.UtcNow });
+        await GuardarCambioAsync(p, ct);
+        return MapearResumen(p);
+    }
+
+    private static void VerificarRevision(Proveedor p, long revision)
+    {
+        if (p.Revision != revision) throw FichaModificada();
+    }
+
+    private async Task GuardarCambioAsync(Proveedor p, CancellationToken ct)
+    {
+        p.Revision++;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw FichaModificada(); }
+    }
+
+    private static ConflictException FichaModificada() =>
+        new("La ficha cambió. Vuelve a abrirla para consultar los datos actuales.", "PROVEEDOR_FICHA_MODIFICADA");
 
     public async Task<ProveedorDto> CrearAsync(long empresaId, string operador, AltaProveedorRequest request, CancellationToken ct)
     {
@@ -78,28 +155,21 @@ public sealed class ProveedoresService(AppDbContext db)
             throw Error("nit", tipo == Empresa.Juridica ? "Ingresa el NIT de la entidad." : "Ingresa el NIT o el DUI.");
         var nrc = Documento(request.Nrc, "nrc", 2, 8) ?? throw Error("nrc", "Ingresa el NRC.");
 
-        var correo = Texto(request.Correo, "correo", "el correo", 100, 6);
-        if (correo.Any(char.IsWhiteSpace) || !MailAddress.TryCreate(correo, out var email) ||
-            email.DisplayName.Length != 0 || email.Address != correo)
-            throw Error("correo", "Ingresa una sola dirección de correo válida.");
-
+        var ficha = ValidarFicha(new(request.Nombre, request.NombreComercial, request.Actividad, request.Departamento,
+            request.Municipio, request.Distrito, request.Complemento, request.Telefono, request.Correo));
         var proveedor = new Proveedor
         {
             EmpresaId = empresaId, TipoPersona = tipo, Nit = nit, Dui = dui, Nrc = nrc,
-            Nombre = Texto(request.Nombre, "nombre", "el nombre", 250),
-            NombreComercial = string.IsNullOrWhiteSpace(request.NombreComercial) ? null
-                : Texto(request.NombreComercial, "nombreComercial", "el nombre comercial", 150),
-            Actividad = Texto(request.Actividad, "actividad", "la actividad económica", 20),
-            Departamento = Texto(request.Departamento, "departamento", "el departamento", 10),
-            Municipio = Texto(request.Municipio, "municipio", "el municipio", 20),
-            Distrito = Texto(request.Distrito, "distrito", "el distrito", 20),
-            Complemento = Texto(request.Complemento, "complemento", "la dirección", 200, multilinea: true),
-            Telefono = Texto(request.Telefono, "telefono", "el teléfono", 30, 8),
-            Correo = correo, CreadoPor = operador, CreadoEnUtc = DateTime.UtcNow,
+            Nombre = ficha.Nombre!, NombreComercial = ficha.NombreComercial, Actividad = ficha.Actividad!,
+            Departamento = ficha.Departamento!, Municipio = ficha.Municipio!, Distrito = ficha.Distrito!,
+            Complemento = ficha.Complemento!, Telefono = ficha.Telefono!, Correo = ficha.Correo!,
+            CreadoPor = operador, CreadoEnUtc = DateTime.UtcNow,
         };
 
         await using var transaccion = await db.Database.BeginTransactionAsync(ct);
-        await ValidarCatalogosAsync(proveedor, ct);
+        if (!await db.TiposPersona.AnyAsync(x => x.Codigo == tipo && x.Activo, ct))
+            throw Error("tipoPersona", "Selecciona un tipo de persona activo.");
+        await ValidarCatalogosAsync(ficha, ct);
         var identificadores = new[] { nit, dui }.OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray();
         foreach (var valor in identificadores)
             await db.Database.ExecuteSqlInterpolatedAsync(
@@ -129,21 +199,38 @@ public sealed class ProveedoresService(AppDbContext db)
                     throw;
             }
         }
-        return new(proveedor.Id, tipo, proveedor.Nombre, nit, dui, nrc);
+        return MapearResumen(proveedor);
     }
 
-    private async Task ValidarCatalogosAsync(Proveedor p, CancellationToken ct)
+    private static FichaProveedor ValidarFicha(FichaProveedor f)
     {
-        if (!await db.TiposPersona.AnyAsync(x => x.Codigo == p.TipoPersona && x.Activo, ct))
-            throw Error("tipoPersona", "Selecciona un tipo de persona activo.");
-        if (!await db.ActividadesEconomicas.AnyAsync(x => x.Codigo == p.Actividad && x.Activo, ct))
+        var correo = Texto(f.Correo, "correo", "el correo", 100, 6);
+        if (correo.Any(char.IsWhiteSpace) || !MailAddress.TryCreate(correo, out var email) ||
+            email.DisplayName.Length != 0 || email.Address != correo)
+            throw Error("correo", "Ingresa una sola dirección de correo válida.");
+        return new(Texto(f.Nombre, "nombre", "el nombre", 250),
+            string.IsNullOrWhiteSpace(f.NombreComercial) ? null
+                : Texto(f.NombreComercial, "nombreComercial", "el nombre comercial", 150),
+            Texto(f.Actividad, "actividad", "la actividad económica", 20),
+            Texto(f.Departamento, "departamento", "el departamento", 10),
+            Texto(f.Municipio, "municipio", "el municipio", 20),
+            Texto(f.Distrito, "distrito", "el distrito", 20),
+            Texto(f.Complemento, "complemento", "la dirección", 200, multilinea: true),
+            Texto(f.Telefono, "telefono", "el teléfono", 30, 8), correo);
+    }
+
+    private async Task ValidarCatalogosAsync(FichaProveedor p, CancellationToken ct, Proveedor? anterior = null)
+    {
+        if (anterior?.Actividad != p.Actividad && !await db.ActividadesEconomicas.AnyAsync(x => x.Codigo == p.Actividad && x.Activo, ct))
             throw Error("actividad", "Selecciona una actividad económica activa.");
-        if (!await db.Departamentos.AnyAsync(x => x.Codigo == p.Departamento && x.Activo, ct))
+        var conservaTerritorio = anterior is not null && anterior.Departamento == p.Departamento &&
+            anterior.Municipio == p.Municipio && anterior.Distrito == p.Distrito;
+        if (!conservaTerritorio && !await db.Departamentos.AnyAsync(x => x.Codigo == p.Departamento && x.Activo, ct))
             throw Error("departamento", "Selecciona un departamento activo.");
-        if (!await db.Municipios.AnyAsync(x => x.Departamento == p.Departamento && x.Codigo == p.Municipio && x.Activo, ct))
+        if (!conservaTerritorio && !await db.Municipios.AnyAsync(x => x.Departamento == p.Departamento && x.Codigo == p.Municipio && x.Activo, ct))
             throw Error("municipio", "Selecciona un municipio activo del departamento indicado.");
-        if (!TerritorioClientes.Pertenece(p.Departamento, p.Municipio, p.Distrito) ||
-            !await db.Distritos.AnyAsync(x => x.Departamento == p.Departamento && x.Codigo == p.Distrito && x.Activo, ct))
+        if (!TerritorioClientes.Pertenece(p.Departamento!, p.Municipio!, p.Distrito!) ||
+            (!conservaTerritorio && !await db.Distritos.AnyAsync(x => x.Departamento == p.Departamento && x.Codigo == p.Distrito && x.Activo, ct)))
             throw Error("distrito", "Selecciona un distrito activo que pertenezca al municipio indicado.");
     }
 

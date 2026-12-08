@@ -24,13 +24,36 @@ export interface Proveedor {
   nit: string | null
   dui: string | null
   nrc: string
+  nombreComercial: string | null
+  activo: boolean
+  revision: number
+}
+
+type CampoEditable = Exclude<keyof AltaProveedor, 'tipoPersona' | 'nit' | 'dui' | 'nrc'>
+type FichaProveedor = Pick<AltaProveedor, CampoEditable>
+export interface ProveedorDetalle {
+  proveedor: Proveedor
+  ficha: Omit<FichaProveedor, 'nombreComercial'> & { nombreComercial: string | null }
+  actividadNombre: string
+  departamentoNombre: string
+  municipioNombre: string
+  distritoNombre: string
 }
 
 const raiz = '/api/proveedores'
 
-export const listarProveedores = (buscar: string, page: number, signal: AbortSignal) =>
+export const listarProveedores = (buscar: string, activo: string, page: number, pageSize: number, signal: AbortSignal) =>
   apiFetch<{ items: Proveedor[]; total: number; page: number; pageSize: number }>(
-    raiz + '?' + new URLSearchParams({ buscar, page: String(page) }), {}, signal)
+    raiz + '?' + new URLSearchParams({ buscar, page: String(page), pageSize: String(pageSize), ...(activo && { activo }) }), {}, signal)
+
+export const consultarProveedor = (id: number, signal: AbortSignal) =>
+  apiFetch<ProveedorDetalle>(raiz + '/' + id, {}, signal)
+
+export const editarProveedor = ({ id, revision }: Proveedor, ficha: FichaProveedor) =>
+  apiFetch<Proveedor>(raiz + '/' + id, { method: 'PUT', body: JSON.stringify({ ficha, revision }) })
+
+export const cambiarEstadoProveedor = ({ id, activo, revision }: Proveedor) =>
+  apiFetch<Proveedor>(`${raiz}/${id}/estado`, { method: 'PUT', body: JSON.stringify({ activo: !activo, revision }) })
 
 export const catalogosProveedores = (signal: AbortSignal) =>
   apiFetch<CatalogosFiscales>(raiz + '/catalogos', {}, signal)
