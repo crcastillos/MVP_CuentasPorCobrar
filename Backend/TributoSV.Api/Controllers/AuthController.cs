@@ -52,7 +52,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpGet("session")]
-    [Authorize]
+    [Authorize(Policy = RequisitoAccesoCuenta.Personal)]
     public async Task<ActionResult<SessionInfoDto>> Session(CancellationToken ct)
     {
         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value

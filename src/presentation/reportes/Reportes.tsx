@@ -16,12 +16,16 @@ import { MarcoReporte } from './MarcoReporte'
 import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
 import { ListaAbonos } from './ListaAbonos'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
+import { LibroVentasContribuyentes } from './LibroVentasContribuyentes'
 
 const ReporteGeneralModal = lazy(() => import('./ReporteGeneralModal').then((modulo) => ({ default: modulo.ReporteGeneralModal })))
 const ReporteCarteraModal = lazy(() => import('./ReporteCarteraModal').then((modulo) => ({ default: modulo.ReporteCarteraModal })))
 
-export function Reportes() {
-  const [abierto, setAbierto] = useState<'venta' | 'general' | 'retenciones' | 'cartera' | null>(null)
+export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
+  const [abierto, setAbierto] = useState<'venta' | 'general' | 'retenciones' | 'cartera' | 'libro' | null>(null)
+
+  if (abierto === 'libro' && permiteLibro)
+    return <LibroVentasContribuyentes cerrar={() => setAbierto(null)} />
 
   if (abierto === 'venta') {
     return <ReporteVentaModal pagina cerrar={() => setAbierto(null)} abrirGeneral={() => setAbierto('general')} />
@@ -56,6 +60,8 @@ export function Reportes() {
           Icono={ReporteVentaIcon} abrir={() => setAbierto('venta')} />
         <TarjetaReporte titulo="Resumen general de ventas" detalle="Ingresos, clientes e indicadores fiscales por período."
           Icono={ResumenGeneralIcon} abrir={() => setAbierto('general')} />
+        {permiteLibro && <TarjetaReporte titulo="Libro de ventas a contribuyentes" detalle="Detalle mensual por fecha de emisión."
+          Icono={ReporteVentaIcon} abrir={() => setAbierto('libro')} />}
         <TarjetaReporte titulo="DTE con retenciones de renta" detalle="Retenciones de ventas por documento y total del período."
           Icono={RetencionesIcon} abrir={() => setAbierto('retenciones')} />
         <TarjetaReporte titulo="Cuentas por cobrar" detalle="Saldos, vencimientos, abonos y ajustes por documento."

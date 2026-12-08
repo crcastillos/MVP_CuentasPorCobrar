@@ -30,6 +30,8 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 
 builder.Services.AddControllers();
+builder.Services.AddDataProtection();
+builder.Services.AddScoped<TributoSV.Api.Proveedores.AltaProveedorDesdeJson>();
 builder.Services.AddOpenApi();
 
 builder.Services.AddCors(options =>
@@ -56,6 +58,11 @@ builder.Services.AddRateLimiter(options =>
         o.PermitLimit = 20;
         o.Window = TimeSpan.FromMinutes(5);
     });
+    options.AddFixedWindowLimiter("invitaciones", o =>
+    {
+        o.PermitLimit = 60;
+        o.Window = TimeSpan.FromMinutes(1);
+    });
 });
 
 builder.Services.AddApplication();
@@ -76,6 +83,7 @@ app.UseRateLimiter();
 app.UseHttpsRedirection();
 
 app.UseAuthentication();
+app.UseMiddleware<CorteCarteraMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();

@@ -16,7 +16,7 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<AppDbConte
     public AppDbContext CreateDbContext(string[] args)
     {
         var global = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        var local = LeerUserSecret("ConnectionStrings:DefaultConnection");
+        var local = ConexionPostgres.EsValida(global) ? null : LeerUserSecret("ConnectionStrings:DefaultConnection");
         var connectionString = ConexionPostgres.EsValida(global) ? global
             : ConexionPostgres.EsValida(local) ? local
             : global ?? local ?? "Host=localhost;Port=5432;Database=tributo_sv;Username=postgres;Password=postgres";

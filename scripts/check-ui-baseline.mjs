@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { crearCuentaConfiguraciones } from './cuenta-configuraciones-test.mjs'
 
 /**
  * Baseline de UI (L0).
@@ -207,6 +208,9 @@ async function sembrar() {
     body: credenciales,
   })
   const eliminados = await limpiarSemilla(accessToken)
+  const configuracion = await crearCuentaConfiguraciones(body => apiFetch('/api/users', {
+    method: 'POST', token: accessToken, esperado: 201, body,
+  }))
 
   const definiciones = [
     { etiqueta: 'Contado', total: 282.5, credito: false },
@@ -241,7 +245,7 @@ async function sembrar() {
       archivo: documento,
     })
   }
-  return { eliminados, creados }
+  return { eliminados, creados, configuracion }
 }
 
 async function esperarRed(page, texto) {
@@ -515,15 +519,15 @@ const viewports = [
 
 function crearCapturador(page, viewport) {
   let indice = 0
-  return async function capturar(clave) {
+  return async function capturar(clave, destino = page) {
     if (!viewport.capturas.includes(clave)) return
     indice += 1
     const nombre = `${viewport.nombre}-${String(indice).padStart(2, '0')}-${clave}`
     try {
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForTimeout(300)
-      await page.screenshot({ path: join(salida, `${nombre}.png`) })
-      const medida = await page.evaluate(medirEnPagina)
+      await destino.evaluate(() => document.fonts.ready)
+      await destino.waitForTimeout(300)
+      await destino.screenshot({ path: join(salida, `${nombre}.png`) })
+      const medida = await destino.evaluate(medirEnPagina)
       metricas.push({ clave, viewport: viewport.nombre, archivo: `${nombre}.png`, ...medida })
       capturas.push({ clave, viewport: viewport.nombre, archivo: `${nombre}.png` })
       console.log(
@@ -652,19 +656,26 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
   })
 
   await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
-  await page.getByRole('button', { name: 'Configuraciones', exact: true }).click()
-  await page.getByRole('heading', { name: 'Configuraciones' }).waitFor({ timeout: 20000 })
-  await capturar('configuraciones')
-
-  await intentar('formas de pago', async () => {
-    await page.getByRole('button', { name: 'Formas de pago', exact: true }).click()
-    await esperarRed(page, '01 · Billetes y monedas')
-    await page.waitForTimeout(700)
-    await capturar('configuraciones-formas')
-    await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
+  const configuracion = await page.context().browser().newPage({
+    viewport: page.viewportSize(), timezoneId: 'America/El_Salvador',
+    ...(viewportNombre === 'movil' ? { isMobile: true, hasTouch: true } : {}),
   })
-
-  await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
+  try {
+    await configuracion.goto(frontend.href)
+    await configuracion.locator('#login-email').fill(semilla.configuracion.email)
+    await configuracion.locator('#login-password').fill(semilla.configuracion.password)
+    await configuracion.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
+    await configuracion.getByRole('button', { name: 'Configuraciones', exact: true }).click()
+    await configuracion.getByRole('heading', { name: 'Configuraciones' }).waitFor()
+    await capturar('configuraciones', configuracion)
+    await intentar('formas de pago', async () => {
+      await configuracion.getByRole('button', { name: 'Formas de pago', exact: true }).click()
+      await esperarRed(configuracion, '01 · Billetes y monedas')
+      await capturar('configuraciones-formas', configuracion)
+    })
+  } finally {
+    await configuracion.close()
+  }
   await page.getByRole('button', { name: 'Clientes', exact: true }).click()
   await page.getByRole('heading', { name: 'Clientes' }).waitFor({ timeout: 20000 })
   await page.waitForTimeout(900)

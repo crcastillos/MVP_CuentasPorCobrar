@@ -21,6 +21,7 @@ export function FormDialog({
   size = 'md',
   saving = false,
   suspended = false,
+  permitirDesplegables = false,
   onClose,
   returnFocusTo = null,
   footer,
@@ -32,6 +33,7 @@ export function FormDialog({
   size?: keyof typeof sizes
   saving?: boolean
   suspended?: boolean
+  permitirDesplegables?: boolean
   onClose: () => void
   returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
   footer?: ReactNode
@@ -60,7 +62,9 @@ export function FormDialog({
         aria-describedby={subtitle ? `${id}-subtitle` : undefined}
         aria-busy={saving}
         tabIndex={-1}
-        className={`flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl ${sizes[size]}`}
+        className={`flex max-h-[94vh] w-full flex-col rounded-2xl border border-line bg-white shadow-2xl ${sizes[size]} ${permitirDesplegables
+          ? 'relative overflow-visible [&_.select2-results__option]:min-h-10 [&_.select2-results__option]:[overflow-wrap:anywhere] [&_.select2-results__options]:[max-height:min(200px,32dvh)]'
+          : 'overflow-hidden'}`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
@@ -89,7 +93,7 @@ export function FormDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
 
         {footer ? (
-          <footer className="flex flex-col-reverse gap-2 border-t border-line bg-surface-alt px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
+          <footer className={`flex flex-col-reverse gap-2 border-t border-line bg-surface-alt px-4 py-3 sm:flex-row sm:justify-end sm:px-5 ${permitirDesplegables ? 'rounded-b-2xl' : ''}`}>
             {footer}
           </footer>
         ) : null}

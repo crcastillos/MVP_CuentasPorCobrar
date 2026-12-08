@@ -1,5 +1,4 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { getMe } from '../../infrastructure/http/auth'
 import {
   cambiarForma, catalogosCobros, eliminarBanco, guardarBanco,
   type BancoCobro, type CatalogosCobros,
@@ -18,11 +17,6 @@ import {
 } from './finanzasUi'
 
 type Seccion = 'formas' | 'bancos' | 'maestros'
-
-interface DatosCatalogos {
-  admin: boolean
-  catalogos: CatalogosCobros
-}
 
 interface DefinicionSeccion {
   id: Seccion
@@ -134,11 +128,7 @@ export function ConfiguracionesCobros() {
 }
 
 function PanelConfiguracion({ seccion }: { seccion: Exclude<Seccion, 'maestros'> }) {
-  const leer = useCallback(async (signal: AbortSignal) => {
-    const usuario = await getMe()
-    const admin = usuario.roles.includes('Admin')
-    return { admin, catalogos: await catalogosCobros(admin, signal) }
-  }, [])
+  const leer = useCallback((signal: AbortSignal) => catalogosCobros(true, signal), [])
   const consulta = useLecturaFinanciera(leer)
   const [ocupado, setOcupado] = useState(false)
   const [editor, setEditor] = useState<EditorBanco | null>(null)
@@ -191,11 +181,11 @@ function EstadoError({ mensaje, reintentar }: { mensaje: string; reintentar: () 
 }
 
 function FormasPanel({ datos, ocupado, cambiar }: {
-  datos: DatosCatalogos
+  datos: CatalogosCobros
   ocupado: boolean
   cambiar: (operacion: () => Promise<void>) => Promise<void>
 }) {
-  const formas = datos.catalogos.formas
+  const formas = datos.formas
   const activas = formas.filter((forma) => forma.activo).length
 
   return (
@@ -222,13 +212,11 @@ function FormasPanel({ datos, ocupado, cambiar }: {
                   {forma.activo ? 'Activa' : 'Inactiva'}
                 </span>
               </div>
-              {datos.admin ? (
-                <Button size="sm" variant={forma.activo ? 'secondary' : 'info'} disabled={ocupado}
-                  aria-label={`${forma.activo ? 'Desactivar' : 'Activar'} ${forma.nombre}`}
-                  onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>
-                  {forma.activo ? 'Desactivar' : 'Activar'}
-                </Button>
-              ) : null}
+              <Button size="sm" variant={forma.activo ? 'secondary' : 'info'} disabled={ocupado}
+                aria-label={`${forma.activo ? 'Desactivar' : 'Activar'} ${forma.nombre}`}
+                onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>
+                {forma.activo ? 'Desactivar' : 'Activar'}
+              </Button>
             </li>
           )
         })}
@@ -238,14 +226,14 @@ function FormasPanel({ datos, ocupado, cambiar }: {
 }
 
 function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
-  datos: DatosCatalogos
+  datos: CatalogosCobros
   ocupado: boolean
   editor: EditorBanco | null
   setEditor: (editor: EditorBanco | null) => void
   guardado: () => void
   borrar: (banco: BancoCobro) => Promise<void>
 }) {
-  const bancos = datos.catalogos.bancos
+  const bancos = datos.bancos
 
   return (
     <div className="space-y-3">
@@ -253,11 +241,9 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
         <p className="text-[12px] text-slate">
           {bancos.length} {bancos.length === 1 ? 'institución' : 'instituciones'} en el catálogo
         </p>
-        {datos.admin ? (
-          <Button size="sm" onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>
-            Agregar institución
-          </Button>
-        ) : null}
+        <Button size="sm" onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>
+          Agregar institución
+        </Button>
       </div>
 
       {editor?.tipo === 'nuevo' ? (
@@ -294,14 +280,12 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
                     ) : null}
                   </div>
                 </div>
-                {datos.admin ? (
-                  <div className="flex gap-1.5">
-                    <Button size="sm" variant="secondary" onClick={() => setEditor({ tipo: 'editar', banco })}>Editar</Button>
-                    {!banco.enUso ? (
-                      <Button size="sm" variant="danger" disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar</Button>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="secondary" onClick={() => setEditor({ tipo: 'editar', banco })}>Editar</Button>
+                  {!banco.enUso ? (
+                    <Button size="sm" variant="danger" disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar</Button>
+                  ) : null}
+                </div>
               </li>
             )
           ))}

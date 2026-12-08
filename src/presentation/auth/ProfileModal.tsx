@@ -31,7 +31,7 @@ const EMPTY_SMTP: SmtpSettingsDto = {
 
 type Tab = 'datos' | 'password' | 'smtp'
 
-export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; onClose: () => void; accesoLegado: boolean }) {
   const { session } = useAuth()
   const [me, setMe] = useState<MeResponse | null>(null)
   const [tab, setTab] = useState<Tab>('datos')
@@ -51,7 +51,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
   const [smtp, setSmtp] = useState<SmtpSettingsDto>(EMPTY_SMTP)
   const [busySmtp, setBusySmtp] = useState(false)
 
-  const isAdmin = me?.roles.includes('Admin') ?? false
+  const isAdmin = accesoLegado && (me?.roles.includes('Admin') ?? false)
   const mmss = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
   useEffect(() => {

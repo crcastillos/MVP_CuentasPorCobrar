@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TributoSV.Api.Extensions;
 using TributoSV.Application.Common.Interfaces;
+using TributoSV.Infrastructure.Identity;
 using TributoSV.Application.Documents;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
 [Route("api/dte")]
-[Authorize]
+[Authorize(Policy = RequisitoAccesoCuenta.Cartera)]
 public class DocumentosController : ControllerBase
 {
     private const long MaxRequestBytes = 8 * 1024 * 1024;
@@ -91,7 +92,8 @@ public class DocumentosController : ControllerBase
         CancellationToken ct)
     {
         var existentes = await _documentService.ExistentesAsync(
-            request.CodigosGeneracion ?? Array.Empty<string>(), ct);
+            request.CodigosGeneracion ?? Array.Empty<string>(),
+            _currentUser.UserId ?? throw new UnauthorizedAccessException("No autenticado."), ct);
         return Ok(new ExistenciasDocumentosDto(existentes));
     }
 

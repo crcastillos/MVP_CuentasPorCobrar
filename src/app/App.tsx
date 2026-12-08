@@ -12,12 +12,19 @@ import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados
 import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
 import { Reportes } from '../presentation/reportes/Reportes'
 import { ClientesPanel } from '../presentation/clientes/ClientesPanel'
+import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
+import { EmpresasPanel } from '../presentation/empresas/EmpresasPanel'
+import { ProveedoresPanel } from '../presentation/proveedores/ProveedoresPanel'
+import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
+import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
+import { ErrorState, LoadingState } from '../presentation/ui/States'
 
-type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes'
+type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores'
 type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
   const { email, booting } = useAuth()
+  if (window.location.pathname === '/aceptar-invitacion') return <AceptarInvitacion />
 
   if (booting) {
     return (
@@ -27,7 +34,7 @@ export default function App() {
     )
   }
 
-  return email ? <AppShell email={email} /> : <LoginScreen />
+  return email ? <AppShell key={email} email={email} /> : <LoginScreen />
 }
 
 function AppShell({ email }: { email: string }) {
@@ -36,6 +43,13 @@ function AppShell({ email }: { email: string }) {
   const [vista, setVista] = useState<Vista>('inicio')
   const [pestana, setPestana] = useState<PestanaCobros>('leer')
   const [profileOpen, setProfileOpen] = useState(false)
+  const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
+  const puedeAbrir = vista === 'empresas' ? acceso?.administracionInnovasal
+    : vista === 'configuraciones' ? acceso?.configuraciones
+    : vista === 'proveedores' ? Boolean(acceso?.empresa)
+    : vista === 'cobros' || vista === 'clientes' ? acceso?.legado || acceso?.carteraEmpresa
+    : true
+  const vistaActual = puedeAbrir ? vista : 'inicio'
 
   const volverAlMenu = () => {
     setVista('inicio')
@@ -51,8 +65,12 @@ function AppShell({ email }: { email: string }) {
     <div className="app-backdrop flex min-h-screen flex-col">
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
-      {vista === 'inicio' ? (
-        <MainMenu onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista(modulo))} />
+      {!acceso || error ? (
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {error ? <ErrorState message={error} onRetry={recargar} /> : <LoadingState label="Cargando acceso…" />}
+        </main>
+      ) : vistaActual === 'inicio' ? (
+        <MainMenu acceso={acceso} onSelect={(modulo) => (modulo === 'cobros' ? abrirCobros() : setVista(modulo))} />
       ) : (
         <>
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
@@ -66,7 +84,7 @@ function AppShell({ email }: { email: string }) {
             </button>
           </div>
 
-          {vista === 'cobros' ? (
+          {vistaActual === 'cobros' ? (
             <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Cuentas por cobrar">
               <div className="flex gap-1 overflow-x-auto border-b border-line">
                 <ModuloButton active={pestana === 'leer'} onClick={() => setPestana('leer')}>
@@ -83,18 +101,20 @@ function AppShell({ email }: { email: string }) {
           ) : null}
 
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
-            {vista === 'cobros' && pestana === 'leer' && <LeerDte />}
-            {vista === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
-            {vista === 'cobros' && pestana === 'reportes' && <Reportes />}
-            {vista === 'configuraciones' && <ConfiguracionesCobros />}
-            {vista === 'clientes' && <ClientesPanel />}
+            {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
+            {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
+            {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
+            {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
+            {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
+            {vistaActual === 'empresas' && <EmpresasPanel />}
+            {vistaActual === 'proveedores' && <ProveedoresPanel />}
           </main>
         </>
       )}
 
       <AppFooter />
 
-      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />
     </div>
   )
 }

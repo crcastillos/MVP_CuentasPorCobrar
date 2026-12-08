@@ -9,29 +9,39 @@ public static class CatalogoConfigurations
 {
     public static void Apply(ModelBuilder builder)
     {
-        Base(builder.Entity<Departamento>(), "CAT012");
-        Territorial(builder.Entity<Municipio>(), "CAT013");
-        Territorial(builder.Entity<Distrito>(), "CAT008");
-        Base(builder.Entity<UnidadMedida>(), "CAT014");
-        Base(builder.Entity<TipoItem>(), "CAT011");
+        Base(builder.Entity<Departamento>(), "CAT012", maestro: true);
+        Territorial(builder.Entity<Municipio>(), "CAT013", maestro: true);
+        Territorial(builder.Entity<Distrito>(), "CAT008", maestro: true);
+        Base(builder.Entity<UnidadMedida>(), "CAT014", maestro: true);
+        Base(builder.Entity<TipoItem>(), "CAT011", maestro: true);
         Base(builder.Entity<CondicionOperacion>(), "condiciones_operacion");
         Base(builder.Entity<TipoDocumento>(), "tipos_documento");
-        Base(builder.Entity<Tributo>(), "CAT015");
-        Base(builder.Entity<TipoDocumentoIdentificacion>(), "CAT022");
+        Base(builder.Entity<Tributo>(), "CAT015", maestro: true);
+        Base(builder.Entity<TipoDocumentoIdentificacion>(), "CAT022", maestro: true);
         Base(builder.Entity<TipoEstablecimiento>(), "tipos_establecimiento");
         Base(builder.Entity<FormaPago>(), "formas_pago");
-        Base(builder.Entity<ActividadEconomica>(), "CAT019");
-        Base(builder.Entity<Pais>(), "CAT020");
-        Base(builder.Entity<TipoPersona>(), "CAT029");
-        Base(builder.Entity<DomicilioFiscal>(), "CAT032");
+        Base(builder.Entity<ActividadEconomica>(), "CAT019", maestro: true);
+        Base(builder.Entity<Pais>(), "CAT020", maestro: true);
+        Base(builder.Entity<TipoPersona>(), "CAT029", maestro: true);
+        Base(builder.Entity<DomicilioFiscal>(), "CAT032", maestro: true);
 
         ConfigureMaestros(builder.Entity<CatalogoMaestro>());
         ConfigureImportaciones(builder.Entity<CatalogoImportacion>());
     }
 
-    private static void Common<T>(EntityTypeBuilder<T> b, string table) where T : class
+    private static void Common<T>(EntityTypeBuilder<T> b, string table, bool maestro = false) where T : class
     {
-        b.ToTable(table);
+        if (maestro)
+        {
+            b.ToTable(table, t => t.HasCheckConstraint(
+                $"ck_{table.ToLowerInvariant()}_catalogo_codigo", $"catalogo_codigo = '{table}'"));
+            b.Property<string>("CatalogoCodigo").HasMaxLength(6).IsRequired().HasDefaultValue(table);
+            b.HasOne<CatalogoMaestro>().WithMany().HasForeignKey("CatalogoCodigo").OnDelete(DeleteBehavior.Restrict);
+        }
+        else
+        {
+            b.ToTable(table);
+        }
         b.Property("Codigo").HasMaxLength(20).IsRequired();
         b.Property("Nombre").HasMaxLength(250).IsRequired();
         b.Property("Activo").HasDefaultValue(true);
@@ -39,15 +49,15 @@ public static class CatalogoConfigurations
         b.Property("VersionFuente").HasMaxLength(100);
     }
 
-    private static void Base<T>(EntityTypeBuilder<T> b, string table) where T : class
+    private static void Base<T>(EntityTypeBuilder<T> b, string table, bool maestro = false) where T : class
     {
-        Common(b, table);
+        Common(b, table, maestro);
         b.HasIndex("Codigo").IsUnique();
     }
 
-    private static void Territorial<T>(EntityTypeBuilder<T> b, string table) where T : class
+    private static void Territorial<T>(EntityTypeBuilder<T> b, string table, bool maestro = false) where T : class
     {
-        Common(b, table);
+        Common(b, table, maestro);
         b.Property("Departamento").HasMaxLength(10).IsRequired();
         b.HasIndex("Departamento", "Codigo").IsUnique();
     }

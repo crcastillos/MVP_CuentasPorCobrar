@@ -1,8 +1,9 @@
 import type { ComponentType, SVGProps } from 'react'
-import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon } from '../ui/Icons'
+import type { AccesoCuenta } from '../../infrastructure/http/empresas'
+import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon, ShieldIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 
-type VistaModulo = 'cobros' | 'configuraciones' | 'clientes'
+type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores'
 
 interface Modulo {
   id: VistaModulo | 'compras'
@@ -17,6 +18,13 @@ const modulos: Modulo[] = [
     id: 'clientes',
     titulo: 'Clientes',
     descripcion: 'Consulta y administra las fichas de clientes.',
+    Icono: ResumenGeneralIcon,
+    acento: 'sky',
+  },
+  {
+    id: 'proveedores',
+    titulo: 'Proveedores',
+    descripcion: 'Consulta y registra proveedores de tu empresa.',
     Icono: ResumenGeneralIcon,
     acento: 'sky',
   },
@@ -43,6 +51,14 @@ const modulos: Modulo[] = [
   },
 ]
 
+const empresas: Modulo = {
+  id: 'empresas',
+  titulo: 'Administración INNOVASAL',
+  descripcion: 'Registra empresas y asigna su primera cuenta administradora.',
+  Icono: ShieldIcon,
+  acento: 'navy',
+}
+
 const acentosIcono: Record<Modulo['acento'], string> = {
   navy: 'bg-navy/8 text-navy',
   sky: 'bg-sky-soft text-sky-deep',
@@ -55,16 +71,28 @@ const acentosEnlace: Record<Modulo['acento'], string> = {
   neutral: 'text-slate',
 }
 
-export function MainMenu({ onSelect }: { onSelect: (vista: VistaModulo) => void }) {
+export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect: (vista: VistaModulo) => void }) {
+  const visibles = [empresas, ...modulos].filter(modulo => {
+    switch (modulo.id) {
+      case 'empresas': return acceso.administracionInnovasal
+      case 'configuraciones': return acceso.configuraciones
+      case 'compras': return acceso.legado
+      case 'proveedores': return Boolean(acceso.empresa)
+      default: return acceso.legado || acceso.carteraEmpresa
+    }
+  })
+  const descripcion = acceso.empresa
+    ? acceso.empresa.nit ? `NIT ${acceso.empresa.nit}` : undefined
+    : 'Selecciona un módulo para comenzar a trabajar.'
   return (
     <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
       <PageHeader
         eyebrow="Menú principal"
-        title="¿Qué deseas gestionar hoy?"
-        description="Selecciona un módulo para comenzar a trabajar."
+        title={acceso.empresa?.razonSocial ?? '¿Qué deseas gestionar hoy?'}
+        description={visibles.length || acceso.empresa ? descripcion : 'Esta cuenta no tiene módulos disponibles.'}
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {modulos.map((modulo) => {
+        {visibles.map((modulo) => {
           const disponible = modulo.id !== 'compras'
           const Icono = modulo.Icono
           return (

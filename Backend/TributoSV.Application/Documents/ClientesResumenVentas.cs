@@ -51,8 +51,8 @@ public sealed partial class CuentasPorCobrarService
 
     private IQueryable<IdentidadClienteResumen> IdentidadesClientesResumen(string usuario, string ambiente)
     {
-        var receptores = _db.Documentos.AsNoTracking()
-            .Where(d => d.UsuarioId == usuario && d.Ambiente == ambiente && d.Estado == EstadoDocumento.Validado &&
+        var receptores = _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => d.Ambiente == ambiente && d.Estado == EstadoDocumento.Validado &&
                 (d.TipoDte == "01" || d.TipoDte == "03" || d.TipoDte == "05"))
             .Select(d => d.Receptor).Distinct();
         return from receptor in receptores

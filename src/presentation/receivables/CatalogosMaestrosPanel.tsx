@@ -1,8 +1,7 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
-import { getMe } from '../../infrastructure/http/auth'
 import {
-  crearRegistroCatalogo, detalleCatalogoMaestro, editarEncabezadoCatalogo, listarCatalogosMaestros,
-  type CatalogoMaestro, type RegistroCatalogo,
+  crearRegistroCatalogo, editarEncabezadoCatalogo, editarRegistroCatalogo, eliminarRegistroCatalogo,
+  gestionCatalogoMaestro, listarCatalogosMaestros, type CatalogoMaestro, type RegistroCatalogo, type RegistroCatalogoGestion,
 } from '../../infrastructure/http/catalogosMaestros'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
@@ -11,7 +10,7 @@ import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { ChevronLeftIcon } from '../ui/Icons'
 import { ImportarCatalogoForm, SelectDepartamento } from './ImportarCatalogoForm'
-import { controlFinanciero, mensajeError, useLecturaFinanciera } from './finanzasUi'
+import { confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera } from './finanzasUi'
 
 interface EstadoGuardado {
   ocupado: boolean
@@ -22,20 +21,15 @@ export function CatalogosMaestrosPanel({ ocupado, setOcupado }: EstadoGuardado) 
   const [catalogo, setCatalogo] = useState<CatalogoMaestro | null>(null)
   const [editando, setEditando] = useState<string | null>(null)
   const [cambios, setCambios] = useState<Record<string, CatalogoMaestro>>({})
-  const leer = useCallback(async (signal: AbortSignal) => {
-    const [usuario, catalogos] = await Promise.all([getMe(), listarCatalogosMaestros(signal)])
-    return { admin: usuario.roles.includes('Admin'), catalogos }
-  }, [])
-  const consulta = useLecturaFinanciera(leer)
+  const consulta = useLecturaFinanciera(listarCatalogosMaestros)
 
   if (!consulta.data) return <EstadoLectura error={consulta.error} reintentar={consulta.recargar} />
-  const { admin, catalogos } = consulta.data
-  const catalogosOrdenados = [...catalogos].sort((a, b) =>
+  const catalogosOrdenados = [...consulta.data].sort((a, b) =>
     a.codigo.localeCompare(b.codigo, 'es', { numeric: true }),
   )
 
   if (catalogo) {
-    return <CatalogoDetalle key={catalogo.codigo} catalogo={catalogo} admin={admin}
+    return <CatalogoDetalle key={catalogo.codigo} catalogo={catalogo}
       ocupado={ocupado} setOcupado={setOcupado} volver={() => setCatalogo(null)} />
   }
 
@@ -46,7 +40,7 @@ export function CatalogosMaestrosPanel({ ocupado, setOcupado }: EstadoGuardado) 
         return (
           <Card key={item.codigo} className={`[&_h2]:break-words ${editando === item.codigo ? 'sm:col-span-2' : ''}`}>
             <CardHeader title={item.titulo} description={item.descripcion}
-              action={admin && editando !== item.codigo ? (
+              action={editando !== item.codigo ? (
                 <Button size="sm" variant="secondary" disabled={ocupado}
                   aria-label={`Editar encabezado de ${item.titulo}`}
                   onClick={() => setEditando(item.codigo)}>Editar</Button>
@@ -117,21 +111,36 @@ function EditarEncabezado({ catalogo, ocupado, setOcupado, cancelar, guardado }:
   )
 }
 
-function CatalogoDetalle({ catalogo, admin, ocupado, setOcupado, volver }: EstadoGuardado & {
+function CatalogoDetalle({ catalogo, ocupado, setOcupado, volver }: EstadoGuardado & {
   catalogo: CatalogoMaestro
-  admin: boolean
   volver: () => void
 }) {
-  const leer = useCallback((signal: AbortSignal) => detalleCatalogoMaestro(catalogo.codigo, signal), [catalogo.codigo])
+  const leer = useCallback((signal: AbortSignal) => gestionCatalogoMaestro(catalogo.codigo, signal), [catalogo.codigo])
   const consulta = useLecturaFinanciera(leer)
-  const [modo, setModo] = useState<'alta' | 'importacion' | null>(null)
+  const [modo, setModo] = useState<'alta' | 'importacion' | RegistroCatalogo | null>(null)
   const [mensaje, setMensaje] = useState('')
   const datos = consulta.data
+  const registroEdicion = typeof modo === 'object' ? modo : null
 
   function guardado(texto: string) {
     setMensaje(texto)
     setModo(null)
     consulta.recargar()
+  }
+
+  async function eliminar(registro: RegistroCatalogoGestion) {
+    if (ocupado || registro.motivoBloqueo) return
+    setOcupado(true)
+    try {
+      if (!await confirmarCambio('Eliminar registro del catálogo', `${registro.codigo} · ${registro.nombre}`, 'Eliminar', true)) return
+      await eliminarRegistroCatalogo(catalogo.codigo, registro)
+      guardado('Se eliminó el registro.')
+    } catch (causa) {
+      notificarFinanzas(mensajeError(causa), 'error')
+      consulta.recargar()
+    } finally {
+      setOcupado(false)
+    }
   }
 
   return (
@@ -142,10 +151,10 @@ function CatalogoDetalle({ catalogo, admin, ocupado, setOcupado, volver }: Estad
       </Button>
       <Card className="[&_h2]:break-words">
         <CardHeader title={catalogo.titulo} description={catalogo.descripcion}
-          action={admin && datos && !modo ? (
+          action={datos && !modo ? (
             <>
-              <Button size="sm" onClick={() => { setMensaje(''); setModo('alta') }}>Agregar registro</Button>
-              <Button size="sm" variant="secondary" onClick={() => { setMensaje(''); setModo('importacion') }}>
+              <Button size="sm" disabled={ocupado} onClick={() => { setMensaje(''); setModo('alta') }}>Agregar registro</Button>
+              <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => { setMensaje(''); setModo('importacion') }}>
                 Importar Markdown
               </Button>
             </>
@@ -153,16 +162,18 @@ function CatalogoDetalle({ catalogo, admin, ocupado, setOcupado, volver }: Estad
         <div className="space-y-3 px-4 py-3 sm:px-5">
           {mensaje ? <p role="status" className="rounded-lg bg-teal-soft p-3 text-sm text-ink">{mensaje}</p> : null}
           {consulta.error || !datos ? <EstadoLectura error={consulta.error} reintentar={consulta.recargar} /> : null}
-          {datos && modo === 'alta' ? (
-            <AltaCatalogoForm catalogo={catalogo} departamentos={datos.departamentos} ocupado={ocupado}
-              setOcupado={setOcupado} cancelar={() => setModo(null)} guardado={() => guardado('Se agregó el registro.')} />
+          {datos && (modo === 'alta' || registroEdicion) ? (
+            <RegistroCatalogoForm catalogo={catalogo} departamentos={datos.departamentos} ocupado={ocupado}
+              registro={registroEdicion} setOcupado={setOcupado} cancelar={() => setModo(null)}
+              guardado={() => guardado(registroEdicion ? 'Se actualizó el registro.' : 'Se agregó el registro.')} />
           ) : null}
           {datos && modo === 'importacion' ? (
             <ImportarCatalogoForm catalogo={catalogo} departamentos={datos.departamentos} ocupado={ocupado}
               setOcupado={setOcupado} cancelar={() => setModo(null)} guardado={guardado} />
           ) : null}
           {datos && !modo ? <TablaRegistros catalogo={catalogo} registros={datos.registros}
-            departamentos={datos.departamentos} /> : null}
+            departamentos={datos.departamentos} ocupado={ocupado} eliminar={(registro) => void eliminar(registro)}
+            editar={(registro) => { setMensaje(''); setModo(registro) }} /> : null}
         </div>
       </Card>
     </div>
@@ -173,10 +184,13 @@ function textoBusqueda(texto: string) {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
 }
 
-function TablaRegistros({ catalogo, registros, departamentos }: {
+function TablaRegistros({ catalogo, registros, departamentos, ocupado, editar, eliminar }: {
   catalogo: CatalogoMaestro
-  registros: RegistroCatalogo[]
+  registros: RegistroCatalogoGestion[]
   departamentos: RegistroCatalogo[]
+  editar: (registro: RegistroCatalogo) => void
+  eliminar: (registro: RegistroCatalogoGestion) => void
+  ocupado: boolean
 }) {
   const [busqueda, setBusqueda] = useState('')
   const [pagina, setPagina] = useState(1)
@@ -229,12 +243,13 @@ function TablaRegistros({ catalogo, registros, departamentos }: {
                 <th scope="col" className="px-3 py-2">Valor</th>
                 {catalogo.territorial ? <th scope="col" className="px-3 py-2">Departamento</th> : null}
                 <th scope="col" className="px-3 py-2">Estado</th>
+                <th scope="col" className="px-3 py-2">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {visibles.length === 0 ? (
                 <tr>
-                  <td colSpan={catalogo.territorial ? 4 : 3} className="px-3 py-5 text-slate">
+                  <td colSpan={catalogo.territorial ? 5 : 4} className="px-3 py-5 text-slate">
                     <span role="status">{registros.length ? 'No se encontraron registros.' : 'Todavía no hay registros.'}</span>
                   </td>
                 </tr>
@@ -245,6 +260,20 @@ function TablaRegistros({ catalogo, registros, departamentos }: {
                   <td className="px-3 py-2 break-words">{registro.nombre}</td>
                   {catalogo.territorial ? <td className="px-3 py-2">{nombres.get(registro.departamento ?? '') ?? registro.departamento}</td> : null}
                   <td className="px-3 py-2"><Badge tone={registro.activo ? 'teal' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge></td>
+                  <td className="px-3 py-2">
+                    <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => editar(registro)}
+                      aria-label={`Editar registro ${registro.codigo}${registro.departamento ? ` del departamento ${registro.departamento}` : ''}`}>
+                      Editar
+                    </Button>
+                    {registro.motivoBloqueo ? (
+                      <p className="mt-1 max-w-48 text-xs text-slate">{registro.motivoBloqueo}</p>
+                    ) : (
+                      <Button size="sm" variant="danger" disabled={ocupado} onClick={() => eliminar(registro)}
+                        aria-label={`Eliminar registro ${registro.codigo}`}>
+                        Eliminar
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -256,14 +285,16 @@ function TablaRegistros({ catalogo, registros, departamentos }: {
   )
 }
 
-function AltaCatalogoForm({ catalogo, departamentos, ocupado, setOcupado, cancelar, guardado }: EstadoGuardado & {
+function RegistroCatalogoForm({ catalogo, departamentos, registro, ocupado, setOcupado, cancelar, guardado }: EstadoGuardado & {
   catalogo: CatalogoMaestro
   departamentos: RegistroCatalogo[]
+  registro: RegistroCatalogo | null
   cancelar: () => void
   guardado: () => void
 }) {
   const [codigo, setCodigo] = useState('')
-  const [nombre, setNombre] = useState('')
+  const [nombre, setNombre] = useState(registro?.nombre ?? '')
+  const [activo, setActivo] = useState(registro?.activo ?? true)
   const [departamento, setDepartamento] = useState('')
   const [error, setError] = useState<string>()
 
@@ -273,7 +304,8 @@ function AltaCatalogoForm({ catalogo, departamentos, ocupado, setOcupado, cancel
     setOcupado(true)
     setError(undefined)
     try {
-      await crearRegistroCatalogo(catalogo.codigo, codigo, nombre, catalogo.territorial ? departamento : null)
+      if (registro) await editarRegistroCatalogo(catalogo.codigo, registro, nombre, activo)
+      else await crearRegistroCatalogo(catalogo.codigo, codigo, nombre, catalogo.territorial ? departamento : null)
       guardado()
     } catch (causa) {
       setError(mensajeError(causa))
@@ -284,15 +316,33 @@ function AltaCatalogoForm({ catalogo, departamentos, ocupado, setOcupado, cancel
 
   return (
     <form onSubmit={(e) => void guardar(e)} className="space-y-3">
-      <Field label="Código" htmlFor="maestro-codigo" required>
-        <input autoFocus id="maestro-codigo" className={controlFinanciero} required maxLength={20} pattern="[A-Za-z0-9]+"
-          value={codigo} onChange={(e) => setCodigo(e.target.value)} />
-      </Field>
+      {registro ? (
+        <>
+          <p className="text-sm text-slate">Código <span className="font-mono">{registro.codigo}</span></p>
+          {registro.departamento ? <p className="text-sm text-slate">Departamento {
+            departamentos.find((item) => item.codigo === registro.departamento)?.nombre ?? registro.departamento
+          }</p> : null}
+        </>
+      ) : (
+        <Field label="Código" htmlFor="maestro-codigo" required>
+          <input autoFocus id="maestro-codigo" className={controlFinanciero} required maxLength={20} pattern="[A-Za-z0-9]+"
+            value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+        </Field>
+      )}
       <Field label="Valor" htmlFor="maestro-nombre" required>
-        <input id="maestro-nombre" className={controlFinanciero} required maxLength={250}
+        <input autoFocus={!!registro} id="maestro-nombre" className={controlFinanciero} required maxLength={250}
           value={nombre} onChange={(e) => setNombre(e.target.value)} />
       </Field>
-      {catalogo.territorial ? (
+      {registro ? (
+        <Field label="Estado" htmlFor="maestro-estado" required>
+          <select id="maestro-estado" className={controlFinanciero} disabled={ocupado}
+            value={activo ? 'activo' : 'inactivo'} onChange={(e) => setActivo(e.target.value === 'activo')}>
+            <option value="activo">Activo</option>
+            <option value="inactivo">Inactivo</option>
+          </select>
+        </Field>
+      ) : null}
+      {catalogo.territorial && !registro ? (
         <Field label="Departamento" htmlFor="maestro-departamento" required>
           <SelectDepartamento id="maestro-departamento" departamentos={departamentos}
             valor={departamento} cambiar={setDepartamento} ocupado={ocupado} />

@@ -3,6 +3,7 @@ namespace TributoSV.Domain.Entities;
 /// <summary>Parte emisora (dimensión desduplicada por NIT cuando existe).</summary>
 public class Emisor
 {
+    public long? EmpresaId { get; set; }
     public long Id { get; set; }
     public string? Nit { get; set; }
     public string? Nrc { get; set; }

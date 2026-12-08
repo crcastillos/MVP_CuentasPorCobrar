@@ -12,7 +12,7 @@ import { ClienteDialog } from './ClienteDialog'
 
 const leerUsuario = () => getMe()
 
-export function ClientesPanel() {
+export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boolean }) {
   const [buscar, setBuscar] = useState('')
   const [activo, setActivo] = useState('')
   const [page, setPage] = useState(1)
@@ -24,7 +24,7 @@ export function ClientesPanel() {
   const leer = useCallback((signal: AbortSignal) => listarClientes(buscar, activo, page, pageSize, signal),
     [buscar, activo, page, pageSize])
   const consulta = useLecturaFinanciera(leer)
-  const admin = usuario.data?.roles.includes('Admin')
+  const admin = carteraEmpresa || usuario.data?.roles.includes('Admin')
   const datos = consulta.data
   const paginacion = datos && <Pagination page={datos.page} pageSize={pageSize} total={datos.total} onPageChange={setPage}
     onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />

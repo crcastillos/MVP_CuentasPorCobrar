@@ -50,22 +50,32 @@ public static class CatalogSeeder
             return;
         }
 
+        HashSet<string>? encabezados = null;
+        try
+        {
+            encabezados = (await db.CatalogosMaestros.Select(x => x.Codigo).ToListAsync()).ToHashSet();
+        }
+        catch (PostgresException ex) when (ex.SqlState == "42P01")
+        {
+            logger.LogInformation("El esquema actual aún no contiene encabezados de catálogos.");
+        }
+
         var now = DateTime.UtcNow;
 
         if (data.TryGetValue("departamentos", out var deps))
-            SeedIfTableExists(logger, db.Departamentos, deps, r => new Departamento { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.Departamentos, deps, r => new Departamento { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT012");
 
         if (data.TryGetValue("municipios", out var munis))
-            SeedIfTableExists(logger, db.Municipios, munis, r => new Municipio { Codigo = r.Codigo, Nombre = r.Nombre, Departamento = r.Departamento ?? string.Empty, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.Municipios, munis, r => new Municipio { Codigo = r.Codigo, Nombre = r.Nombre, Departamento = r.Departamento ?? string.Empty, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT013");
 
         if (data.TryGetValue("distritos", out var dists))
-            SeedIfTableExists(logger, db.Distritos, dists, r => new Distrito { Codigo = r.Codigo, Nombre = r.Nombre, Departamento = r.Departamento ?? string.Empty, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.Distritos, dists, r => new Distrito { Codigo = r.Codigo, Nombre = r.Nombre, Departamento = r.Departamento ?? string.Empty, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT008");
 
         if (data.TryGetValue("unidadesMedida", out var um))
-            SeedIfTableExists(logger, db.UnidadesMedida, um, r => new UnidadMedida { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.UnidadesMedida, um, r => new UnidadMedida { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT014");
 
         if (data.TryGetValue("tiposItem", out var ti))
-            SeedIfTableExists(logger, db.TiposItem, ti, r => new TipoItem { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.TiposItem, ti, r => new TipoItem { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT011");
 
         if (data.TryGetValue("condicionesOperacion", out var co))
             SeedIfTableExists(logger, db.CondicionesOperacion, co, r => new CondicionOperacion { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
@@ -74,10 +84,10 @@ public static class CatalogSeeder
             SeedIfTableExists(logger, db.TiposDocumento, td, r => new TipoDocumento { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
 
         if (data.TryGetValue("tributos", out var tr))
-            SeedIfTableExists(logger, db.Tributos, tr, r => new Tributo { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.Tributos, tr, r => new Tributo { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT015");
 
         if (data.TryGetValue("tiposDocumentoIdentificacion", out var tdi))
-            SeedIfTableExists(logger, db.TiposDocumentoIdentificacion, tdi, r => new TipoDocumentoIdentificacion { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.TiposDocumentoIdentificacion, tdi, r => new TipoDocumentoIdentificacion { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT022");
 
         if (data.TryGetValue("tiposEstablecimiento", out var te))
             SeedIfTableExists(logger, db.TiposEstablecimiento, te, r => new TipoEstablecimiento { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
@@ -86,7 +96,7 @@ public static class CatalogSeeder
             SeedIfTableExists(logger, db.FormasPago, fp, r => new FormaPago { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
 
         if (data.TryGetValue("actividadesEconomicas", out var ae))
-            SeedIfTableExists(logger, db.ActividadesEconomicas, ae, r => new ActividadEconomica { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now });
+            SeedIfTableExists(logger, db.ActividadesEconomicas, ae, r => new ActividadEconomica { Codigo = r.Codigo, Nombre = r.Nombre, Activo = true, Fuente = "MH v1.1", CreatedAt = now, UpdatedAt = now }, encabezados, "CAT019");
 
         await db.SaveChangesAsync();
         logger.LogInformation("Catálogos sembrados correctamente.");
@@ -96,11 +106,18 @@ public static class CatalogSeeder
         ILogger logger,
         DbSet<T> set,
         List<SeedRow> rows,
-        Func<SeedRow, T> factory) where T : class
+        Func<SeedRow, T> factory,
+        HashSet<string>? encabezados = null,
+        string? catalogo = null) where T : class
     {
         try
         {
             if (set.Any()) return;
+            if (catalogo is not null && encabezados is not null && !encabezados.Contains(catalogo))
+            {
+                logger.LogWarning("Falta el encabezado {Catalogo}; se omite el sembrado de sus filas.", catalogo);
+                return;
+            }
             foreach (var row in rows)
             {
                 set.Add(factory(row));

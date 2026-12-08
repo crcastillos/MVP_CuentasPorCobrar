@@ -26,7 +26,7 @@ public sealed class ClientesService(IAppDbContext db)
     {
         pagina = Math.Clamp(pagina, 1, 1_000_000);
         tamano = tamano is 10 or 20 or 50 ? tamano : 20;
-        var query = db.Clientes.AsNoTracking();
+        var query = db.ClientesDeCartera().AsNoTracking();
         if (activo is { } estado) query = query.Where(c => c.Activo == estado);
         if (!string.IsNullOrWhiteSpace(buscar))
         {
@@ -54,12 +54,12 @@ public sealed class ClientesService(IAppDbContext db)
     public async Task<IReadOnlyList<long>> VentasSinClienteAsync(long[] ids, string usuario, CancellationToken ct)
     {
         if (ids.Length > 51) throw Error("ids", "Consulta hasta 51 documentos por solicitud.");
-        var ventas = await db.Documentos.AsNoTracking()
-            .Where(d => ids.Contains(d.Id) && d.UsuarioId == usuario && (d.TipoDte == "01" || d.TipoDte == "03"))
+        var ventas = await db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => ids.Contains(d.Id) && (d.TipoDte == "01" || d.TipoDte == "03"))
             .Select(d => new { d.Id, d.TipoDte, d.JsonOriginal }).ToListAsync(ct);
         var identidades = ventas.Select(v => new { v.Id, v.TipoDte, Clave = IdentidadVenta(DatosDesdeJson(v.JsonOriginal), v.TipoDte) }).ToList();
         var numeros = identidades.Select(x => x.Clave.Numero).Where(n => n != "").Distinct().ToArray();
-        var registrados = await db.Clientes.AsNoTracking().Where(c => numeros.Contains(c.IdentificacionNormalizada))
+        var registrados = await db.ClientesDeCartera().AsNoTracking().Where(c => numeros.Contains(c.IdentificacionNormalizada))
             .Select(c => new { c.TipoDocumento, c.IdentificacionNormalizada, c.NrcNormalizado }).ToListAsync(ct);
         var porIdentidad = registrados.ToLookup(c => (c.TipoDocumento, c.IdentificacionNormalizada));
         return identidades.Where(v => v.Clave.Tipo is not { } tipo ||
@@ -101,7 +101,7 @@ public sealed class ClientesService(IAppDbContext db)
             throw new ConflictException("Ya existe una ficha con esa identificación o NRC. Revisa el cliente existente antes de guardar.");
 
         var ahora = DateTime.UtcNow;
-        var c = anterior ?? new Cliente { CreadoPor = usuario, CreatedAt = ahora };
+        var c = anterior ?? new Cliente { EmpresaId = db.EmpresaCarteraId, CreadoPor = usuario, CreatedAt = ahora };
         c.Nombre = d.Nombre!;
         c.NombreComercial = d.NombreComercial;
         c.TipoDocumento = d.TipoDocumento!;
@@ -155,7 +155,7 @@ public sealed class ClientesService(IAppDbContext db)
 
     private async Task<List<CoincidenciaCliente>> CoincidenciasAsync(string? tipo, string id, string? nrc, long? excluir, CancellationToken ct)
     {
-        var items = await db.Clientes.AsNoTracking().Where(c => c.Id != excluir &&
+        var items = await db.ClientesDeCartera().AsNoTracking().Where(c => c.Id != excluir &&
             (tipo != null && id != "" && c.TipoDocumento == tipo && c.IdentificacionNormalizada == id ||
              nrc != null && nrc != "" && c.NrcNormalizado == nrc)).OrderBy(c => c.Id).ToListAsync(ct);
         return items.Select(c => new CoincidenciaCliente(c.Id, c.Nombre, c.Activo,
@@ -163,11 +163,11 @@ public sealed class ClientesService(IAppDbContext db)
     }
 
     private async Task<Documento> ObtenerVentaAsync(long id, string usuario, CancellationToken ct)
-        => await db.Documentos.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuario &&
+        => await db.DocumentosDeCartera(usuario).AsNoTracking().SingleOrDefaultAsync(d => d.Id == id &&
             (d.TipoDte == "01" || d.TipoDte == "03"), ct) ?? throw new NotFoundException("No se encontró la venta.");
 
     private async Task<Cliente> ObtenerAsync(long id, CancellationToken ct)
-        => await db.Clientes.SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw new NotFoundException("No se encontró el cliente.");
+        => await db.ClientesDeCartera().SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw new NotFoundException("No se encontró el cliente.");
 
     private static DatosCliente Validar(DatosCliente d, string? tipoDte)
     {

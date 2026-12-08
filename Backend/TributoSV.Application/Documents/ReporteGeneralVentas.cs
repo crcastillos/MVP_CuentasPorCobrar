@@ -66,7 +66,7 @@ public sealed partial class CuentasPorCobrarService
         filtros.Cliente = NormalizarFiltroReporte(filtros.Cliente);
         filtros.NumeroControl = NormalizarFiltroReporte(filtros.NumeroControl);
 
-        var consulta = _db.Documentos.AsNoTracking().Where(d => d.UsuarioId == usuario && d.Estado == EstadoDocumento.Validado &&
+        var consulta = _db.DocumentosDeCartera(usuario).AsNoTracking().Where(d => d.Estado == EstadoDocumento.Validado &&
             d.Ambiente == filtros.Ambiente && d.FechaEmision >= filtros.Desde && d.FechaEmision <= filtros.Hasta);
         if (filtros.Emisor is { } emisor)
         {

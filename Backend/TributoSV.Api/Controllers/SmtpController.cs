@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 using TributoSV.Api.Extensions;
 using TributoSV.Application.Admin;
 using TributoSV.Application.Common.Interfaces;
+using TributoSV.Infrastructure.Identity;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
 [Route("api/admin/smtp")]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin", Policy = RequisitoAccesoCuenta.Legado)]
 public class SmtpController : ControllerBase
 {
     private readonly ISmtpSettingsService _smtp;

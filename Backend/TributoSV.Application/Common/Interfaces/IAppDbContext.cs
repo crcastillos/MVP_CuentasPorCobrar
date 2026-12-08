@@ -8,6 +8,9 @@ namespace TributoSV.Application.Common.Interfaces;
 /// <summary>Contrato de acceso a datos de la aplicación (sin dependencias de Identity).</summary>
 public interface IAppDbContext
 {
+    long? EmpresaCarteraId { get; }
+    IQueryable<Documento> DocumentosDeCartera(string usuarioId);
+    IQueryable<Cliente> ClientesDeCartera();
     DbSet<Documento> Documentos { get; }
     DbSet<DocumentoCondicionPago> DocumentoCondicionesPago { get; }
     DbSet<Emisor> Emisores { get; }
@@ -41,11 +44,14 @@ public interface IAppDbContext
     DbSet<DomicilioFiscal> DomiciliosFiscales { get; }
     DbSet<CatalogoMaestro> CatalogosMaestros { get; }
     DbSet<Cliente> Clientes { get; }
+    DbSet<Empresa> Empresas { get; }
+    DbSet<Proveedor> Proveedores { get; }
     DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted);
     Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct);
     Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct);
-    Task BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct);
+    Task<bool> BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct);
+    Task<List<string>> CodigosDesdeJsonOriginalAsync(string rutaJson, CancellationToken ct);
 }

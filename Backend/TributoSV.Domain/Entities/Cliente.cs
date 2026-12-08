@@ -2,6 +2,7 @@ namespace TributoSV.Domain.Entities;
 
 public sealed class Cliente
 {
+    public long? EmpresaId { get; set; }
     public long Id { get; set; }
     public string Nombre { get; set; } = null!;
     public string? NombreComercial { get; set; }

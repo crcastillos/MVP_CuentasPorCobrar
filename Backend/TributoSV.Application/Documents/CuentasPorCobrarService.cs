@@ -18,8 +18,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     public async Task<ResumenFinancieroDto> ResumenAsync(long id, string usuario, CancellationToken ct)
     {
-        var fila = await _db.Documentos.AsNoTracking()
-            .Where(d => d.Id == id && d.UsuarioId == usuario && (d.TipoDte == "01" || d.TipoDte == "03"))
+        var fila = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .Where(d => d.Id == id && (d.TipoDte == "01" || d.TipoDte == "03"))
             .Select(d => new
             {
                 d.Id, d.RevisionFinanciera, d.TotalPagar, d.TipoMoneda, d.ReteRenta,
@@ -67,7 +67,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     public async Task<PagedResult<AuditoriaFinancieraDto>> HistorialAsync(long id, string usuario, int page, int size, CancellationToken ct)
     {
-        if (!await _db.Documentos.AnyAsync(d => d.Id == id && d.UsuarioId == usuario, ct))
+        if (!await _db.DocumentosDeCartera(usuario).AnyAsync(d => d.Id == id, ct))
             throw new NotFoundException("Documento no encontrado.");
         var query = _db.AuditoriasFinancieras.AsNoTracking().Where(x => x.DocumentoId == id || x.NotaId == id);
         var total = await query.CountAsync(ct);
@@ -79,8 +79,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     public async Task<RetencionConsultaDto> RetencionAsync(long id, string usuario, IReadOnlyList<long>? seleccion, CancellationToken ct)
     {
-        var documento = await _db.Documentos.AsNoTracking()
-            .SingleOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuario, ct);
+        var documento = await _db.DocumentosDeCartera(usuario).AsNoTracking()
+            .SingleOrDefaultAsync(d => d.Id == id, ct);
         if (documento is null || !EsVenta(documento)) throw new NotFoundException("Venta no encontrada.");
         var actual = await RetencionActualAsync(id, ct, tracking: false);
         var ids = seleccion ?? (actual?.Vigente == true ? actual.Items.Select(i => i.DocumentoItemId).ToArray() : []);
@@ -228,7 +228,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         foreach (var documentoId in new[] { id, notaId ?? id }.Distinct().Order())
             if (!await _db.BloquearDocumentoAsync(documentoId, usuario, ct))
                 throw new NotFoundException("Documento no encontrado.");
-        var documento = await _db.Documentos.Include(d => d.CondicionPago).SingleAsync(d => d.Id == id, ct);
+        var documento = await _db.DocumentosDeCartera(usuario).Include(d => d.CondicionPago).SingleAsync(d => d.Id == id, ct);
         if (!EsVenta(documento)) throw new NotFoundException("Venta no encontrada.");
         var auditoria = await _db.AuditoriasFinancieras.AsNoTracking()
             .SingleOrDefaultAsync(x => x.DocumentoId == id && x.Clave == clave, ct);
@@ -269,7 +269,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private async Task ExigirVentaAsync(long id, string usuario, CancellationToken ct)
     {
-        if (!await _db.Documentos.AnyAsync(d => d.Id == id && d.UsuarioId == usuario
+        if (!await _db.DocumentosDeCartera(usuario).AnyAsync(d => d.Id == id
                 && (d.TipoDte == "01" || d.TipoDte == "03"), ct))
             throw new NotFoundException("Venta no encontrada.");
     }

@@ -19,8 +19,12 @@ public sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
         b.Property(x => x.Telefono).HasMaxLength(30);
         b.Property(x => x.Correo).HasMaxLength(100);
         b.HasIndex(x => x.Nombre);
-        b.HasIndex(x => new { x.TipoDocumento, x.IdentificacionNormalizada }).IsUnique();
-        b.HasIndex(x => x.NrcNormalizado).IsUnique();
+        b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId);
+        b.HasIndex(x => new { x.TipoDocumento, x.IdentificacionNormalizada }).IsUnique().HasFilter("empresa_id IS NULL");
+        b.HasIndex(x => x.NrcNormalizado).IsUnique().HasFilter("empresa_id IS NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.TipoDocumento, x.IdentificacionNormalizada }).IsUnique()
+            .HasFilter("empresa_id IS NOT NULL");
+        b.HasIndex(x => new { x.EmpresaId, x.NrcNormalizado }).IsUnique().HasFilter("empresa_id IS NOT NULL");
         b.HasOne<TipoDocumentoIdentificacion>().WithMany().HasForeignKey(x => x.TipoDocumento).HasPrincipalKey(x => x.Codigo);
         b.HasOne<ActividadEconomica>().WithMany().HasForeignKey(x => x.Actividad).HasPrincipalKey(x => x.Codigo);
         b.HasOne<Pais>().WithMany().HasForeignKey(x => x.Pais).HasPrincipalKey(x => x.Codigo);

@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TributoSV.Application.Common.Interfaces;
+using TributoSV.Infrastructure.Identity;
 using TributoSV.Application.Documents;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = RequisitoAccesoCuenta.Cartera)]
 [Route("api/dte/{id:long}")]
 public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, ICurrentUserService usuario) : ControllerBase
 {

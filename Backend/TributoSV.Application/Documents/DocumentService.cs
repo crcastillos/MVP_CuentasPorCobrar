@@ -63,13 +63,15 @@ public class DocumentService : IDocumentService
         var codigoGeneracion = identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty;
 
         var duplicado = await _db.Documentos
-            .AnyAsync(d => d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash, cancellationToken);
+            .AnyAsync(d => d.EmpresaId == _db.EmpresaCarteraId &&
+                (d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash), cancellationToken);
         if (duplicado)
         {
             throw new DuplicateDteException("Ya existe un documento con el mismo código de generación o contenido.");
         }
 
         var documento = DteNormalizer.Normalizar(request.Documento, usuarioId, rawJson, hash);
+        documento.EmpresaId = _db.EmpresaCarteraId;
         documento.CondicionPago = CrearCondicionPago(
             condicion,
             request.Modalidad,
@@ -93,7 +95,7 @@ public class DocumentService : IDocumentService
         DocumentQuery q,
         CancellationToken cancellationToken)
     {
-        var query = _db.Documentos.AsNoTracking().Where(d => d.UsuarioId == usuarioId);
+        var query = _db.DocumentosDeCartera(usuarioId).AsNoTracking();
         if (q.SoloVentas) query = query.Where(d => d.TipoDte == "01" || d.TipoDte == "03");
 
         var filtroCondicion = NormalizarFiltroCondicion(q.CondicionPago);
@@ -207,6 +209,7 @@ public class DocumentService : IDocumentService
 
     public async Task<IReadOnlyList<string>> ExistentesAsync(
         IReadOnlyList<string> codigosGeneracion,
+        string usuarioId,
         CancellationToken cancellationToken)
     {
         var codigos = codigosGeneracion
@@ -218,7 +221,7 @@ public class DocumentService : IDocumentService
 
         if (codigos.Count == 0) return Array.Empty<string>();
 
-        return await _db.Documentos
+        return await _db.DocumentosDeCartera(usuarioId)
             .AsNoTracking()
             .Where(documento => codigos.Contains(documento.CodigoGeneracion))
             .Select(documento => documento.CodigoGeneracion)
@@ -227,12 +230,12 @@ public class DocumentService : IDocumentService
 
     public async Task<DocumentoDetalleDto> GetAsync(long id, string usuarioId, CancellationToken cancellationToken)
     {
-        var documento = await _db.Documentos.AsNoTracking()
+        var documento = await _db.DocumentosDeCartera(usuarioId).AsNoTracking()
             .Include(x => x.Emisor)
             .Include(x => x.Receptor)
             .Include(x => x.Items)
             .Include(x => x.CondicionPago)
-            .FirstOrDefaultAsync(x => x.Id == id && x.UsuarioId == usuarioId, cancellationToken);
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
@@ -241,8 +244,8 @@ public class DocumentService : IDocumentService
 
     public async Task<string> GetJsonAsync(long id, string usuarioId, CancellationToken cancellationToken)
     {
-        var json = await _db.Documentos.AsNoTracking()
-            .Where(d => d.Id == id && d.UsuarioId == usuarioId)
+        var json = await _db.DocumentosDeCartera(usuarioId).AsNoTracking()
+            .Where(d => d.Id == id)
             .Select(d => d.JsonOriginal)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -262,9 +265,9 @@ public class DocumentService : IDocumentService
             throw Validacion("condicionPago", "Debe seleccionar una condición de pago (CONTADO o CREDITO).");
         }
 
-        var documento = await _db.Documentos
+        var documento = await _db.DocumentosDeCartera(usuarioId)
             .Include(d => d.CondicionPago)
-            .FirstOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuarioId, cancellationToken);
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
@@ -296,9 +299,9 @@ public class DocumentService : IDocumentService
             throw Validacion("fechaVencimiento", "Seleccione la nueva fecha de vencimiento.");
         }
 
-        var documento = await _db.Documentos
+        var documento = await _db.DocumentosDeCartera(usuarioId)
             .Include(d => d.CondicionPago)
-            .FirstOrDefaultAsync(d => d.Id == id && d.UsuarioId == usuarioId, cancellationToken);
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
@@ -328,8 +331,8 @@ public class DocumentService : IDocumentService
         await using var transaccion = await _db.IniciarTransaccionAsync(cancellationToken);
         if (!await _db.BloquearDocumentoAsync(id, usuarioId, cancellationToken))
             throw new NotFoundException("Documento no encontrado.");
-        var documento = await _db.Documentos
-            .FirstOrDefaultAsync(x => x.Id == id && x.UsuarioId == usuarioId, cancellationToken);
+        var documento = await _db.DocumentosDeCartera(usuarioId)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
@@ -460,10 +463,12 @@ public class DocumentService : IDocumentService
     {
         if (!string.IsNullOrWhiteSpace(emisor.Nit))
         {
-            var existente = await _db.Emisores.FirstOrDefaultAsync(e => e.Nit == emisor.Nit, cancellationToken);
+            var existente = await _db.Emisores.FirstOrDefaultAsync(e => e.EmpresaId == _db.EmpresaCarteraId &&
+                e.Nit == emisor.Nit, cancellationToken);
             if (existente is not null) return existente;
         }
 
+        emisor.EmpresaId = _db.EmpresaCarteraId;
         _db.Emisores.Add(emisor);
         return emisor;
     }
@@ -472,18 +477,20 @@ public class DocumentService : IDocumentService
     {
         if (!string.IsNullOrWhiteSpace(receptor.Nit))
         {
-            var existente = await _db.Receptores.FirstOrDefaultAsync(r => r.Nit == receptor.Nit, cancellationToken);
+            var existente = await _db.Receptores.FirstOrDefaultAsync(r => r.EmpresaId == _db.EmpresaCarteraId &&
+                r.Nit == receptor.Nit, cancellationToken);
             if (existente is not null) return existente;
         }
 
         if (!string.IsNullOrWhiteSpace(receptor.TipoDocumento) && !string.IsNullOrWhiteSpace(receptor.NumDocumento))
         {
             var existente = await _db.Receptores.FirstOrDefaultAsync(
-                r => r.TipoDocumento == receptor.TipoDocumento && r.NumDocumento == receptor.NumDocumento,
+                r => r.EmpresaId == _db.EmpresaCarteraId && r.TipoDocumento == receptor.TipoDocumento && r.NumDocumento == receptor.NumDocumento,
                 cancellationToken);
             if (existente is not null) return existente;
         }
 
+        receptor.EmpresaId = _db.EmpresaCarteraId;
         _db.Receptores.Add(receptor);
         return receptor;
     }

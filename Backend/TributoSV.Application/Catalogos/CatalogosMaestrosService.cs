@@ -2,6 +2,7 @@ using System.Text;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.EntityFrameworkCore;
+using TributoSV.Application.Clientes;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Domain.Entities;
 using TributoSV.Domain.Exceptions;
@@ -11,14 +12,33 @@ namespace TributoSV.Application.Catalogos;
 public sealed record CatalogoMaestroDto(string Codigo, string Titulo, string Descripcion, bool Territorial);
 public sealed record EncabezadoCatalogoRequest(string Titulo, string Descripcion);
 public sealed record AltaCatalogoRequest(string Codigo, string Nombre, string? Departamento);
+public sealed record EditarRegistroCatalogoRequest(string Nombre, bool? Activo);
 public sealed record MarkdownCatalogoRequest(string Archivo, string Contenido, Dictionary<int, string>? Departamentos);
 public sealed record FilaCatalogoPreview(int Linea, string Codigo, string Nombre, string? Departamento, string Estado);
 public sealed record ImportacionCatalogoPreview(IReadOnlyList<FilaCatalogoPreview> Filas, int Omitidas);
 public sealed record ImportacionCatalogoResultado(int Nuevos, int Actualizados, int SinCambios, int Omitidos);
 public sealed record DetalleCatalogoMaestro(IReadOnlyList<CatalogoItemDto> Registros, IReadOnlyList<CatalogoItemDto> Departamentos);
+public sealed record RegistroCatalogoGestion(string Codigo, string Nombre, bool Activo, string? Departamento, string? MotivoBloqueo);
+public sealed record DetalleCatalogoGestion(IReadOnlyList<RegistroCatalogoGestion> Registros, IReadOnlyList<CatalogoItemDto> Departamentos);
+public sealed record MunicipioFichaFiscal(string Codigo, string Nombre, string? Departamento, IReadOnlyList<string> Distritos);
+public sealed record CatalogosFichaFiscal(IEnumerable<CatalogoItemDto> Tipos, CatalogoItemDto[] Actividades,
+    CatalogoItemDto[] Departamentos, IEnumerable<MunicipioFichaFiscal> Municipios, CatalogoItemDto[] Distritos);
 
 public sealed class CatalogosMaestrosService(IAppDbContext db)
 {
+    public async Task<CatalogosFichaFiscal> FichaFiscalAsync(CancellationToken ct)
+    {
+        async Task<CatalogoItemDto[]> Activos(string codigo) =>
+            (await DetalleAsync(codigo, ct)).Registros.Where(x => x.Activo).ToArray();
+
+        var tipos = (await Activos("CAT029")).Where(x => x.Codigo is Empresa.Natural or Empresa.Juridica);
+        var actividades = await Activos("CAT019");
+        var departamentos = await Activos("CAT012");
+        var municipios = (await Activos("CAT013")).Select(x =>
+            new MunicipioFichaFiscal(x.Codigo, x.Nombre, x.Departamento, TerritorioClientes.Distritos(x.Departamento!, x.Codigo)));
+        return new(tipos, actividades, departamentos, municipios, await Activos("CAT008"));
+    }
+
     public async Task<IReadOnlyList<CatalogoMaestroDto>> ListarAsync(CancellationToken ct)
     {
         var catalogos = await db.CatalogosMaestros.AsNoTracking().OrderBy(x => x.Codigo).ToListAsync(ct);
@@ -46,6 +66,16 @@ public sealed class CatalogosMaestrosService(IAppDbContext db)
         return Dto(catalogo);
     }
 
+    public async Task<DetalleCatalogoGestion> GestionAsync(string catalogo, CancellationToken ct)
+    {
+        var detalle = await DetalleAsync(catalogo, ct);
+        var uso = await new ReferenciasCatalogosMaestros(db).ConsultarAsync(catalogo, ct);
+        return new DetalleCatalogoGestion(detalle.Registros.Select(r => new RegistroCatalogoGestion(
+            r.Codigo, r.Nombre, r.Activo, r.Departamento,
+            ReferenciasCatalogosMaestros.Motivo(catalogo, uso.Contains((r.Codigo, r.Departamento))))).ToList(),
+            detalle.Departamentos);
+    }
+
     public async Task<CatalogoItemDto> CrearAsync(string catalogo, AltaCatalogoRequest request, CancellationToken ct)
     {
         var codigo = request.Codigo.Trim();
@@ -55,7 +85,8 @@ public sealed class CatalogosMaestrosService(IAppDbContext db)
         var nombre = Texto(request.Nombre, 250, "El valor");
         var departamento = request.Departamento?.Trim();
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
-        await db.BloquearCatalogoMaestroAsync(catalogo, ct);
+        if (!await db.BloquearCatalogoMaestroAsync(catalogo, ct))
+            throw Desconocido(catalogo);
         var registros = await ObtenerRegistrosAsync(catalogo, false, ct);
         if (Territorial(catalogo))
         {
@@ -75,6 +106,66 @@ public sealed class CatalogosMaestrosService(IAppDbContext db)
         return Registro(nuevo);
     }
 
+    public async Task<CatalogoItemDto> EditarRegistroAsync(
+        string catalogo, string codigo, string? departamento, EditarRegistroCatalogoRequest request, CancellationToken ct)
+    {
+        var nombre = Texto(request.Nombre, 250, "El valor");
+        await using var transaccion = await db.IniciarTransaccionAsync(ct);
+        var registro = await BloquearRegistroAsync(catalogo, codigo, departamento, ct);
+        var activo = request.Activo ?? registro.Activo;
+        if (registro.Nombre != nombre || registro.Activo != activo)
+        {
+            registro.Nombre = nombre;
+            registro.Activo = activo;
+            registro.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
+        await transaccion.CommitAsync(ct);
+        return Registro(registro);
+    }
+
+    public async Task EliminarRegistroAsync(string catalogo, string codigo, string? departamento, CancellationToken ct)
+    {
+        await using var transaccion = await db.IniciarTransaccionAsync(ct);
+        var registro = await BloquearRegistroAsync(catalogo, codigo, departamento, ct);
+        if (registro is not DomicilioFiscal domicilio)
+        {
+            var referencias = await new ReferenciasCatalogosMaestros(db).ConsultarAsync(catalogo, ct);
+            throw new ConflictException(ReferenciasCatalogosMaestros.Motivo(
+                catalogo, referencias.Contains((codigo, departamento)))!);
+        }
+
+        if (await db.Clientes.AnyAsync(x => x.DomicilioFiscal == codigo, ct))
+            throw new ConflictException(ReferenciasCatalogosMaestros.EnUso);
+
+        db.DomiciliosFiscales.Remove(domicilio);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (!ct.IsCancellationRequested)
+        {
+            // La FK RESTRICT también cubre una ficha guardada entre la comprobación y el DELETE.
+            if (await db.Clientes.AnyAsync(x => x.DomicilioFiscal == codigo, ct))
+                throw new ConflictException(ReferenciasCatalogosMaestros.EnUso);
+            throw;
+        }
+        await transaccion.CommitAsync(ct);
+    }
+
+    private async Task<ICatalogo> BloquearRegistroAsync(string catalogo, string codigo, string? departamento, CancellationToken ct)
+    {
+        if (Territorial(catalogo) && string.IsNullOrWhiteSpace(departamento))
+            throw Invalido("Indica el departamento del registro.");
+        if (!Territorial(catalogo) && departamento is not null)
+            throw Invalido("Este catálogo no admite un departamento.");
+        if (!await db.BloquearCatalogoMaestroAsync(catalogo, ct))
+            throw Desconocido(catalogo);
+
+        return (await ObtenerRegistrosAsync(catalogo, true, ct, codigo, departamento)).SingleOrDefault()
+            ?? throw new NotFoundException("El registro no existe en el catálogo indicado.");
+    }
+
     public async Task<ImportacionCatalogoPreview> PrevisualizarAsync(string catalogo, MarkdownCatalogoRequest request, CancellationToken ct)
     {
         var datos = LeerArchivo(catalogo, request);
@@ -87,7 +178,8 @@ public sealed class CatalogosMaestrosService(IAppDbContext db)
     {
         var datos = LeerArchivo(catalogo, request);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
-        await db.BloquearCatalogoMaestroAsync(catalogo, ct);
+        if (!await db.BloquearCatalogoMaestroAsync(catalogo, ct))
+            throw Desconocido(catalogo);
         var registros = await ObtenerRegistrosAsync(catalogo, true, ct);
         var vista = await PrepararAsync(catalogo, datos, request.Departamentos, registros, ct);
         if (vista.Filas.FirstOrDefault(x => x.Estado == "pendiente") is { } pendiente)
@@ -194,10 +286,18 @@ public sealed class CatalogosMaestrosService(IAppDbContext db)
         return CatalogoMarkdown.Leer(catalogo, request.Contenido);
     }
 
-    private async Task<List<ICatalogo>> ObtenerRegistrosAsync(string catalogo, bool tracking, CancellationToken ct)
+    private async Task<List<ICatalogo>> ObtenerRegistrosAsync(
+        string catalogo, bool tracking, CancellationToken ct, string? codigo = null, string? departamento = null)
     {
         async Task<List<ICatalogo>> Leer<T>(DbSet<T> set) where T : class, ICatalogo
-            => [.. await (tracking ? set.AsQueryable() : set.AsNoTracking()).ToListAsync(ct)];
+        {
+            var consulta = tracking ? set.AsQueryable() : set.AsNoTracking();
+            if (codigo is not null)
+                consulta = consulta.Where(x => x.Codigo == codigo);
+            if (departamento is not null)
+                consulta = consulta.Where(x => EF.Property<string>(x, nameof(ICatalogoTerritorial.Departamento)) == departamento);
+            return [.. await consulta.ToListAsync(ct)];
+        }
 
         return catalogo switch
         {

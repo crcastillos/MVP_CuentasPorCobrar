@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TributoSV.Application.Clientes;
 using TributoSV.Application.Common.Interfaces;
+using TributoSV.Infrastructure.Identity;
 using TributoSV.Application.Documents;
 
 namespace TributoSV.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = RequisitoAccesoCuenta.Cartera)]
 [Route("api/clientes")]
 public sealed class ClientesController(ClientesService servicio, ICurrentUserService usuario) : ControllerBase
 {
@@ -41,7 +42,7 @@ public sealed class ClientesController(ClientesService servicio, ICurrentUserSer
         => servicio.GuardarAsync(id, request, Usuario, ct);
 
     [HttpPut("{id:long}/estado")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = RequisitoAccesoCuenta.AdministrarCartera)]
     public Task<ClienteDto> CambiarEstado(long id, EstadoClienteRequest request, CancellationToken ct)
         => servicio.EstadoAsync(id, request.Activo, Usuario, ct);
 }
