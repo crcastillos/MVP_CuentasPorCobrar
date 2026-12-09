@@ -78,6 +78,7 @@ public static class DependencyInjection
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.ConsultarCatalogosMaestros));
             options.AddPolicy(RequisitoAccesoCuenta.Proveedores, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
             options.AddPolicy(RequisitoAccesoCuenta.Compras, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.Productos, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
             options.AddPolicy(RequisitoAccesoCuenta.AdministrarCartera,
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.AdministrarCartera));
             options.AddPolicy(RequisitoAccesoCuenta.AdministracionInnovasal,

@@ -3,7 +3,7 @@ import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon, ShieldIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 
-type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras'
+type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos'
 
 interface Modulo {
   id: VistaModulo
@@ -43,6 +43,13 @@ const modulos: Modulo[] = [
     acento: 'neutral',
   },
   {
+    id: 'productos',
+    titulo: 'Productos',
+    descripcion: 'Registra productos y su clasificación fiscal.',
+    Icono: ResumenGeneralIcon,
+    acento: 'sky',
+  },
+  {
     id: 'configuraciones',
     titulo: 'Configuraciones',
     descripcion: 'Administra formas de pago, instituciones bancarias y catálogos maestros.',
@@ -77,6 +84,7 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
       case 'empresas': return acceso.administracionInnovasal
       case 'configuraciones': return acceso.configuraciones
       case 'compras':
+      case 'productos':
       case 'proveedores': return Boolean(acceso.empresa)
       default: return acceso.legado || acceso.carteraEmpresa
     }

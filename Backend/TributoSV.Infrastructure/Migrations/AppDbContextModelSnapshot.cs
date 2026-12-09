@@ -2614,6 +2614,51 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("pertenencias_empresa", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.Producto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("nombre");
+
+                    b.Property<string>("TipoControlInventario")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_control_inventario");
+
+                    b.Property<string>("TipoItemCodigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_item_codigo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_productos");
+
+                    b.HasIndex("EmpresaId")
+                        .HasDatabaseName("ix_productos_empresa_id");
+
+                    b.HasIndex("TipoItemCodigo")
+                        .HasDatabaseName("ix_productos_tipo_item_codigo");
+
+                    b.ToTable("productos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_productos_tipo_item", "tipo_item_codigo IN ('1', '2')");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.Proveedor", b =>
                 {
                     b.Property<long>("Id")
@@ -3230,6 +3275,9 @@ namespace TributoSV.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_cat011");
+
+                    b.HasAlternateKey("Codigo")
+                        .HasName("ak_tipos_item_codigo");
 
                     b.HasIndex("CatalogoCodigo")
                         .HasDatabaseName("ix_cat011_catalogo_codigo");
@@ -4229,6 +4277,26 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_pertenencias_empresa_asp_net_users_usuario_id");
 
                     b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.Producto", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_productos_empresas_empresa_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.TipoItem", "TipoItem")
+                        .WithMany()
+                        .HasForeignKey("TipoItemCodigo")
+                        .HasPrincipalKey("Codigo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_productos_tipos_item_tipo_item_codigo");
+
+                    b.Navigation("TipoItem");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.Proveedor", b =>

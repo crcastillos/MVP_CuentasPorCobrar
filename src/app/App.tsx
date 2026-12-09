@@ -16,11 +16,12 @@ import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
 import { EmpresasPanel } from '../presentation/empresas/EmpresasPanel'
 import { ProveedoresPanel } from '../presentation/proveedores/ProveedoresPanel'
 import { ComprasPanel } from '../presentation/compras/ComprasPanel'
+import { ProductosPanel } from '../presentation/productos/ProductosPanel'
 import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
 import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
 import { ErrorState, LoadingState } from '../presentation/ui/States'
 
-type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras'
+type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos'
 type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
@@ -47,7 +48,7 @@ function AppShell({ email }: { email: string }) {
   const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
   const puedeAbrir = vista === 'empresas' ? acceso?.administracionInnovasal
     : vista === 'configuraciones' ? acceso?.configuraciones
-    : vista === 'proveedores' || vista === 'compras' ? Boolean(acceso?.empresa)
+    : vista === 'proveedores' || vista === 'compras' || vista === 'productos' ? Boolean(acceso?.empresa)
     : vista === 'cobros' || vista === 'clientes' ? acceso?.legado || acceso?.carteraEmpresa
     : true
   const vistaActual = puedeAbrir ? vista : 'inicio'
@@ -110,6 +111,7 @@ function AppShell({ email }: { email: string }) {
             {vistaActual === 'empresas' && <EmpresasPanel />}
             {vistaActual === 'proveedores' && <ProveedoresPanel />}
             {vistaActual === 'compras' && <ComprasPanel />}
+            {vistaActual === 'productos' && <ProductosPanel />}
           </main>
         </>
       )}

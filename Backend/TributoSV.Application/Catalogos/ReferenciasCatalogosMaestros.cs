@@ -59,6 +59,7 @@ internal sealed class ReferenciasCatalogosMaestros(IAppDbContext db)
                 break;
             case "CAT011":
                 await Agregar(db.DocumentoItems.Where(x => x.TipoItem != null).Select(x => x.TipoItem!.Value.ToString()));
+                await Agregar(db.Productos.Select(x => x.TipoItemCodigo));
                 break;
             case "CAT014":
                 await Agregar(db.DocumentoItems.Select(x => x.UniMedida));
