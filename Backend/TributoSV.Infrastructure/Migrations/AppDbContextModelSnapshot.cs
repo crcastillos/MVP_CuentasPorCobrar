@@ -2655,6 +2655,8 @@ namespace TributoSV.Infrastructure.Migrations
 
                     b.ToTable("productos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_productos_control_inventario", "tipo_control_inventario IS NULL OR (tipo_item_codigo = '1' AND tipo_control_inventario IN ('NINGUNO', 'SERIE', 'LOTE', 'KIT')) OR (tipo_item_codigo = '2' AND tipo_control_inventario = 'SERVICIO')");
+
                             t.HasCheckConstraint("ck_productos_tipo_item", "tipo_item_codigo IN ('1', '2')");
                         });
                 });

@@ -12,7 +12,8 @@ using TributoSV.Infrastructure.Persistence;
 namespace TributoSV.Api.Controllers;
 
 public sealed record GuardarProductoRequest(string? Nombre, string? TipoItemCodigo, JsonElement TipoControlInventario);
-public sealed record ProductoDto(long Id, string Nombre, string TipoItemCodigo, string TipoItemNombre, bool TipoItemActivo);
+public sealed record ProductoDto(long Id, string Nombre, string TipoItemCodigo, string TipoItemNombre, bool TipoItemActivo,
+    string? TipoControlInventario);
 public sealed record ClasificacionProducto(string Codigo, string Nombre);
 
 [ApiController]
@@ -21,7 +22,7 @@ public sealed record ClasificacionProducto(string Codigo, string Nombre);
 public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : ControllerBase
 {
     private static readonly Expression<Func<Producto, ProductoDto>> Ficha = p =>
-        new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo);
+        new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
 
     [HttpGet]
     public async Task<IReadOnlyList<ProductoDto>> Listar(CancellationToken ct) =>
@@ -46,10 +47,11 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
     {
         var empresa = await EmpresaAsync(ct);
         var datos = Validar(request);
+        var control = ValidarControl(request.TipoControlInventario, datos.Codigo);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
         var clasificacion = await SeleccionarAsync(datos.Codigo, ct);
         var producto = new Producto { EmpresaId = empresa, Nombre = datos.Nombre, TipoItem = clasificacion,
-            TipoItemCodigo = clasificacion.Codigo };
+            TipoItemCodigo = clasificacion.Codigo, TipoControlInventario = control };
         db.Productos.Add(producto);
         await db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
@@ -66,6 +68,7 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         await db.BloquearCatalogoMaestroAsync("CAT011", ct);
         var producto = await EnEmpresa(empresa).Include(p => p.TipoItem).SingleOrDefaultAsync(p => p.Id == id, ct);
         if (producto is null) return NotFound();
+        producto.TipoControlInventario = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
         if (datos.Codigo != producto.TipoItemCodigo)
             producto.TipoItem = await ClasificacionActivaAsync(datos.Codigo, ct);
         producto.Nombre = datos.Nombre;
@@ -91,8 +94,6 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
 
     private static (string Nombre, string Codigo) Validar(GuardarProductoRequest request)
     {
-        if (request.TipoControlInventario.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
-            throw Error("tipoControlInventario", "El tipo de control de inventario está pendiente de configurar.");
         var nombre = request.Nombre?.Trim();
         if (string.IsNullOrEmpty(nombre) || nombre.Length > 250 || nombre.Any(char.IsControl))
             throw Error("nombre", "Ingresa un nombre de hasta 250 caracteres.");
@@ -101,7 +102,26 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         return (nombre, request.TipoItemCodigo);
     }
 
-    private static ProductoDto Mapear(Producto p) => new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo);
+    private static string? ValidarControl(JsonElement valor, string clasificacion, string? anterior = null)
+    {
+        const string campo = "tipoControlInventario";
+        var control = valor.ValueKind switch
+        {
+            JsonValueKind.Undefined => anterior,
+            JsonValueKind.Null => null,
+            JsonValueKind.String => valor.GetString(),
+            _ => throw Error(campo, "Selecciona un tipo de control de la lista o deja la ficha pendiente."),
+        };
+        if (control is null) return null;
+        if (control is not ("NINGUNO" or "SERIE" or "LOTE" or "KIT" or "SERVICIO"))
+            throw Error(campo, "Selecciona un tipo de control de la lista o deja la ficha pendiente.");
+        if ((clasificacion == "2") != (control == "SERVICIO"))
+            throw Error(campo, "Elige un tipo de control compatible con la clasificación fiscal.");
+        return control;
+    }
+
+    private static ProductoDto Mapear(Producto p) =>
+        new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
 
     private static ValidationException Error(string campo, string mensaje) => new([new ValidationFailure(campo, mensaje)]);
 }
