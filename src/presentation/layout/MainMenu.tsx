@@ -3,10 +3,10 @@ import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon, ShieldIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 
-type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores'
+type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras'
 
 interface Modulo {
-  id: VistaModulo | 'compras'
+  id: VistaModulo
   titulo: string
   descripcion: string
   Icono: ComponentType<SVGProps<SVGSVGElement>>
@@ -76,7 +76,7 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
     switch (modulo.id) {
       case 'empresas': return acceso.administracionInnovasal
       case 'configuraciones': return acceso.configuraciones
-      case 'compras': return acceso.legado
+      case 'compras':
       case 'proveedores': return Boolean(acceso.empresa)
       default: return acceso.legado || acceso.carteraEmpresa
     }
@@ -93,7 +93,6 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {visibles.map((modulo) => {
-          const disponible = modulo.id !== 'compras'
           const Icono = modulo.Icono
           return (
             <button
@@ -101,15 +100,8 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
               type="button"
               aria-label={modulo.titulo}
               aria-describedby={`menu-modulo-${modulo.id}-descripcion`}
-              disabled={!disponible}
-              onClick={() => {
-                if (modulo.id !== 'compras') onSelect(modulo.id)
-              }}
-              className={`group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors focus-visible:outline-2 focus-visible:outline-navy ${
-                disponible
-                  ? 'hover:border-navy/40 hover:bg-surface-soft'
-                  : 'cursor-not-allowed opacity-70'
-              }`}
+              onClick={() => onSelect(modulo.id)}
+              className="group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy"
             >
               <span className="min-w-0 flex-1">
                 <span className="block font-display text-[16px] font-semibold leading-tight text-navy">
@@ -121,16 +113,10 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
                 >
                   {modulo.descripcion}
                 </span>
-                {disponible ? (
                   <span className={`mt-3 inline-flex items-center gap-1 text-[12px] font-medium ${acentosEnlace[modulo.acento]} group-hover:underline`}>
                     Entrar
                     <ChevronRightIcon className="h-3.5 w-3.5" />
                   </span>
-                ) : (
-                  <span className="mt-3 inline-flex items-center rounded-full bg-mist px-2 py-0.5 text-xs font-medium text-slate">
-                    Próximamente
-                  </span>
-                )}
               </span>
               <span
                 aria-hidden="true"

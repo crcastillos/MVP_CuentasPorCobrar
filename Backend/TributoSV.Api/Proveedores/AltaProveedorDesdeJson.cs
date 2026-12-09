@@ -94,7 +94,8 @@ public sealed class AltaProveedorDesdeJson(AppDbContext db, ProveedoresService p
     private async Task<Empresa> EmpresaAsync(long id, CancellationToken ct) =>
         await db.Empresas.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new UnauthorizedAccessException();
 
-    private static bool ConfirmacionRequerida(Empresa empresa, string tipo, string? tipoDocumento, string? numero, string? nrc)
+    internal static bool ConfirmacionRequerida(Empresa empresa, string tipo, string? tipoDocumento, string? numero, string? nrc,
+        string mensajeReceptorAjeno = "El receptor no corresponde a la empresa de tu sesión.")
     {
         if (nrc is not null)
         {
@@ -118,7 +119,7 @@ public sealed class AltaProveedorDesdeJson(AppDbContext db, ProveedoresService p
         if (coincide) return false;
         if (empresa.NitNormalizado is null && (!natural || empresa.DuiNormalizado is null))
             throw Error("receptor", "Completa la identificación fiscal de tu empresa para cotejar el receptor.");
-        throw Error("receptor", "El receptor no corresponde a la empresa de tu sesión.");
+        throw Error("receptor", mensajeReceptorAjeno);
     }
 
     private async Task<AltaProveedorRequest> PrecargarAsync(AltaProveedorRequest ficha, CancellationToken ct)

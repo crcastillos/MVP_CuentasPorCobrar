@@ -51,12 +51,14 @@ export class ApiError extends Error {
   readonly status: number
   readonly codigo?: string
   readonly campo?: string
+  readonly recursoId?: number
 
-  constructor(message: string, status: number, codigo?: string, campo?: string) {
+  constructor(message: string, status: number, codigo?: string, campo?: string, recursoId?: number) {
     super(message)
     this.status = status
     this.codigo = codigo
     this.campo = campo
+    this.recursoId = recursoId
   }
 }
 
@@ -127,15 +129,17 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
     let message = `Error ${res.status}`
     let codigo: string | undefined
     let campo: string | undefined
+    let recursoId: number | undefined
     try {
-      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string; campo?: string }
+      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string; campo?: string; recursoId?: number }
       message = problem.detail ?? problem.title ?? message
       codigo = problem.codigo ?? undefined
       campo = problem.campo ?? undefined
+      recursoId = problem.recursoId
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new ApiError(message, res.status, codigo, campo)
+    throw new ApiError(message, res.status, codigo, campo, recursoId)
   }
 
   return res

@@ -153,8 +153,10 @@ function FichaAbierta({ id, cerrar, guardado }: { id: number; cerrar: () => void
 
 type Acciones = { cerrar: () => void; guardado: (nombre: string, creado: boolean) => void }
 
-function FlujoProveedor({ modo, cerrar, guardado }: Acciones & { modo: 'manual' | 'json' }) {
-  const [archivo, setArchivo] = useState<File | null>(null)
+export function FlujoProveedor({ modo, cerrar, guardado, archivoInicial }: Acciones & {
+  modo: 'manual' | 'json'; archivoInicial?: File
+}) {
+  const [archivo, setArchivo] = useState<File | null>(archivoInicial ?? null)
   const [vista, setVista] = useState<PrevisualizacionProveedorJson | null>(null)
   const [confirmar, setConfirmar] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -188,7 +190,8 @@ function FlujoProveedor({ modo, cerrar, guardado }: Acciones & { modo: 'manual' 
         <RevisionCompra vista={vista} confirmado={confirmar} cambiar={setConfirmar} />
         <p>Proveedor existente <strong>{vista.existente.nombre}</strong></p>
         {!vista.existente.activo && <p className="text-sm text-slate">La ficha está inactiva y conservará su estado.</p>}
-      </> : <Field label="Archivo JSON de compra" htmlFor="json-proveedor" required>
+      </> : archivoInicial ? <p className="text-sm">Archivo de la compra seleccionado.</p>
+      : <Field label="Archivo JSON de compra" htmlFor="json-proveedor" required>
         <input id="json-proveedor" type="file" accept=".json,application/json" required disabled={ocupado}
           onChange={e => { setArchivo(e.target.files?.[0] ?? null); setError('') }} />
       </Field>}

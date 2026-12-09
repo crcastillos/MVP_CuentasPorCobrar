@@ -68,6 +68,7 @@ public sealed record RequisitoAccesoCuenta(AmbitoCuenta Ambito) : IAuthorization
     public const string Configuraciones = "AdministrarConfiguraciones";
     public const string ConsultarCatalogosMaestros = "ConsultarCatalogosMaestros";
     public const string Proveedores = "ProveedoresEmpresa";
+    public const string Compras = "ComprasEmpresa";
 
     public static AuthorizationPolicy CrearPolitica(AmbitoCuenta ambito)
         => new AuthorizationPolicyBuilder().RequireAuthenticatedUser()

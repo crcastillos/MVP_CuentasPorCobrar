@@ -8,7 +8,10 @@ using TributoSV.Infrastructure.Proveedores;
 
 namespace TributoSV.Api.Proveedores;
 
-internal sealed record CompraLeida(string Tipo, int Version, string Huella, string? TipoReceptor, string? NumeroReceptor,
+internal sealed record DatosDteCompra(Guid CodigoGeneracion, string Ambiente, string NumeroControl,
+    DateOnly FechaEmision, string Moneda, decimal Total);
+
+internal sealed record CompraLeida(string Tipo, int Version, string Huella, DatosDteCompra Datos, string? TipoReceptor, string? NumeroReceptor,
     string? NrcReceptor, string IdentificadorEmisor, string NrcEmisor, AltaProveedorRequest Ficha);
 
 internal static class LectorCompraJson
@@ -89,7 +92,11 @@ internal static class LectorCompraJson
             Texto(direccion, "departamento"), Texto(direccion, "municipio"), Texto(direccion, "distrito"),
             Texto(direccion, "complemento"), Texto(emisor, "telefono"), Texto(emisor, "correo"));
         var huella = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(instancia.GetRawText())));
-        return new(tipo!, version, huella, tipoReceptor, numeroReceptor, Texto(receptor, "nrc"), identificador, nrc, ficha);
+        var datos = new DatosDteCompra(id.GetProperty("codigoGeneracion").GetGuid(),
+            Texto(id, "ambiente")!, Texto(id, "numeroControl")!,
+            DateOnly.ParseExact(Texto(id, "fecEmi")!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            Texto(id, "tipoMoneda")!, raiz.GetProperty("resumen").GetProperty("totalPagar").GetDecimal());
+        return new(tipo!, version, huella, datos, tipoReceptor, numeroReceptor, Texto(receptor, "nrc"), identificador, nrc, ficha);
     }
 
     private static JsonSchema Cargar(string archivo)
