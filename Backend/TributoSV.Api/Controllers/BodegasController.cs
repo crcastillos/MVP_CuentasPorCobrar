@@ -66,8 +66,10 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
     {
         var empresa = await EmpresaAsync(ct);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
-        var bodega = await BloquearBodegaAsync(empresa, id, ct);
+        var bodega = await db.BloquearBodegaAsync(empresa, id, ct);
         if (bodega is null) return NotFound();
+        if (!request.Activo && await db.Existencias(empresa).AnyAsync(x => x.BodegaId == id, ct))
+            throw new ConflictException("Esta bodega tiene existencias en uno o más estantes.");
         bodega.Activo = request.Activo;
         await db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
@@ -79,7 +81,7 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
     {
         var empresa = await EmpresaAsync(ct);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
-        var bodega = await BloquearBodegaAsync(empresa, id, ct);
+        var bodega = await db.BloquearBodegaAsync(empresa, id, ct);
         if (bodega is null) return NotFound();
         if (!bodega.Activo) throw new ConflictException("Activa la bodega para agregar un estante.");
         var estante = new Estante { Bodega = bodega, Codigo = Codigo(request.Codigo), Nombre = Nombre(request.Nombre) };
@@ -106,10 +108,12 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
     {
         var empresa = await EmpresaAsync(ct);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
-        var bodega = await BloquearBodegaAsync(empresa, id, ct);
+        var bodega = await db.BloquearBodegaAsync(empresa, id, ct);
         if (bodega is null) return NotFound();
-        var estante = await Estantes(empresa, id).SingleOrDefaultAsync(x => x.Id == estanteId, ct);
+        var estante = await db.BloquearEstanteAsync(id, estanteId, ct);
         if (estante is null) return NotFound();
+        if (!request.Activo && await db.Existencias(empresa).AnyAsync(x => x.EstanteId == estanteId, ct))
+            throw new ConflictException("Este estante tiene existencias.");
         if (request.Activo && !bodega.Activo)
             throw new ConflictException("Activa la bodega para reactivar este estante.");
         estante.Activo = request.Activo;
@@ -123,10 +127,6 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
     private IQueryable<Bodega> Bodegas(long empresa) => db.Bodegas.Where(x => x.EmpresaId == empresa);
     private IQueryable<Estante> Estantes(long empresa, long bodega) =>
         db.Estantes.Where(x => x.BodegaId == bodega && x.Bodega.EmpresaId == empresa);
-
-    private async Task<Bodega?> BloquearBodegaAsync(long empresa, long id, CancellationToken ct) =>
-        (await db.Bodegas.FromSqlInterpolated($"SELECT * FROM bodegas WHERE empresa_id = {empresa} AND id = {id} FOR UPDATE")
-            .ToListAsync(ct)).SingleOrDefault();
 
     private async Task<bool> GuardarAltaAsync(string indice, CancellationToken ct)
     {

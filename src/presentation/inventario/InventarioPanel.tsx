@@ -1,0 +1,373 @@
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  consultarIngreso, detalleExistencias, existencias, opcionesIngreso, recibirInventario,
+  type CapturaIngreso, type DetalleIngreso, type LineaIngreso, type OpcionesIngreso, type RevisionIngreso,
+} from '../../infrastructure/http/inventario'
+import { ApiError } from '../../infrastructure/http/client'
+import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
+import { Field } from '../ui/Field'
+import { PageHeader } from '../ui/Layout'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+
+const campo = controlFinanciero + ' w-full'
+const fecha = (valor: string) => valor.split('-').reverse().join('/')
+const textoBusqueda = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const hoy = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/El_Salvador' }).format(new Date())
+const leerExistencias = (signal: AbortSignal) => existencias({ productoId: '', estanteId: '' }, signal)
+
+export function InventarioPanel() {
+  const [vista, setVista] = useState<'ingreso' | 'existencias'>('existencias')
+  const [ingresoAbierto, setIngresoAbierto] = useState(false)
+  const consulta = useLecturaFinanciera(ingresoAbierto ? opcionesIngreso : null)
+  return <section className="space-y-4">
+    <PageHeader title="Inventario" actions={<>
+      <Button variant={vista === 'ingreso' ? 'primary' : 'secondary'} onClick={() => {
+        setIngresoAbierto(true)
+        setVista('ingreso')
+      }}>Nuevo ingreso</Button>
+      <Button variant={vista === 'existencias' ? 'primary' : 'secondary'} onClick={() => setVista('existencias')}>Consultar existencias</Button>
+    </>} />
+    {ingresoAbierto && <div hidden={vista !== 'ingreso'}>
+      {consulta.error ? <ErrorState message="No pudimos abrir el formulario de ingreso." onRetry={consulta.recargar} />
+        : consulta.data ? <IngresoForm opciones={consulta.data} />
+        : <LoadingState label="Cargando formulario de ingreso…" />}
+    </div>}
+    {vista === 'existencias' && <ExistenciasPanel />}
+  </section>
+}
+
+type Borrador = {
+  id: string; productoId: string; estanteId: string; cantidad: string; costo: string
+  lote: string; caducidad: string; paisCodigo: string; series: string[]
+}
+const nuevaLinea = (): Borrador => ({ id: crypto.randomUUID(), productoId: '', estanteId: '', cantidad: '', costo: '',
+  lote: '', caducidad: '', paisCodigo: '', series: [] })
+
+function IngresoForm({ opciones }: { opciones: OpcionesIngreso }) {
+  const [clave, setClave] = useState(() => crypto.randomUUID())
+  const [dia, setDia] = useState(hoy)
+  const [compra, setCompra] = useState('')
+  const [proveedor, setProveedor] = useState('')
+  const [tipoDocumento, setTipoDocumento] = useState('')
+  const [numeroDocumento, setNumeroDocumento] = useState('')
+  const [observacion, setObservacion] = useState('')
+  const [lineas, setLineas] = useState(() => [nuevaLinea()])
+  const [revision, setRevision] = useState<RevisionIngreso>()
+  const [resultado, setResultado] = useState<number>()
+  const [ver, setVer] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [incierto, setIncierto] = useState(false)
+  const [error, setError] = useState<{ mensaje: string; campo?: string }>()
+  const compraSeleccionada = opciones.compras.find(x => String(x.id) === compra)
+
+  function limpiarRevision() { setRevision(undefined); setError(undefined) }
+  function cambiar(i: number, datos: Partial<Borrador>) {
+    limpiarRevision()
+    setLineas(ls => ls.map((l, pos) => pos === i ? { ...l, ...datos } : l))
+  }
+
+  function preparar(): LineaIngreso[] | undefined {
+    const series = new Set<string>()
+    const detalle: LineaIngreso[] = []
+    for (const [i, l] of lineas.entries()) {
+      const control = opciones.productos.find(p => p.id === Number(l.productoId))?.control
+      const cantidad = Number(l.cantidad.replace(',', '.'))
+      const costo = l.costo.trim().replace(',', '.')
+      const errorLinea = (mensaje: string) => { setError({ mensaje, campo: 'linea-' + (i + 1) }); return undefined }
+      if (!control || !l.estanteId) return errorLinea('Selecciona el producto y el estante.')
+      if (!/^\d+(?:[.,]\d{1,4})?$/.test(l.cantidad.trim()) || cantidad <= 0)
+        return errorLinea('Ingresa una cantidad mayor que cero, con hasta cuatro decimales.')
+      if (!/^\d+(?:\.\d{1,8})?$/.test(costo) || !/[1-9]/.test(costo))
+        return errorLinea('Ingresa un costo en dólares mayor que cero y con hasta ocho decimales.')
+      if (control === 'LOTE' && (!l.lote.trim() || !l.caducidad)) return errorLinea('Ingresa el código y la fecha de caducidad del lote.')
+      if (control === 'SERIE') {
+        if (l.series.length !== cantidad || l.series.length === 0) return errorLinea('Captura un número de serie por cada unidad.')
+        for (const numero of l.series) {
+          const clave = l.productoId + ':' + numero.toUpperCase()
+          if (series.has(clave)) return errorLinea(`La serie ${numero} ya aparece en este ingreso.`)
+          series.add(clave)
+        }
+      }
+      detalle.push({ productoId: Number(l.productoId), estanteId: Number(l.estanteId), cantidad: l.cantidad.trim().replace(',', '.'), costoUnitario: costo, control,
+        ...(control === 'LOTE' && { lote: l.lote.trim(), caducidad: l.caducidad }),
+        ...(control === 'SERIE' && { series: l.series }), ...(control !== 'NINGUNO' && l.paisCodigo && { paisCodigo: l.paisCodigo }) })
+    }
+    return detalle
+  }
+
+  async function guardar(aprobacion?: string) {
+    if (ocupado || lineas.length === 0) return
+    setError(undefined)
+    const tipo = tipoDocumento.trim()
+    const numero = numeroDocumento.trim()
+    if (!compra && Boolean(tipo) !== Boolean(numero)) {
+      setError({ campo: 'respaldo', mensaje: 'Completa el tipo y el número del documento de respaldo, o deja ambos campos vacíos.' })
+      return
+    }
+    const detalle = preparar()
+    if (!detalle) return
+    const captura: CapturaIngreso = { clave, fechaRecepcion: dia, compraId: Number(compra) || undefined,
+      proveedorId: compra ? undefined : Number(proveedor) || undefined, lineas: detalle, aprobacion,
+      tipoDocumentoRespaldo: compra ? undefined : tipo || undefined,
+      numeroDocumentoRespaldo: compra ? undefined : numero || undefined, observacion: observacion.trim() || undefined }
+    setOcupado(true)
+    try {
+      const respuesta = await recibirInventario(captura)
+      setIncierto(false)
+      if ('revision' in respuesta) setRevision(respuesta)
+      else { setResultado(respuesta.id); setRevision(undefined) }
+    } catch (causa) {
+      const conocido = causa instanceof ApiError && [400, 403, 409].includes(causa.status)
+      setIncierto(!conocido)
+      setError({ mensaje: conocido ? causa.message : 'No pudimos confirmar el guardado. Vuelve a intentarlo.',
+        campo: causa instanceof ApiError ? causa.campo : undefined })
+    } finally { setOcupado(false) }
+  }
+
+  if (resultado !== undefined) return <Card className="space-y-3 p-4">
+    <p role="status">Ingreso registrado.</p>
+    <div className="flex gap-2">
+      <Button onClick={() => setVer(true)}>Ver ingreso</Button>
+      <Button variant="secondary" onClick={() => {
+        setClave(crypto.randomUUID()); setResultado(undefined); setVer(false); setCompra(''); setProveedor(''); setDia(hoy()); setLineas([nuevaLinea()])
+        setTipoDocumento(''); setNumeroDocumento(''); setObservacion('')
+      }}>Registrar otro ingreso</Button>
+    </div>
+    {ver && <IngresoGuardado id={resultado} />}
+  </Card>
+
+  return <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!revision) void guardar() }}>
+    <fieldset disabled={ocupado} className="space-y-4">
+      <Card className="grid gap-3 p-4 sm:grid-cols-3">
+        <Campo id="recepcion" etiqueta="Fecha de recepción"><input id="recepcion" className={campo} type="date" required value={dia}
+          onChange={e => { limpiarRevision(); setDia(e.target.value) }} /></Campo>
+        <Campo id="compra-ref" etiqueta="Compra de referencia (opcional)"><select id="compra-ref" className={campo} value={compra}
+          onChange={e => { limpiarRevision(); setCompra(e.target.value) }}>
+          <option value="">Sin compra de referencia</option>
+          {opciones.compras.map(x => <option key={x.id} value={x.id}>{x.numeroControl} · {x.proveedor}</option>)}
+        </select></Campo>
+        {compraSeleccionada ? <div className="sm:col-span-3">
+          <RespaldoIngreso tipo={`DTE-${compraSeleccionada.tipo}`} numero={compraSeleccionada.numeroControl}
+            proveedor={compraSeleccionada.proveedor} />
+        </div> : <>
+          <Campo id="proveedor-ingreso" etiqueta="Proveedor (opcional)"><select id="proveedor-ingreso" className={campo}
+            value={proveedor} onChange={e => { limpiarRevision(); setProveedor(e.target.value) }}>
+            <option value="">Sin proveedor indicado</option>
+            {opciones.proveedores.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+          </select></Campo>
+          <Campo id="tipo-documento-respaldo" etiqueta="Tipo de documento de respaldo (opcional)">
+            <input id="tipo-documento-respaldo" className={campo} maxLength={60} value={tipoDocumento} placeholder="Ej. Factura comercial"
+              onChange={e => { limpiarRevision(); setTipoDocumento(e.target.value) }} />
+          </Campo>
+          <Campo id="numero-documento-respaldo" etiqueta="Número de documento (opcional)">
+            <input id="numero-documento-respaldo" className={campo} maxLength={100} value={numeroDocumento} placeholder="Ej. INV-00451"
+              onChange={e => { limpiarRevision(); setNumeroDocumento(e.target.value) }} />
+          </Campo>
+          {error?.campo === 'respaldo' && <p role="alert" className="text-sm text-danger sm:col-span-3">{error.mensaje}</p>}
+        </>}
+        <div className="sm:col-span-3">
+          <Campo id="observacion-ingreso" etiqueta="Observación (opcional)">
+            <input id="observacion-ingreso" className={campo} maxLength={250} value={observacion}
+              onChange={e => { limpiarRevision(); setObservacion(e.target.value) }} />
+          </Campo>
+        </div>
+      </Card>
+      {lineas.map((l, i) => <IngresoLinea key={l.id} linea={l} numero={i + 1} opciones={opciones} cambiar={d => cambiar(i, d)}
+        error={error?.campo === 'linea-' + (i + 1) ? error.mensaje : undefined}
+        quitar={lineas.length > 1 ? () => { limpiarRevision(); setLineas(ls => ls.filter(x => x.id !== l.id)) } : undefined}
+        otrasSeries={lineas.filter(x => x.id !== l.id && x.productoId === l.productoId).flatMap(x => x.series)} />)}
+      <Button variant="secondary" onClick={() => { limpiarRevision(); setLineas(ls => [...ls, nuevaLinea()]) }}>Agregar línea</Button>
+      {revision && <Card className="space-y-3 p-4">
+        <p role="status">Revisa las fechas de caducidad antes de confirmar.</p>
+        <ul className="list-disc pl-5 text-sm">{revision.diferencias.map(x => <li key={x.linea}>
+          Línea {x.linea} · Lote {x.lote}. Fecha capturada {fecha(x.capturada)}. Otras fechas {x.registradas.map(fecha).join(', ')}.
+        </li>)}</ul>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={limpiarRevision}>Revisar fechas</Button>
+          <Button onClick={() => void guardar(revision.revision)}>Aprobar diferencias y confirmar</Button>
+        </div>
+      </Card>}
+    </fieldset>
+    {error && error.campo !== 'respaldo' && !error.campo?.startsWith('linea-') && <p role="alert" className="text-sm text-danger">{error.mensaje}</p>}
+    <div role="status">{ocupado && 'Guardando ingreso…'}</div>
+    {!revision && <Button type="submit" disabled={ocupado}>{incierto ? 'Volver a intentar' : 'Confirmar ingreso'}</Button>}
+  </form>
+}
+
+function Campo({ id, etiqueta, children }: { id: string; etiqueta: string; children: ReactNode }) {
+  return <Field label={etiqueta} htmlFor={id}>{children}</Field>
+}
+
+function IngresoLinea({ linea: l, numero, opciones, cambiar, quitar, error, otrasSeries }: {
+  linea: Borrador; numero: number; opciones: OpcionesIngreso; cambiar: (datos: Partial<Borrador>) => void
+  quitar?: () => void; error?: string; otrasSeries: string[]
+}) {
+  const id = l.id
+  const [buscar, setBuscar] = useState('')
+  const [buscarPais, setBuscarPais] = useState('')
+  const [individual, setIndividual] = useState('')
+  const [pegadas, setPegadas] = useState('')
+  const [aviso, setAviso] = useState('')
+  const producto = opciones.productos.find(x => String(x.id) === l.productoId)
+  const control = producto?.control
+  function agregarSeries(texto: string, conservar: (texto: string) => void) {
+    const existentes = new Set([...l.series, ...otrasSeries].map(x => x.toUpperCase()))
+    const rechazadas: string[] = []
+    const nuevas: string[] = []
+    for (const serie of texto.split(/\r?\n/).map(s => s.trim()).filter(Boolean)) {
+      const normal = serie.toUpperCase()
+      if (existentes.has(normal) || serie.length > 100) rechazadas.push(serie)
+      else { existentes.add(normal); nuevas.push(serie) }
+    }
+    setAviso(rechazadas.length ? `Revisa estas series repetidas o demasiado largas: ${rechazadas.join(', ')}.` : '')
+    if (nuevas.length) cambiar({ series: [...l.series, ...nuevas] })
+    conservar(rechazadas.join('\n'))
+  }
+  return <Card className="space-y-3 p-4">
+    <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Línea {numero}</h2>
+      {quitar && <Button size="sm" variant="secondary" onClick={quitar}>Quitar línea {numero}</Button>}</div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Campo id={id + 'buscar'} etiqueta="Buscar producto">
+        <input id={id + 'buscar'} type="search" className={campo} placeholder="Código o nombre"
+          value={buscar} onChange={e => setBuscar(e.target.value)} />
+      </Campo>
+      <Campo id={id + 'producto'} etiqueta="Producto">
+        <select id={id + 'producto'} className={campo} value={l.productoId} onChange={e => {
+          cambiar({ productoId: e.target.value, lote: '', caducidad: '', paisCodigo: '', series: [] })
+          setIndividual(''); setPegadas(''); setAviso('')
+        }}>
+          <option value="">Selecciona un producto</option>
+          {opciones.productos.filter(x => x.id === producto?.id || textoBusqueda(x.codigo + ' ' + x.nombre).includes(textoBusqueda(buscar)))
+            .map(x => <option key={x.id} value={x.id}>{x.codigo} · {x.nombre}</option>)}
+        </select>
+      </Campo>
+      <Campo id={id + 'estante'} etiqueta="Estante"><select id={id + 'estante'} className={campo} value={l.estanteId}
+        onChange={e => cambiar({ estanteId: e.target.value })}>
+        <option value="">Selecciona un estante</option>
+        {opciones.estantes.map(x => <option key={x.id} value={x.id}>{x.bodega} · {x.codigo}{x.nombre && ' · ' + x.nombre}</option>)}
+      </select></Campo>
+      <Campo id={id + 'cantidad'} etiqueta={control === 'SERIE' ? 'Cantidad esperada' : 'Cantidad'}>
+        <input id={id + 'cantidad'} className={campo} inputMode="decimal" value={l.cantidad} onChange={e => cambiar({ cantidad: e.target.value })} />
+      </Campo>
+      <Campo id={id + 'costo'} etiqueta="Costo unitario (USD)">
+        <input id={id + 'costo'} className={campo} inputMode="decimal" value={l.costo} onChange={e => cambiar({ costo: e.target.value })} />
+      </Campo>
+      {control === 'LOTE' && <>
+        <Campo id={id + 'lote'} etiqueta="Código de lote"><input id={id + 'lote'} className={campo} maxLength={100}
+          value={l.lote} onChange={e => cambiar({ lote: e.target.value })} /></Campo>
+        <Campo id={id + 'caducidad'} etiqueta="Fecha de caducidad"><input id={id + 'caducidad'} className={campo} type="date"
+          value={l.caducidad} onChange={e => cambiar({ caducidad: e.target.value })} /></Campo>
+      </>}
+      {(control === 'SERIE' || control === 'LOTE') && <>
+        <Campo id={id + 'buscar-pais'} etiqueta="Buscar país"><input id={id + 'buscar-pais'} type="search" className={campo}
+          placeholder="Código o nombre" value={buscarPais} onChange={e => setBuscarPais(e.target.value)} /></Campo>
+        <Campo id={id + 'pais'} etiqueta="País de origen (opcional)"><select id={id + 'pais'} className={campo}
+          value={l.paisCodigo} onChange={e => cambiar({ paisCodigo: e.target.value })}>
+          <option value="">Sin país indicado</option>
+          {opciones.paises.filter(x => x.codigo === l.paisCodigo || textoBusqueda(x.codigo + ' ' + x.nombre).includes(textoBusqueda(buscarPais)))
+            .map(x => <option key={x.codigo} value={x.codigo}>({x.codigo}) {x.nombre}</option>)}
+        </select></Campo>
+      </>}
+    </div>
+    {control === 'SERIE' && <div className="space-y-2">
+      <p role="status">{l.series.length} de {l.cantidad || '0'} series capturadas</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-2"><Campo id={id + 'serie'} etiqueta="Número de serie">
+          <input id={id + 'serie'} className={campo} value={individual} onChange={e => setIndividual(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarSeries(individual, setIndividual) } }} />
+        </Campo><Button variant="secondary" onClick={() => agregarSeries(individual, setIndividual)}>Agregar serie</Button></div>
+        <div className="space-y-2"><Campo id={id + 'series'} etiqueta="Pegar una serie por línea">
+          <textarea id={id + 'series'} className={campo} rows={2} value={pegadas} onChange={e => setPegadas(e.target.value)} />
+        </Campo><Button variant="secondary" onClick={() => agregarSeries(pegadas, setPegadas)}>Agregar series pegadas</Button></div>
+      </div>
+      {aviso && <p role="alert" className="text-sm text-danger [overflow-wrap:anywhere]">{aviso}</p>}
+      <ul className="flex flex-wrap gap-2">{l.series.map(s => <li key={s} className="max-w-full [overflow-wrap:anywhere]">
+        <Button size="sm" variant="secondary" onClick={() => cambiar({ series: l.series.filter(x => x !== s) })}>Quitar {s}</Button>
+      </li>)}</ul>
+    </div>}
+    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+  </Card>
+}
+
+function IngresoGuardado({ id }: { id: number }) {
+  const leer = useCallback((signal: AbortSignal) => consultarIngreso(id, signal), [id])
+  const info = useLecturaFinanciera(leer)
+  if (info.error) return <ErrorState message="No pudimos abrir el ingreso." onRetry={info.recargar} />
+  if (!info.data) return <LoadingState label="Cargando ingreso…" />
+  const ingreso = info.data
+  return <div className="space-y-2">
+    <RespaldoIngreso tipo={ingreso.tipoDte ? `DTE-${ingreso.tipoDte}` : ingreso.tipoDocumentoRespaldo}
+      numero={ingreso.numeroDocumentoRespaldo} proveedor={ingreso.proveedor} />
+    {ingreso.observacion && <p className="text-sm [overflow-wrap:anywhere]">Observación: {ingreso.observacion}</p>}
+    <Detalle lineas={ingreso.lineas} />
+  </div>
+}
+
+function RespaldoIngreso({ tipo, numero, proveedor }: { tipo: string | null; numero: string | null; proveedor: string | null }) {
+  return <div className="text-sm [overflow-wrap:anywhere]">
+    <p>Documento de respaldo: {tipo && numero ? `${tipo} · ${numero}` : 'Sin documento indicado'}</p>
+    {proveedor && <p>Proveedor: {proveedor}</p>}
+  </div>
+}
+
+function ExistenciasPanel() {
+  const [productoId, setProducto] = useState('')
+  const [estanteId, setEstante] = useState('')
+  const [detalle, setDetalle] = useState<{ productoId: number; estanteId: number }>()
+  const [ingresoId, setIngresoId] = useState<number>()
+  const leer = useCallback((signal: AbortSignal) => existencias({ productoId, estanteId }, signal), [productoId, estanteId])
+  const leerDetalle = useCallback((signal: AbortSignal) => detalleExistencias(detalle!.productoId, detalle!.estanteId, signal), [detalle])
+  const todas = useLecturaFinanciera(leerExistencias)
+  const hayFiltro = Boolean(productoId || estanteId)
+  const filtradas = useLecturaFinanciera(hayFiltro ? leer : null)
+  const info = hayFiltro ? filtradas : todas
+  const lineas = useLecturaFinanciera(detalle ? leerDetalle : null)
+  const productos = new Map(todas.data?.map(x => [x.productoId, x.codigo + ' · ' + x.producto]))
+  const estantes = new Map(todas.data?.map(x => [x.estanteId, x.bodega + ' · ' + x.estante]))
+  return <div className="space-y-4">
+    <Card className="grid gap-3 p-4 sm:grid-cols-2">
+      <Campo id="stock-producto" etiqueta="Producto"><select id="stock-producto" className={campo} value={productoId}
+        onChange={e => { setProducto(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los productos</option>
+        {[...productos].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+      </select></Campo>
+      <Campo id="stock-estante" etiqueta="Estante"><select id="stock-estante" className={campo} value={estanteId}
+        onChange={e => { setEstante(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los estantes</option>
+        {[...estantes].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
+      </select></Campo>
+    </Card>
+    {info.error ? <ErrorState message="No pudimos consultar las existencias." onRetry={info.recargar} />
+      : !info.data ? <LoadingState label="Consultando existencias…" />
+      : !info.data.length ? <EmptyState title="No hay existencias para esta selección." />
+      : <div className="grid gap-3 sm:grid-cols-2">{info.data.map(x => <Card key={x.productoId + ':' + x.estanteId} className="space-y-2 p-4">
+        <h2 className="font-semibold">{x.codigo} · {x.producto}</h2>
+        <p>{x.bodega} · {x.estante}</p><p>Existencia física <strong>{x.cantidad}</strong></p>
+        <Button variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>
+      </Card>)}</div>}
+    {detalle && <Card className="space-y-3 p-4">
+      {ingresoId === undefined ? <>
+        <h2 className="font-semibold">Detalle de existencias</h2>
+        <Button size="sm" variant="secondary" onClick={() => setDetalle(undefined)}>Cerrar detalle</Button>
+        {lineas.error ? <ErrorState message="No pudimos cargar el detalle." onRetry={lineas.recargar} />
+          : !lineas.data ? <LoadingState label="Cargando detalle…" /> : <Detalle lineas={lineas.data} verIngreso={setIngresoId} />}
+      </> : <>
+        <h2 className="font-semibold">Detalle del ingreso {ingresoId}</h2>
+        <Button size="sm" variant="secondary" onClick={() => setIngresoId(undefined)}>Volver al detalle de existencias</Button>
+        <IngresoGuardado id={ingresoId} />
+      </>}
+    </Card>}
+  </div>
+}
+
+function Detalle({ lineas, verIngreso }: { lineas: DetalleIngreso[]; verIngreso?: (id: number) => void }) {
+  return <ul className="divide-y divide-line text-sm [overflow-wrap:anywhere]">{lineas.map(l => <li key={l.id} className="space-y-1 py-2">
+    <strong>{l.codigo} · {l.producto}</strong>
+    <p>{l.bodega} · {l.estante} · Cantidad {l.cantidad} · Costo unitario USD {l.costoUnitario}</p>
+    <p>Ingreso {l.ingresoId} · {fecha(l.fechaRecepcion)}{l.compraId && ` · Compra ${l.compraId}`}</p>
+    {l.lote && <p>Lote {l.lote} · Caducidad {l.caducidad && fecha(l.caducidad)}</p>}
+    {l.serie && <p>Serie {l.serie}</p>}
+    {(l.lote || l.serie) && <p>País de origen {l.pais ?? 'Sin indicar'}</p>}
+    {verIngreso && <Button size="sm" variant="secondary" onClick={() => verIngreso(l.ingresoId)}>Ver ingreso {l.ingresoId}</Button>}
+  </li>)}</ul>
+}

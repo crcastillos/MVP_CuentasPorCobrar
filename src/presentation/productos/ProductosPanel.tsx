@@ -106,7 +106,7 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
       guardado()
     } catch (causa) {
       if (causa instanceof ApiError && causa.campo === 'codigo') setErrorCodigo(causa.message)
-      else setError(causa instanceof ApiError && causa.status === 400 ? causa.message : 'No pudimos guardar el producto. Vuelve a intentarlo.')
+      else setError(causa instanceof ApiError && [400, 409].includes(causa.status) ? causa.message : 'No pudimos guardar el producto. Vuelve a intentarlo.')
       if (causa instanceof ApiError && causa.campo === 'tipoItemCodigo') clasificaciones.recargar()
     } finally { setGuardando(false) }
   }

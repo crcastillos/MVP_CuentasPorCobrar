@@ -3,7 +3,7 @@ import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { CartIcon, CashIcon, ChevronRightIcon, GearIcon, ResumenGeneralIcon, ShieldIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 
-type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos' | 'bodegas'
+type VistaModulo = 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos' | 'bodegas' | 'inventario'
 
 interface Modulo {
   id: VistaModulo
@@ -57,6 +57,13 @@ const modulos: Modulo[] = [
     acento: 'sky',
   },
   {
+    id: 'inventario',
+    titulo: 'Inventario',
+    descripcion: 'Registra ingresos y consulta existencias.',
+    Icono: ResumenGeneralIcon,
+    acento: 'sky',
+  },
+  {
     id: 'configuraciones',
     titulo: 'Configuraciones',
     descripcion: 'Administra formas de pago, instituciones bancarias y catálogos maestros.',
@@ -93,6 +100,7 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
       case 'compras':
       case 'productos':
       case 'bodegas':
+      case 'inventario':
       case 'proveedores': return Boolean(acceso.empresa)
       default: return acceso.legado || acceso.carteraEmpresa
     }

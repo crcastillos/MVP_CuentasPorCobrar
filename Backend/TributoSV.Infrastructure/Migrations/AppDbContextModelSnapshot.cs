@@ -423,8 +423,8 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_bodegas");
 
-                    b.HasIndex("EmpresaId")
-                        .HasDatabaseName("ix_bodegas_empresa_id");
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_bodegas_empresa_id_id");
 
                     b.ToTable("bodegas", null, t =>
                         {
@@ -937,6 +937,9 @@ namespace TributoSV.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_compras");
+
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_compras_empresa_id_id");
 
                     b.HasIndex("ConfirmadoPor")
                         .HasDatabaseName("ix_compras_confirmado_por");
@@ -2323,8 +2326,8 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_estantes");
 
-                    b.HasIndex("BodegaId")
-                        .HasDatabaseName("ix_estantes_bodega_id");
+                    b.HasAlternateKey("BodegaId", "Id")
+                        .HasName("ak_estantes_bodega_id_id");
 
                     b.ToTable("estantes", null, t =>
                         {
@@ -2393,6 +2396,96 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasDatabaseName("ix_formas_pago_codigo");
 
                     b.ToTable("formas_pago", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.IngresoInventario", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave");
+
+                    b.Property<long?>("CompraId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("compra_id");
+
+                    b.Property<DateTime>("ConfirmadoEnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmado_en_utc");
+
+                    b.Property<string>("ConfirmadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("confirmado_por");
+
+                    b.Property<string>("DiscrepanciasAprobadas")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("discrepancias_aprobadas");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateOnly>("FechaRecepcion")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_recepcion");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella");
+
+                    b.Property<string>("NumeroDocumentoRespaldo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("numero_documento_respaldo");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("observacion");
+
+                    b.Property<long?>("ProveedorId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("proveedor_id");
+
+                    b.Property<string>("TipoDocumentoRespaldo")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("tipo_documento_respaldo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ingresos_inventario");
+
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_ingresos_inventario_empresa_id_id");
+
+                    b.HasIndex("ConfirmadoPor")
+                        .HasDatabaseName("ix_ingresos_inventario_confirmado_por");
+
+                    b.HasIndex("EmpresaId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ingresos_inventario_empresa_id_clave");
+
+                    b.HasIndex("EmpresaId", "CompraId")
+                        .HasDatabaseName("ix_ingresos_inventario_empresa_id_compra_id");
+
+                    b.HasIndex("EmpresaId", "ProveedorId")
+                        .HasDatabaseName("ix_ingresos_inventario_empresa_id_proveedor_id");
+
+                    b.ToTable("ingresos_inventario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ingreso_origen", "compra_id IS NULL OR proveedor_id IS NULL");
+
+                            t.HasCheckConstraint("ck_ingreso_respaldo_manual", "(tipo_documento_respaldo IS NULL AND numero_documento_respaldo IS NULL)\nOR (compra_id IS NULL\n    AND tipo_documento_respaldo IS NOT NULL AND btrim(tipo_documento_respaldo) <> ''\n    AND numero_documento_respaldo IS NOT NULL AND btrim(numero_documento_respaldo) <> '')");
+                        });
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.InstitucionBancaria", b =>
@@ -2512,6 +2605,96 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasDatabaseName("ix_invitaciones_administrador_token_hash");
 
                     b.ToTable("invitaciones_administrador", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.LineaIngresoInventario", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BodegaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bodega_id");
+
+                    b.Property<DateOnly?>("Caducidad")
+                        .HasColumnType("date")
+                        .HasColumnName("caducidad");
+
+                    b.Property<decimal>("Cantidad")
+                        .HasColumnType("numeric")
+                        .HasColumnName("cantidad");
+
+                    b.Property<string>("Control")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("control");
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasColumnType("numeric")
+                        .HasColumnName("costo_unitario");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<long>("EstanteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("estante_id");
+
+                    b.Property<long>("IngresoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("ingreso_id");
+
+                    b.Property<string>("Lote")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lote");
+
+                    b.Property<string>("PaisCodigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("pais_codigo");
+
+                    b.Property<long>("ProductoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("producto_id");
+
+                    b.Property<string>("Serie")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("serie");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lineas_ingreso_inventario");
+
+                    b.HasIndex("PaisCodigo")
+                        .HasDatabaseName("ix_lineas_ingreso_inventario_pais_codigo");
+
+                    b.HasIndex("BodegaId", "EstanteId")
+                        .HasDatabaseName("ix_lineas_ingreso_inventario_bodega_id_estante_id");
+
+                    b.HasIndex("EmpresaId", "BodegaId")
+                        .HasDatabaseName("ix_lineas_ingreso_inventario_empresa_id_bodega_id");
+
+                    b.HasIndex("EmpresaId", "IngresoId")
+                        .HasDatabaseName("ix_lineas_ingreso_inventario_empresa_id_ingreso_id");
+
+                    b.HasIndex("EmpresaId", "ProductoId")
+                        .HasDatabaseName("ix_lineas_ingreso_inventario_empresa_id_producto_id");
+
+                    b.ToTable("lineas_ingreso_inventario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ingreso_cantidad", "cantidad > 0 AND cantidad < 100000000000000 AND scale(cantidad) <= 4");
+
+                            t.HasCheckConstraint("ck_ingreso_costo", "costo_unitario > 0 AND costo_unitario < 1000000000000 AND scale(costo_unitario) <= 8");
+
+                            t.HasCheckConstraint("ck_ingreso_trazabilidad", "(control = 'NINGUNO' AND lote IS NULL AND caducidad IS NULL AND serie IS NULL AND pais_codigo IS NULL)\nOR (control = 'LOTE' AND lote IS NOT NULL AND lote <> '' AND caducidad IS NOT NULL AND serie IS NULL)\nOR (control = 'SERIE' AND serie IS NOT NULL AND serie <> '' AND cantidad = 1 AND lote IS NULL AND caducidad IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.Municipio", b =>
@@ -2738,8 +2921,8 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_productos");
 
-                    b.HasIndex("EmpresaId")
-                        .HasDatabaseName("ix_productos_empresa_id");
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_productos_empresa_id_id");
 
                     b.HasIndex("TipoItemCodigo")
                         .HasDatabaseName("ix_productos_tipo_item_codigo");
@@ -4338,6 +4521,41 @@ namespace TributoSV.Infrastructure.Migrations
                     b.Navigation("Bodega");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.IngresoInventario", b =>
+                {
+                    b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ingresos_inventario_asp_net_users_confirmado_por");
+
+                    b.HasOne("TributoSV.Domain.Entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ingresos_inventario_empresas_empresa_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Compra", "Compra")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "CompraId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ingresos_inventario_compras_empresa_id_compra_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "ProveedorId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_ingresos_inventario_proveedores_empresa_id_proveedor_id");
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.InvitacionAdministrador", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Empresa", "Empresa")
@@ -4355,6 +4573,56 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_invitaciones_administrador_asp_net_users_solicitada_por_id");
 
                     b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.LineaIngresoInventario", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Pais", "Pais")
+                        .WithMany()
+                        .HasForeignKey("PaisCodigo")
+                        .HasPrincipalKey("Codigo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_lineas_ingreso_inventario_paises_pais_codigo");
+
+                    b.HasOne("TributoSV.Domain.Entities.Estante", "Estante")
+                        .WithMany()
+                        .HasForeignKey("BodegaId", "EstanteId")
+                        .HasPrincipalKey("BodegaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lineas_ingreso_inventario_estantes_bodega_id_estante_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Bodega", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "BodegaId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lineas_ingreso_inventario_bodegas_empresa_id_bodega_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.IngresoInventario", "Ingreso")
+                        .WithMany("Lineas")
+                        .HasForeignKey("EmpresaId", "IngresoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lineas_ingreso_inventario_ingresos_inventario_empresa_id_in");
+
+                    b.HasOne("TributoSV.Domain.Entities.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "ProductoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_lineas_ingreso_inventario_productos_empresa_id_producto_id");
+
+                    b.Navigation("Estante");
+
+                    b.Navigation("Ingreso");
+
+                    b.Navigation("Pais");
+
+                    b.Navigation("Producto");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.Municipio", b =>
@@ -4575,6 +4843,11 @@ namespace TributoSV.Infrastructure.Migrations
             modelBuilder.Entity("TributoSV.Domain.Entities.Empresa", b =>
                 {
                     b.Navigation("InvitacionAdministrador");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.IngresoInventario", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.Receptor", b =>

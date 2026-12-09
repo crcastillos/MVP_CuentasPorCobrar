@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useAuth } from '../presentation/auth/AuthContext'
 import { useSessionManager } from '../presentation/auth/useSessionManager'
 import { AppHeader } from '../presentation/layout/AppHeader'
@@ -7,22 +7,24 @@ import { AppFooter } from '../presentation/layout/AppFooter'
 import { MainMenu } from '../presentation/layout/MainMenu'
 import { ChevronLeftIcon, SpinnerIcon } from '../presentation/ui/Icons'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
-import { LeerDte } from '../presentation/documents/screens/LeerDte'
-import { DteRegistrados } from '../presentation/documents/screens/DteRegistrados'
-import { ConfiguracionesCobros } from '../presentation/receivables/ConfiguracionesCobros'
-import { Reportes } from '../presentation/reportes/Reportes'
-import { ClientesPanel } from '../presentation/clientes/ClientesPanel'
 import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
-import { EmpresasPanel } from '../presentation/empresas/EmpresasPanel'
-import { ProveedoresPanel } from '../presentation/proveedores/ProveedoresPanel'
-import { ComprasPanel } from '../presentation/compras/ComprasPanel'
-import { ProductosPanel } from '../presentation/productos/ProductosPanel'
-import { BodegasPanel } from '../presentation/bodegas/BodegasPanel'
 import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
 import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
 import { ErrorState, LoadingState } from '../presentation/ui/States'
 
-type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos' | 'bodegas'
+const LeerDte = lazy(() => import('../presentation/documents/screens/LeerDte').then(m => ({ default: m.LeerDte })))
+const DteRegistrados = lazy(() => import('../presentation/documents/screens/DteRegistrados').then(m => ({ default: m.DteRegistrados })))
+const Reportes = lazy(() => import('../presentation/reportes/Reportes').then(m => ({ default: m.Reportes })))
+const ConfiguracionesCobros = lazy(() => import('../presentation/receivables/ConfiguracionesCobros').then(m => ({ default: m.ConfiguracionesCobros })))
+const ClientesPanel = lazy(() => import('../presentation/clientes/ClientesPanel').then(m => ({ default: m.ClientesPanel })))
+const EmpresasPanel = lazy(() => import('../presentation/empresas/EmpresasPanel').then(m => ({ default: m.EmpresasPanel })))
+const ProveedoresPanel = lazy(() => import('../presentation/proveedores/ProveedoresPanel').then(m => ({ default: m.ProveedoresPanel })))
+const ComprasPanel = lazy(() => import('../presentation/compras/ComprasPanel').then(m => ({ default: m.ComprasPanel })))
+const ProductosPanel = lazy(() => import('../presentation/productos/ProductosPanel').then(m => ({ default: m.ProductosPanel })))
+const BodegasPanel = lazy(() => import('../presentation/bodegas/BodegasPanel').then(m => ({ default: m.BodegasPanel })))
+const InventarioPanel = lazy(() => import('../presentation/inventario/InventarioPanel').then(m => ({ default: m.InventarioPanel })))
+
+type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos' | 'bodegas' | 'inventario'
 type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 
 export default function App() {
@@ -49,7 +51,7 @@ function AppShell({ email }: { email: string }) {
   const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
   const puedeAbrir = vista === 'empresas' ? acceso?.administracionInnovasal
     : vista === 'configuraciones' ? acceso?.configuraciones
-    : vista === 'proveedores' || vista === 'compras' || vista === 'productos' || vista === 'bodegas' ? Boolean(acceso?.empresa)
+    : vista === 'proveedores' || vista === 'compras' || vista === 'productos' || vista === 'bodegas' || vista === 'inventario' ? Boolean(acceso?.empresa)
     : vista === 'cobros' || vista === 'clientes' ? acceso?.legado || acceso?.carteraEmpresa
     : true
   const vistaActual = puedeAbrir ? vista : 'inicio'
@@ -104,16 +106,19 @@ function AppShell({ email }: { email: string }) {
           ) : null}
 
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
-            {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
-            {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
-            {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
-            {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
-            {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
-            {vistaActual === 'empresas' && <EmpresasPanel />}
-            {vistaActual === 'proveedores' && <ProveedoresPanel />}
-            {vistaActual === 'compras' && <ComprasPanel />}
-            {vistaActual === 'productos' && <ProductosPanel />}
-            {vistaActual === 'bodegas' && <BodegasPanel />}
+            <Suspense fallback={<LoadingState label="Cargando módulo…" />}>
+              {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
+              {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
+              {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
+              {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
+              {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
+              {vistaActual === 'empresas' && <EmpresasPanel />}
+              {vistaActual === 'proveedores' && <ProveedoresPanel />}
+              {vistaActual === 'compras' && <ComprasPanel />}
+              {vistaActual === 'productos' && <ProductosPanel />}
+              {vistaActual === 'bodegas' && <BodegasPanel />}
+              {vistaActual === 'inventario' && <InventarioPanel />}
+            </Suspense>
           </main>
         </>
       )}

@@ -82,6 +82,7 @@ internal sealed class ReferenciasCatalogosMaestros(IAppDbContext db)
                 break;
             case "CAT020":
                 await Agregar(db.Clientes.Select(x => x.Pais));
+                await Agregar(db.LineasIngresoInventario.Select(x => x.PaisCodigo));
                 break;
             case "CAT022":
                 await Agregar(db.Clientes.Select(x => x.TipoDocumento));

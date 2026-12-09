@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TributoSV.Domain.Entities;
+using TributoSV.Domain.Exceptions;
 using TributoSV.Infrastructure.Identity;
 using TributoSV.Infrastructure.Persistence;
 using TributoSV.Infrastructure.Persistence.Configurations;
@@ -93,13 +94,18 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
         // La gestión de CAT-011 usa el mismo bloqueo antes de cambiar su estado.
         await db.BloquearCatalogoMaestroAsync("CAT011", ct);
-        var producto = await EnEmpresa(empresa).Include(p => p.TipoItem).SingleOrDefaultAsync(p => p.Id == id, ct);
+        var producto = await db.BloquearProductoInventarioAsync(empresa, id, ct);
         if (producto is null) return NotFound();
         if (request.Codigo is not null && request.Codigo != producto.Codigo)
             throw Error("codigo", "El código del producto se conserva al editar.");
-        producto.TipoControlInventario = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
+        var control = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
+        if (control != producto.TipoControlInventario && await db.Existencias(empresa).AnyAsync(x => x.ProductoId == id, ct))
+            throw new ConflictException("Este producto tiene existencias. Conserva su tipo de control.");
+        producto.TipoControlInventario = control;
         if (datos.Codigo != producto.TipoItemCodigo)
             producto.TipoItem = await ClasificacionActivaAsync(datos.Codigo, ct);
+        else
+            await db.Entry(producto).Reference(p => p.TipoItem).LoadAsync(ct);
         producto.Nombre = datos.Nombre;
         await db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
