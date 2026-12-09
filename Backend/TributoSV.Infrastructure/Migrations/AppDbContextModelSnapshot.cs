@@ -389,6 +389,49 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("auditoria_financiera", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.Bodega", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("codigo");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bodegas");
+
+                    b.HasIndex("EmpresaId")
+                        .HasDatabaseName("ix_bodegas_empresa_id");
+
+                    b.ToTable("bodegas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bodegas_codigo", "codigo <> '' AND codigo !~ '(^[[:space:]]|[[:space:]]$)'");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.CatalogoImportacion", b =>
                 {
                     b.Property<long>("Id")
@@ -2247,6 +2290,48 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("estados_proveedor_auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.Estante", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
+
+                    b.Property<long>("BodegaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("bodega_id");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("codigo");
+
+                    b.Property<string>("Nombre")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nombre");
+
+                    b.HasKey("Id")
+                        .HasName("pk_estantes");
+
+                    b.HasIndex("BodegaId")
+                        .HasDatabaseName("ix_estantes_bodega_id");
+
+                    b.ToTable("estantes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_estantes_codigo", "codigo <> '' AND codigo !~ '(^[[:space:]]|[[:space:]]$)'");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.FormaPago", b =>
                 {
                     b.Property<long>("Id")
@@ -2623,6 +2708,12 @@ namespace TributoSV.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("codigo");
+
                     b.Property<long>("EmpresaId")
                         .HasColumnType("bigint")
                         .HasColumnName("empresa_id");
@@ -2655,6 +2746,8 @@ namespace TributoSV.Infrastructure.Migrations
 
                     b.ToTable("productos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_productos_codigo", "codigo <> '' AND codigo !~ '(^[[:space:]]|[[:space:]]$)'");
+
                             t.HasCheckConstraint("ck_productos_control_inventario", "tipo_control_inventario IS NULL OR (tipo_item_codigo = '1' AND tipo_control_inventario IN ('NINGUNO', 'SERIE', 'LOTE', 'KIT')) OR (tipo_item_codigo = '2' AND tipo_control_inventario = 'SERVICIO')");
 
                             t.HasCheckConstraint("ck_productos_tipo_item", "tipo_item_codigo IN ('1', '2')");
@@ -3924,6 +4017,16 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_auditoria_financiera_documentos_nota_id");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.Bodega", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_bodegas_empresas_empresa_id");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.Cliente", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.ActividadEconomica", null)
@@ -4221,6 +4324,18 @@ namespace TributoSV.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_estados_proveedor_auditoria_proveedores_proveedor_id");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.Estante", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Bodega", "Bodega")
+                        .WithMany()
+                        .HasForeignKey("BodegaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_estantes_bodegas_bodega_id");
+
+                    b.Navigation("Bodega");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.InvitacionAdministrador", b =>

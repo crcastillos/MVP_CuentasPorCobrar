@@ -70,6 +70,7 @@ public sealed record RequisitoAccesoCuenta(AmbitoCuenta Ambito) : IAuthorization
     public const string Proveedores = "ProveedoresEmpresa";
     public const string Compras = "ComprasEmpresa";
     public const string Productos = "ProductosEmpresa";
+    public const string Bodegas = "BodegasEmpresa";
 
     public static AuthorizationPolicy CrearPolitica(AmbitoCuenta ambito)
         => new AuthorizationPolicyBuilder().RequireAuthenticatedUser()

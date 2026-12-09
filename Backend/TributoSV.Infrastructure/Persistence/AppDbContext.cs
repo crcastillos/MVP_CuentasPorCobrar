@@ -50,6 +50,8 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Proveedor> Proveedores { get; set; } = null!;
     public DbSet<Compra> Compras { get; set; } = null!;
     public DbSet<Producto> Productos { get; set; } = null!;
+    public DbSet<Bodega> Bodegas { get; set; } = null!;
+    public DbSet<Estante> Estantes { get; set; } = null!;
     public DbSet<InvitacionAdministrador> InvitacionesAdministrador { get; set; } = null!;
     public DbSet<PertenenciaEmpresa> PertenenciasEmpresa { get; set; } = null!;
     public DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; set; } = null!;

@@ -5,14 +5,16 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TributoSV.Domain.Entities;
 using TributoSV.Infrastructure.Identity;
 using TributoSV.Infrastructure.Persistence;
+using TributoSV.Infrastructure.Persistence.Configurations;
 
 namespace TributoSV.Api.Controllers;
 
-public sealed record GuardarProductoRequest(string? Nombre, string? TipoItemCodigo, JsonElement TipoControlInventario);
-public sealed record ProductoDto(long Id, string Nombre, string TipoItemCodigo, string TipoItemNombre, bool TipoItemActivo,
+public sealed record GuardarProductoRequest(string? Nombre, string? TipoItemCodigo, JsonElement TipoControlInventario, string? Codigo);
+public sealed record ProductoDto(long Id, string Codigo, string Nombre, string TipoItemCodigo, string TipoItemNombre, bool TipoItemActivo,
     string? TipoControlInventario);
 public sealed record ClasificacionProducto(string Codigo, string Nombre);
 
@@ -22,12 +24,31 @@ public sealed record ClasificacionProducto(string Codigo, string Nombre);
 public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : ControllerBase
 {
     private static readonly Expression<Func<Producto, ProductoDto>> Ficha = p =>
-        new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
+        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
 
     [HttpGet]
-    public async Task<IReadOnlyList<ProductoDto>> Listar(CancellationToken ct) =>
-        await EnEmpresa(await EmpresaAsync(ct)).AsNoTracking().OrderBy(p => p.Nombre).ThenBy(p => p.Id)
-            .Select(Ficha).ToListAsync(ct);
+    public async Task<IReadOnlyList<ProductoDto>> Listar(string? buscar, CancellationToken ct)
+    {
+        var consulta = EnEmpresa(await EmpresaAsync(ct)).AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(buscar))
+        {
+            var literal = buscar.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+            consulta = consulta.Where(p => EF.Functions.ILike(p.Codigo, "%" + literal + "%", "\\"));
+        }
+        return await consulta.OrderBy(p => p.Nombre).ThenBy(p => p.Id).Select(Ficha).ToListAsync(ct);
+    }
+
+    [HttpGet("codigo-existe")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> CodigoExiste(string? codigo, CancellationToken ct)
+    {
+        var empresa = await EmpresaAsync(ct);
+        var normalizado = ValidarCodigo(codigo);
+        // La comparación usa el mismo lower() de PostgreSQL que el índice único.
+        var existe = await db.Productos.FromSqlInterpolated(
+            $"SELECT * FROM productos WHERE empresa_id = {empresa} AND lower(codigo) = lower({normalizado})").AnyAsync(ct);
+        return Ok(new { existe });
+    }
 
     [HttpGet("clasificaciones")]
     public async Task<IReadOnlyList<ClasificacionProducto>> Clasificaciones(CancellationToken ct) =>
@@ -46,14 +67,20 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
     public async Task<ActionResult<ProductoDto>> Crear(GuardarProductoRequest request, CancellationToken ct)
     {
         var empresa = await EmpresaAsync(ct);
+        var codigoProducto = ValidarCodigo(request.Codigo);
         var datos = Validar(request);
         var control = ValidarControl(request.TipoControlInventario, datos.Codigo);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
         var clasificacion = await SeleccionarAsync(datos.Codigo, ct);
-        var producto = new Producto { EmpresaId = empresa, Nombre = datos.Nombre, TipoItem = clasificacion,
+        var producto = new Producto { EmpresaId = empresa, Codigo = codigoProducto, Nombre = datos.Nombre, TipoItem = clasificacion,
             TipoItemCodigo = clasificacion.Codigo, TipoControlInventario = control };
         db.Productos.Add(producto);
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ProductoConfiguration.IndiceCodigoUnico })
+        {
+            return Conflict(new { campo = "codigo", detail = "Ya existe un producto con este código. Ingresa otro código." });
+        }
         await transaccion.CommitAsync(ct);
         return CreatedAtAction(nameof(Consultar), new { id = producto.Id }, Mapear(producto));
     }
@@ -68,6 +95,8 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         await db.BloquearCatalogoMaestroAsync("CAT011", ct);
         var producto = await EnEmpresa(empresa).Include(p => p.TipoItem).SingleOrDefaultAsync(p => p.Id == id, ct);
         if (producto is null) return NotFound();
+        if (request.Codigo is not null && request.Codigo != producto.Codigo)
+            throw Error("codigo", "El código del producto se conserva al editar.");
         producto.TipoControlInventario = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
         if (datos.Codigo != producto.TipoItemCodigo)
             producto.TipoItem = await ClasificacionActivaAsync(datos.Codigo, ct);
@@ -121,7 +150,15 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
     }
 
     private static ProductoDto Mapear(Producto p) =>
-        new(p.Id, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
+        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
+
+    private static string ValidarCodigo(string? valor)
+    {
+        var codigo = valor?.Trim();
+        if (string.IsNullOrEmpty(codigo) || codigo.Length > ProductoConfiguration.LongitudCodigo || codigo.Any(char.IsControl))
+            throw Error("codigo", "Ingresa un código de hasta 100 caracteres.");
+        return codigo;
+    }
 
     private static ValidationException Error(string campo, string mensaje) => new([new ValidationFailure(campo, mensaje)]);
 }
