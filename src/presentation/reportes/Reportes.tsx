@@ -9,6 +9,7 @@ import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { controlFinanciero, mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Badge } from '../ui/Card'
+import { ActionCard } from '../ui/ActionCard'
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
@@ -57,37 +58,18 @@ export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
         description="Consulta y descarga información de ventas, cobros y retenciones."
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <TarjetaReporte titulo="Resumen de venta" detalle="Saldo, cobros y retenciones de una venta."
-          Icono={ReporteVentaIcon} abrir={() => setAbierto('venta')} />
-        <TarjetaReporte titulo="Resumen general de ventas" detalle="Ingresos, clientes e indicadores fiscales por período."
-          Icono={ResumenGeneralIcon} abrir={() => setAbierto('general')} />
-        {permiteLibro && <TarjetaReporte titulo="Libro de ventas a contribuyentes" detalle="Detalle mensual por fecha de emisión."
-          Icono={ReporteVentaIcon} abrir={() => setAbierto('libro')} />}
-        <TarjetaReporte titulo="DTE con retenciones de renta" detalle="Retenciones de ventas por documento y total del período."
-          Icono={RetencionesIcon} abrir={() => setAbierto('retenciones')} />
-        <TarjetaReporte titulo="Cuentas por cobrar" detalle="Saldos, vencimientos, abonos y ajustes por documento."
-          Icono={CashIcon} abrir={() => setAbierto('cartera')} />
+        <ActionCard title="Resumen de venta" description="Saldo, cobros y retenciones de una venta."
+          Icon={ReporteVentaIcon} onClick={() => setAbierto('venta')} ctaLabel="Abrir reporte" variant="vertical" tone="sky" />
+        <ActionCard title="Resumen general de ventas" description="Ingresos, clientes e indicadores fiscales por período."
+          Icon={ResumenGeneralIcon} onClick={() => setAbierto('general')} ctaLabel="Abrir reporte" variant="vertical" tone="navy" />
+        {permiteLibro && <ActionCard title="Libro de ventas a contribuyentes" description="Detalle mensual por fecha de emisión."
+          Icon={ReporteVentaIcon} onClick={() => setAbierto('libro')} ctaLabel="Abrir reporte" variant="vertical" tone="teal" />}
+        <ActionCard title="DTE con retenciones de renta" description="Retenciones de ventas por documento y total del período."
+          Icon={RetencionesIcon} onClick={() => setAbierto('retenciones')} ctaLabel="Abrir reporte" variant="vertical" tone="teal" />
+        <ActionCard title="Cuentas por cobrar" description="Saldos, vencimientos, abonos y ajustes por documento."
+          Icon={CashIcon} onClick={() => setAbierto('cartera')} ctaLabel="Abrir reporte" variant="vertical" tone="sky" />
       </div>
     </>
-  )
-}
-
-function TarjetaReporte({ titulo, detalle, Icono, abrir }: {
-  titulo: string
-  detalle: string
-  Icono: typeof ReporteVentaIcon
-  abrir: () => void
-}) {
-  return (
-    <button type="button" onClick={abrir}
-      className="group flex h-full flex-col items-start gap-3 rounded-xl border border-line bg-white p-4 text-left shadow-[0_14px_35px_-28px_rgba(15,47,99,0.4)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy">
-      <span className="grid h-10 w-10 place-items-center rounded-lg bg-sky-soft text-navy"><Icono className="h-5 w-5" /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[14px] font-semibold text-navy">{titulo}</span>
-        <span className="mt-1 block text-xs leading-snug text-slate">{detalle}</span>
-      </span>
-      <span className="text-xs font-medium text-link group-hover:underline">Abrir reporte →</span>
-    </button>
   )
 }
 

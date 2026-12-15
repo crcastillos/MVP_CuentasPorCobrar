@@ -7,13 +7,14 @@ import {
 import { Button } from '../ui/Button'
 import { ChevronLeftIcon, InfoIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from '../ui/Icons'
 import { Select2, type OpcionSelect2 } from '../ui/Select2'
+import { Card } from '../ui/Card'
+import { Field } from '../ui/Field'
+import { PageHeader } from '../ui/Layout'
+import { controlAreaClassName, controlClassName } from '../ui/controls'
 import { EditorComentarios } from './EditorComentarios'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
-import {
-  CampoStitch, ChipTipoItem, EncabezadoPresupuesto, EstadoPresupuestoBadge, PanelPresupuesto,
-  campoStitch, campoStitchArea,
-} from './presupuestosUi'
+import { EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
 
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 const MAX_CANTIDAD = 99_999_999_999n * 100_000_000n
@@ -58,6 +59,21 @@ function usd(centavos: bigint) {
 function cantidadTexto(cantidad: bigint) {
   const parte = String(cantidad % 100000000n).padStart(8, '0').replace(/0+$/, '')
   return parte ? `${cantidad / 100000000n}.${parte}` : String(cantidad / 100000000n)
+}
+
+function ChipTipoItem({ codigo }: { codigo?: string | null }) {
+  if (!codigo) return null
+  const esServicio = codigo === '2'
+  const esMixto = codigo === '3'
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-xs font-semibold ${
+        esServicio || esMixto ? 'bg-teal-soft text-teal-deep' : 'bg-sky-soft/60 text-sky-deep'
+      }`}
+    >
+      {esServicio ? 'Servicio' : esMixto ? 'Producto y servicio' : 'Producto'}
+    </span>
+  )
 }
 
 export function EditorPresupuesto({ datos, volver, guardado }: {
@@ -169,53 +185,52 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
   }
 
   return <section className="space-y-6">
-    <EncabezadoPresupuesto
+    <PageHeader
       badge={datos ? <EstadoPresupuestoBadge estado={datos.flujo.estado} /> : undefined}
       title={datos ? 'Presupuesto' : 'Nuevo presupuesto'}
-      descripcion={datos
+      description={datos
         ? `P-${datos.flujo.referencia} · Versión ${datos.flujo.numeroVersion}`
         : 'Completa los datos del cliente y agrega los productos o servicios a cotizar.'}
-      acciones={<Button variant="stitchSecondary" size="stitch" onClick={volver}>
+      actions={<Button variant="secondary" size="md" onClick={volver}>
         <ChevronLeftIcon className="h-[18px] w-[18px]" />
         {datos ? 'Volver al presupuesto' : 'Volver a Presupuestos'}
       </Button>} />
     <form ref={formulario} noValidate onSubmit={e => { e.preventDefault(); void guardar() }} className="space-y-6">
       <fieldset disabled={ocupado} className="min-w-0 space-y-6">
-        <PanelPresupuesto className="p-5 sm:p-6">
+        <Card className="p-5 sm:p-6">
           <div className="grid gap-5 lg:grid-cols-3">
-            <CampoStitch label="Cliente" required error={errores['presupuesto-cliente']} errorId="presupuesto-cliente-error">
+            <Field label="Cliente" required error={errores['presupuesto-cliente']} errorId="presupuesto-cliente-error">
               <Select2 id="presupuesto-cliente" etiqueta="Cliente" placeholder="Busca un cliente" valor={cliente}
                 alCambiar={valor => { setCliente(valor); limpiarError('presupuesto-cliente') }} buscar={buscarClientes}
-                disabled={ocupado} requerido errorId={idError('presupuesto-cliente', errores['presupuesto-cliente'])}
-                className="presupuesto-select" />
-            </CampoStitch>
-            <CampoStitch label="Tipo de documento" htmlFor="presupuesto-tipo" required
+                disabled={ocupado} requerido errorId={idError('presupuesto-cliente', errores['presupuesto-cliente'])} />
+            </Field>
+            <Field label="Tipo de documento" htmlFor="presupuesto-tipo" required
               error={errores['presupuesto-tipo']} errorId="presupuesto-tipo-error">
-              <select id="presupuesto-tipo" className={campoStitch} value={tipo} required
+              <select id="presupuesto-tipo" className={controlClassName} value={tipo} required
                 {...atributosError('presupuesto-tipo', errores['presupuesto-tipo'])}
                 onChange={e => { setTipo(e.target.value as TipoPresupuesto); limpiarError('presupuesto-tipo') }}>
                 <option value="">Selecciona el tipo</option>
                 <option value="01">{tipos['01']}</option>
                 <option value="03">{tipos['03']}</option>
               </select>
-            </CampoStitch>
-            <CampoStitch label="Válido hasta" htmlFor="presupuesto-vigencia"
+            </Field>
+            <Field label="Válido hasta" htmlFor="presupuesto-vigencia"
               error={errores['presupuesto-vigencia']} errorId="presupuesto-vigencia-error">
-              <input id="presupuesto-vigencia" type="date" className={campoStitch} value={vigencia}
+              <input id="presupuesto-vigencia" type="date" className={controlClassName} value={vigencia}
                 {...atributosError('presupuesto-vigencia', errores['presupuesto-vigencia'])}
                 onChange={e => { setVigencia(e.target.value); limpiarError('presupuesto-vigencia') }} />
-            </CampoStitch>
+            </Field>
           </div>
-        </PanelPresupuesto>
-        <PanelPresupuesto ariaLabelledby="presupuesto-lineas" className="space-y-4 p-5 sm:p-6">
+        </Card>
+        <Card ariaLabelledby="presupuesto-lineas" className="space-y-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h2 id="presupuesto-lineas" className="text-base font-semibold text-stitch-navy">Ítems del presupuesto</h2>
-              <span className="inline-flex items-center rounded-full bg-stitch-surface-soft px-2.5 py-1 text-xs font-medium tabular-nums text-stitch-muted">
+              <h2 id="presupuesto-lineas" className="text-base font-semibold text-navy">Ítems del presupuesto</h2>
+              <span className="inline-flex items-center rounded-full bg-surface-soft px-2.5 py-1 text-xs font-medium tabular-nums text-slate">
                 {lineas.length} {lineas.length === 1 ? 'ítem agregado' : 'ítems agregados'}
               </span>
             </div>
-            <Button id="agregar-producto" variant="stitchSoft" size="stitch"
+            <Button id="agregar-producto" variant="success" size="md"
               aria-describedby={idError('agregar-producto', errores['agregar-producto'])}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
               disabled={lineas.length >= 200}>
@@ -235,25 +250,25 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
                 limpiarError(...['linea', 'producto', 'cantidad', 'precio', 'texto'].map(c => `${c}-${linea.clave}`))
               }} />)}
           </div>
-          <div className="flex flex-col gap-3 border-t border-stitch-line pt-4">
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
             {lineas.length > 0 && <button type="button" disabled={lineas.length >= 200}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-stitch-line-strong bg-stitch-surface-soft/60 px-4 py-3 text-sm font-medium text-stitch-muted transition-colors hover:border-stitch-teal/50 hover:bg-stitch-surface-soft hover:text-stitch-navy disabled:cursor-not-allowed disabled:opacity-50">
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-surface-soft/60 px-4 py-3 text-sm font-medium text-slate transition-colors hover:border-teal/50 hover:bg-surface-soft hover:text-navy disabled:cursor-not-allowed disabled:opacity-50">
               <PlusIcon className="h-[18px] w-[18px]" />
               Agregar otro producto o servicio
             </button>}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-xl text-xs leading-4 text-stitch-muted">
+              <p className="max-w-xl text-xs leading-4 text-slate">
                 Cada línea conserva su comentario y se incluye en la vista previa del PDF.
               </p>
-              <Button variant="stitchSecondary" size="stitch"
+              <Button variant="secondary" size="md"
                 onClick={() => setLineas(ls => [...ls, nuevaLinea(true)])} disabled={lineas.length >= 200}>
                 <PlusIcon className="h-[18px] w-[18px]" />
                 Agregar línea de comentario
               </Button>
             </div>
           </div>
-        </PanelPresupuesto>
+        </Card>
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <EditorComentarios bloques={comentarios} cambiar={valor => { setComentarios(valor); limpiarError('presupuesto-comentarios') }}
@@ -263,26 +278,26 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
             {tipo ? <ResumenPresupuesto conIva={tipo === '01'}
               subtotal={usd(totales.base + (tipo === '01' ? totales.iva : 0n))}
               iva={usd(totales.iva)} total={usd(totales.base + totales.iva)} />
-              : <PanelPresupuesto className="p-5">
-                <h2 className="text-base font-semibold text-stitch-navy">Resumen financiero</h2>
-                <p className="mt-2 text-sm text-stitch-muted">Selecciona el tipo de documento para ver el resumen de importes.</p>
-              </PanelPresupuesto>}
+              : <Card className="p-5">
+                <h2 className="text-base font-semibold text-navy">Resumen financiero</h2>
+                <p className="mt-2 text-sm text-slate">Selecciona el tipo de documento para ver el resumen de importes.</p>
+              </Card>}
           </div>
         </div>
       </fieldset>
       {mensaje && <p role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{mensaje}</p>}
-      {conflicto && datos && <Button variant="stitchSecondary" size="stitch" onClick={() => {
+      {conflicto && datos && <Button variant="secondary" size="md" onClick={() => {
         void detallePresupuesto(datos.id, AbortSignal.timeout(10000)).then(actual => {
           setEstadoActual(`Versión ${actual.flujo.numeroVersion} · ${estadosPresupuesto[actual.flujo.estado]}. Tu captura sigue en pantalla.`)
         }).catch(() => setEstadoActual('No pudimos consultar el estado actual. Inténtalo de nuevo.'))
       }}>Revisar estado actual</Button>}
-      {estadoActual && <p role="status" className="text-sm text-stitch-muted">{estadoActual}</p>}
+      {estadoActual && <p role="status" className="text-sm text-slate">{estadoActual}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="stitchPrimary" size="stitch" disabled={ocupado}>
+        <Button type="submit" variant="primary" size="md" disabled={ocupado}>
           <SaveIcon className="h-[18px] w-[18px]" />
           {ocupado ? 'Guardando…' : 'Guardar borrador'}
         </Button>
-        <p className="text-sm text-stitch-muted">Guarda el presupuesto antes de abrir la vista previa.</p>
+        <p className="text-sm text-slate">Guarda el presupuesto antes de abrir la vista previa.</p>
       </div>
     </form>
   </section>
@@ -346,19 +361,19 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
   const producto = linea.producto
   const monto = importes(linea)
 
-  return <div className="rounded-xl border border-stitch-line bg-white p-4 transition-colors hover:border-stitch-line-strong focus-within:border-stitch-teal/40">
+  return <div className="rounded-xl border border-line bg-white p-4 transition-colors hover:border-line-strong focus-within:border-teal/40">
     <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stitch-surface-soft text-xs font-semibold tabular-nums text-stitch-muted">
+      <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-soft text-xs font-semibold tabular-nums text-slate">
         {numero}
       </span>
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id={filaId} tabIndex={-1} aria-describedby={idError(filaId, errores[filaId])}
-            className="text-sm font-semibold text-stitch-navy">
+            className="text-sm font-semibold text-navy">
             {linea.informativa ? 'Línea de comentario' : 'Línea'} {numero}
           </h3>
           <button type="button" onClick={quitar}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-stitch-muted transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stitch-teal disabled:cursor-not-allowed disabled:opacity-50">
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-50">
             <TrashIcon className="h-4 w-4" />
             Quitar línea {numero}
           </button>
@@ -366,70 +381,70 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
         {errores[filaId] && <p id={`${filaId}-error`} role="alert" className="text-xs text-danger">{errores[filaId]}</p>}
         {!linea.informativa && <>
           <div className="grid gap-3 md:grid-cols-12">
-            <CampoStitch label="Producto o servicio" required error={errorProducto} errorId={`${productoId}-error`} className="min-w-0 md:col-span-5">
+            <Field label="Producto o servicio" required error={errorProducto} errorId={`${productoId}-error`} className="min-w-0 md:col-span-5">
               <div className="flex min-w-0 items-start gap-2">
                 <Select2 id={productoId} etiqueta={`Producto o servicio de la línea ${numero}`} placeholder="Busca por código o nombre"
                   valor={producto ? { id: String(producto.id), text: `${producto.codigo} · ${producto.nombre}` } : null}
                   alCambiar={seleccionar} buscar={buscarProductos} disabled={ocupado} requerido
-                  errorId={idError(productoId, errorProducto)} className="presupuesto-select min-w-0 flex-1" />
+                  errorId={idError(productoId, errorProducto)} className="min-w-0 flex-1" />
                 <ChipTipoItem codigo={producto?.tipoItemCodigo} />
               </div>
-            </CampoStitch>
-            <CampoStitch label="Cantidad" htmlFor={cantidadId} required error={errores[cantidadId]}
+            </Field>
+            <Field label="Cantidad" htmlFor={cantidadId} required error={errores[cantidadId]}
               errorId={`${cantidadId}-error`} className="md:col-span-2">
-              <div className={`flex min-h-10 overflow-hidden rounded-lg border bg-white focus-within:border-stitch-teal focus-within:ring-2 focus-within:ring-stitch-teal/15 ${
-                errores[cantidadId] ? 'border-danger' : 'border-stitch-line-strong'}`}>
+              <div className={`flex min-h-10 overflow-hidden rounded-lg border bg-white focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/15 ${
+                errores[cantidadId] ? 'border-danger' : 'border-line-strong'}`}>
                 <button type="button" aria-label={`Disminuir cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(-1)}
                   disabled={!puedeDisminuir}
-                  className="flex w-9 shrink-0 items-center justify-center text-stitch-muted transition-colors hover:bg-stitch-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
+                  className="flex w-9 shrink-0 items-center justify-center text-slate transition-colors hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
                   <MinusIcon className="h-4 w-4" />
                 </button>
                 <input id={cantidadId} inputMode="decimal" required disabled={ocupado}
-                  className="w-full min-w-0 border-0 bg-transparent px-1 text-center text-sm text-stitch-ink tabular-nums focus:outline-none"
+                  className="w-full min-w-0 border-0 bg-transparent px-1 text-center text-sm text-ink tabular-nums focus:outline-none"
                   value={linea.cantidad} {...atributosError(cantidadId, errores[cantidadId])}
                   onChange={e => { cambiar({ cantidad: e.target.value.replace(',', '.') }); limpiarError(cantidadId, filaId) }} />
                 <button type="button" aria-label={`Aumentar cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(1)}
                   disabled={!puedeAumentar}
-                  className="flex w-9 shrink-0 items-center justify-center text-stitch-muted transition-colors hover:bg-stitch-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
+                  className="flex w-9 shrink-0 items-center justify-center text-slate transition-colors hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
                   <PlusIcon className="h-4 w-4" />
                 </button>
               </div>
-            </CampoStitch>
-            <CampoStitch label="Precio unitario sin IVA" htmlFor={precioId} required error={errores[precioId]}
+            </Field>
+            <Field label="Precio unitario sin IVA" htmlFor={precioId} required error={errores[precioId]}
               errorId={`${precioId}-error`} className="md:col-span-3">
               <div className="relative">
-                <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-stitch-muted">$</span>
-                <input id={precioId} inputMode="decimal" className={`${campoStitch} pl-7 text-right tabular-nums`}
+                <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate">$</span>
+                <input id={precioId} inputMode="decimal" className={`${controlClassName} pl-7 text-right tabular-nums`}
                   value={linea.precio} required {...atributosError(precioId, errores[precioId])}
                   onChange={e => { cambiar({ precio: e.target.value.replace(',', '.') }); limpiarError(precioId, filaId) }} />
               </div>
-            </CampoStitch>
+            </Field>
             <div className="flex flex-col gap-1.5 md:col-span-2">
-              <span className="text-xs font-semibold text-stitch-muted">Importe sin IVA</span>
-              <p className="flex min-h-10 items-center justify-end rounded-lg bg-stitch-surface-soft px-3 text-sm font-semibold tabular-nums text-stitch-navy">
+              <span className="text-xs font-semibold text-slate">Importe sin IVA</span>
+              <p className="flex min-h-10 items-center justify-end rounded-lg bg-surface-soft px-3 text-sm font-semibold tabular-nums text-navy">
                 {usd(monto.base)}
               </p>
             </div>
           </div>
           {producto && producto.tipoItemCodigo !== '2' && <div role="status"
-            className="flex items-start gap-2 rounded-lg border border-stitch-line bg-stitch-surface-soft px-3 py-2 text-xs leading-4 text-stitch-muted">
-            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-stitch-teal" />
+            className="flex items-start gap-2 rounded-lg border border-line bg-surface-soft px-3 py-2 text-xs leading-4 text-slate">
+            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
             <p>{producto.saldo === null ? 'Existencia no disponible para consulta.' : solicitado > (decimalEscalado(producto.saldo) ?? 0n)
               ? `Hay ${producto.saldo} unidades disponibles y solicitaste ${cantidadTexto(solicitado)}. Puedes guardar el borrador.`
               : `Existencia disponible: ${producto.saldo}.`}</p>
           </div>}
         </>}
-        <CampoStitch label={linea.informativa ? 'Texto de la línea' : 'Comentario de la línea'} htmlFor={textoId}
+        <Field label={linea.informativa ? 'Texto de la línea' : 'Comentario de la línea'} htmlFor={textoId}
           required={linea.informativa} error={errores[textoId]} errorId={`${textoId}-error`}>
-          <textarea id={textoId} className={campoStitchArea} rows={2} value={linea.comentario} required={linea.informativa}
+          <textarea id={textoId} className={controlAreaClassName} rows={2} value={linea.comentario} required={linea.informativa}
             {...atributosError(textoId, errores[textoId], contadorId)}
             onChange={e => { cambiar({ comentario: e.target.value }); limpiarError(textoId, filaId) }} />
-          <span id={contadorId} className={caracteres > 550 ? 'text-xs text-danger' : 'text-xs text-stitch-muted'}>
+          <span id={contadorId} className={caracteres > 550 ? 'text-xs text-danger' : 'text-xs text-slate'}>
             {caracteres} de 550 caracteres
           </span>
-        </CampoStitch>
-        {linea.informativa && <p className="text-sm text-stitch-muted">
-          Importe <strong className="tabular-nums text-stitch-ink">{usd(monto.base)}</strong>
+        </Field>
+        {linea.informativa && <p className="text-sm text-slate">
+          Importe <strong className="tabular-nums text-ink">{usd(monto.base)}</strong>
         </p>}
       </div>
     </div>

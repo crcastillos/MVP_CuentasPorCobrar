@@ -13,8 +13,9 @@ import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { CatalogosMaestrosPanel } from './CatalogosMaestrosPanel'
 import {
-  BankIcon, CashIcon, ChevronRightIcon, CreditCardIcon, FileIcon, InfoIcon, SparkIcon,
+  BankIcon, CashIcon, CreditCardIcon, FileIcon, InfoIcon, SparkIcon,
 } from '../ui/Icons'
+import { ActionCard } from '../ui/ActionCard'
 import {
   confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera,
 } from './finanzasUi'
@@ -26,7 +27,7 @@ interface DefinicionSeccion {
   titulo: string
   descripcion: string
   Icono: typeof CreditCardIcon
-  acento: string
+  acento: 'navy' | 'sky' | 'teal'
 }
 
 const secciones: DefinicionSeccion[] = [
@@ -35,21 +36,21 @@ const secciones: DefinicionSeccion[] = [
     titulo: 'Formas de pago',
     descripcion: 'Activa o desactiva las formas de pago disponibles al registrar cobros.',
     Icono: CreditCardIcon,
-    acento: 'bg-navy/8 text-navy',
+    acento: 'navy',
   },
   {
     id: 'bancos',
     titulo: 'Instituciones bancarias',
     descripcion: 'Administra el catálogo de bancos que se usan en los cobros.',
     Icono: BankIcon,
-    acento: 'bg-sky-soft text-sky-deep',
+    acento: 'sky',
   },
   {
     id: 'maestros',
     titulo: 'Catálogos maestros',
     descripcion: 'Consulta y administra los catálogos de referencia del receptor DTE.',
     Icono: FileIcon,
-    acento: 'bg-teal-soft text-teal',
+    acento: 'teal',
   },
 ]
 
@@ -87,28 +88,8 @@ export function ConfiguracionesCobros() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {secciones.map(({ id, titulo, descripcion, Icono, acento }) => (
-          <button
-            key={id}
-            type="button"
-            aria-label={titulo}
-            aria-describedby={`config-${id}-descripcion`}
-            onClick={() => setSeccion(id)}
-            className="group flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block font-display text-[15px] font-semibold leading-tight text-navy">{titulo}</span>
-              <span id={`config-${id}-descripcion`} className="mt-1.5 block text-[12px] leading-relaxed text-slate">
-                {descripcion}
-              </span>
-              <span className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-navy group-hover:underline">
-                Abrir configuración
-                <ChevronRightIcon className="h-3.5 w-3.5" />
-              </span>
-            </span>
-            <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${acento}`}>
-              <Icono className="h-6 w-6" />
-            </span>
-          </button>
+          <ActionCard key={id} title={titulo} description={descripcion} Icon={Icono}
+            onClick={() => setSeccion(id)} ctaLabel="Abrir configuración" tone={acento} />
         ))}
       </div>
 

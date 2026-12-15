@@ -21,8 +21,8 @@ export function Pagination({
   const numbers = pageNumbers(page, totalPages)
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-      <p className="text-xs text-slate">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3.5">
+      <p className="text-sm text-slate tabular-nums">
         Mostrando{' '}
         <span className="font-medium text-navy">
           {from}–{to}
@@ -50,12 +50,12 @@ export function Pagination({
         </PageBtn>
       </div>
 
-      <label className="flex items-center gap-1.5 text-xs text-slate">
+      <label className="flex items-center gap-1.5 text-sm text-slate">
         Por página
         <select
           value={pageSize}
           onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          className="rounded-md border border-line bg-white px-2 py-1 text-xs text-ink"
+          className="h-8 rounded-lg border border-line-strong bg-white px-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/15"
         >
           {PAGE_SIZES.map((size) => (
             <option key={size} value={size}>
@@ -88,12 +88,12 @@ function PageBtn({
       disabled={disabled}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 text-xs font-medium transition-colors ${
+      className={`flex h-8 min-w-8 items-center justify-center rounded-lg border px-1.5 text-sm font-medium tabular-nums transition-colors ${
         active
           ? 'border-navy bg-navy text-white'
           : disabled
             ? 'cursor-not-allowed border-line text-slate-soft'
-            : 'border-line text-navy hover:border-navy/40 hover:bg-surface-soft'
+            : 'border-line-strong text-navy hover:border-navy/40 hover:bg-surface-soft'
       }`}
     >
       {children}

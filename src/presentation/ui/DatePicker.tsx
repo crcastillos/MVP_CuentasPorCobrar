@@ -1,6 +1,7 @@
 import { useId, type RefObject } from 'react'
 import { Field } from './Field'
 import { CalendarIcon } from './Icons'
+import { controlClassName } from './controls'
 
 /**
  * Selector de fecha (solo fecha, sin hora) basado en el control nativo.
@@ -61,7 +62,7 @@ export function DatePicker({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[13px] text-ink focus:border-navy/40 focus:outline-none disabled:bg-mist disabled:text-slate"
+          className={`${controlClassName} pl-9`}
         />
       </div>
     </Field>

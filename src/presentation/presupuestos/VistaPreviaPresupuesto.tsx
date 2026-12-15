@@ -121,7 +121,7 @@ export function VistaPreviaPresupuesto({ id, version, origen, cerrar }: {
       {aviso && <p role="status" className="rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn">{aviso}</p>}
       {error && <p role="alert" tabIndex={-1} ref={avisoError}
         className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-      {ocupado && <p role="status" className="text-sm text-stitch-muted">Verificando el acceso al presupuesto…</p>}
+      {ocupado && <p role="status" className="text-sm text-slate">Verificando el acceso al presupuesto…</p>}
       {vista ? <Suspense fallback={<p role="status">{preparando}</p>}>
         <PdfPreview key={vista.url} archivo={vista} ocupado={ocupado} title="Presupuesto" mostrarInfo={false}
           bloqueoExportacion={bloqueoExportacion(vista.datos)}
@@ -131,7 +131,7 @@ export function VistaPreviaPresupuesto({ id, version, origen, cerrar }: {
         ? <Button variant="secondary" onClick={() => { setError(''); reintentar(n => n + 1) }}>Reintentar</Button>
         : <p role="status">{preparando}</p>}
       <form method="dialog">
-        <Button type="submit" variant="stitchSecondary" size="stitch">Volver al detalle</Button>
+        <Button type="submit" variant="secondary" size="md">Volver al detalle</Button>
       </form>
     </div>}
   </DialogoVistaPrevia>

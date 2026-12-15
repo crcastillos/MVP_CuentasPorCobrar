@@ -8,35 +8,24 @@ type Variant =
   | 'dangerSolid'
   | 'info'
   | 'success'
-  | 'stitchPrimary'
-  | 'stitchSecondary'
-  | 'stitchSoft'
-type Size = 'sm' | 'md' | 'stitch' | 'stitchSm'
+type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-navy text-white shadow-[0_10px_20px_-14px_rgba(15,47,99,0.9)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-slate-soft',
+    'bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-line-strong disabled:text-white disabled:shadow-none',
   secondary:
-    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-[#eef4fb] disabled:text-slate-soft',
+    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-surface-muted disabled:text-slate-soft disabled:hover:border-line-strong disabled:hover:bg-white',
   ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
-  danger: 'text-danger bg-danger-soft border border-danger-line hover:bg-[#fde7e4]',
+  danger: 'text-danger bg-danger-soft border border-danger-line hover:bg-[#ffe5e2] active:bg-[#ffd6d2]',
   dangerSolid:
-    'bg-danger text-white border border-danger shadow-[0_10px_20px_-14px_rgba(180,35,24,0.9)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-slate-soft disabled:border-slate-soft',
-  info: 'bg-sky-soft text-link border border-sky-line hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
-  success: 'bg-teal-soft text-teal-deep border border-teal-line hover:bg-[#d7f2ea] active:bg-[#cdf0e6] disabled:text-slate-soft',
-  stitchPrimary:
-    'bg-stitch-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-stitch-navy-deep active:bg-stitch-navy-deep disabled:bg-stitch-line-strong disabled:text-white disabled:shadow-none',
-  stitchSecondary:
-    'bg-white text-stitch-navy border border-stitch-line-strong hover:border-stitch-navy/40 hover:bg-stitch-surface-soft active:bg-stitch-surface-muted disabled:text-stitch-outline disabled:hover:border-stitch-line-strong disabled:hover:bg-white',
-  stitchSoft:
-    'bg-stitch-teal-soft text-stitch-teal-ink border border-stitch-teal/20 hover:bg-[#d4eff1] active:bg-[#c6e8eb] disabled:bg-stitch-surface-soft disabled:text-stitch-outline',
+    'bg-danger text-white border border-danger shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-line-strong disabled:border-line-strong disabled:text-white',
+  info: 'bg-sky-soft text-sky-deep border border-sky-line hover:bg-[#c9d9ff] active:bg-[#bccfff]',
+  success: 'bg-teal-soft text-teal-deep border border-teal-line hover:bg-[#d2eff1] active:bg-[#c2e8eb] disabled:text-slate-soft',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[12px] font-medium',
-  md: 'h-10 gap-2 rounded-xl px-4 text-[13px] font-medium',
-  stitch: 'h-10 gap-2 rounded-lg px-4 text-sm font-semibold',
-  stitchSm: 'h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold',
+  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold',
+  md: 'h-10 gap-2 rounded-lg px-4 text-sm font-semibold',
 }
 
 export function Button({

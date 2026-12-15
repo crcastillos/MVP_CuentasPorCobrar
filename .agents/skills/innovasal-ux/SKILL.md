@@ -25,8 +25,9 @@ description: Diseña, revisa o ajusta vistas y componentes nuevos o existentes d
 ## Sistema visual
 
 - Usa los diseños del proyecto Stitch «Diseño Visual de Presupuesto» como referencia de jerarquía, espaciado y componentes. Es una referencia visual: no agregues campos, acciones ni estados que no existan en el contrato o flujo vigente.
-- En las pantallas que adoptan el sistema de Stitch, reutiliza sus tokens y componentes existentes: Inter, azul marino `#0B2241`, teal `#007078`, fondo `#F7F9FB`, superficie `#FFFFFF`, borde `#E2E8F0`, tarjetas de 16 px y controles de 8 px. Los tokens `stitch-*` están en `src/presentation/styles/index.css`.
-- Reutiliza los componentes locales aprobados de `src/presentation/presupuestos` antes de crear variantes nuevas.
+- En las pantallas que adoptan el sistema de Stitch, reutiliza sus tokens y componentes existentes: Inter, azul marino `#0B2241`, teal `#007078`, fondo `#F7F9FB`, superficie `#FFFFFF`, borde `#E2E8F0`, tarjetas de 16 px y controles de 8 px. Los tokens del tema están en `src/presentation/styles/index.css`.
+- Reutiliza los componentes compartidos de `src/presentation/ui` (`PageHeader`, `Card`, `Button`, `Field`, `DialogShell`, `ActionCard`, `Tabs`, `Money`, `ListadoRegistros`) antes de crear variantes nuevas. Los componentes específicos del módulo viven en `src/presentation/presupuestos`.
+- Los diálogos usan `DialogShell`; no dupliques overlay, cabecera, cierre ni pie. Usa `Money` o `formatMoney` para importes y `Tabs` para pestañas.
 
 ## Método
 

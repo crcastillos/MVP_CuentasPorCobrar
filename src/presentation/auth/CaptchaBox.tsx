@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCaptcha } from '../../infrastructure/http/auth'
 import { RefreshIcon } from '../ui/Icons'
+import { controlClassName } from '../ui/controls'
 
 export interface CaptchaValue {
   challengeId: string
@@ -57,14 +58,14 @@ export function CaptchaBox({
           onClick={() => void load()}
           disabled={loading || disabled}
           aria-label="Generar nuevo CAPTCHA"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-navy hover:bg-navy/5 disabled:opacity-60"
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-navy transition-colors hover:bg-surface-soft disabled:opacity-60"
         >
           <RefreshIcon className="h-4 w-4" />
         </button>
       </div>
       <input
         id={inputId}
-        className="rounded-lg border border-line px-3 py-2 text-[13px] text-ink focus:border-navy/40 focus:outline-none"
+        className={controlClassName}
         placeholder="Escribe los caracteres de la imagen"
         value={value.answer}
         onChange={(event) => onChange({ ...value, answer: event.target.value })}

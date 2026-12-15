@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, IconButton } from '../../ui/Button'
 import { Badge } from '../../ui/Card'
 import { CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, ResumenGeneralIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
-import { money } from '../../../shared/format'
+import { formatMoney } from '../../../shared/format'
 import { formatIsoDateShort, paymentTermsSummary } from '../../payments/paymentTermsDisplay'
 import type { PaymentCondition } from '../../../domain/payments/paymentTypes'
 import { PaymentConditionBadge } from '../../payments/PaymentConditionBadge'
@@ -43,7 +43,7 @@ interface DteCardProps {
 export function DteCard({ item, registered = false, enTabla = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
   const [copied, setCopied] = useState(false)
   const moneda = item.moneda ?? 'USD'
-  const importe = (valor: number) => `${moneda === 'USD' ? '$' : `${moneda} `}${money(valor)}`
+  const importe = (valor: number | null | undefined) => formatMoney(valor, moneda)
 
   const copiar = async () => {
     try {
@@ -113,7 +113,7 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
           trigger.focus({ preventScroll: true })
           onSaldo(trigger)
         }}
-        aria-label={`Ver saldo de ${item.identificador}: ${moneda} ${money(item.saldo)}`}
+         aria-label={`Ver saldo de ${item.identificador}: ${formatMoney(item.saldo, moneda)}`}
         className="pointer-events-auto ml-auto inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-lg border border-sky/60 bg-sky-soft px-2 text-xs font-semibold text-navy transition-colors hover:border-sky hover:bg-sky/15 focus-visible:outline-2 focus-visible:outline-navy">
         <CashIcon className="size-3.5 shrink-0" />
         <span className="min-w-0 wrap-anywhere">Saldo <strong className={registered ? 'whitespace-nowrap' : undefined}>{importe(item.saldo)}</strong></span>

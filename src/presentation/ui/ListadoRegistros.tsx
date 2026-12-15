@@ -3,7 +3,7 @@ import { Pagination } from '../documents/components/Pagination'
 import { Button } from './Button'
 import { Card } from './Card'
 import { Field } from './Field'
-import { FilterIcon } from './Icons'
+import { FilterIcon, SearchIcon } from './Icons'
 import { EmptyState } from './States'
 import { campoListado } from './listadoOpciones'
 
@@ -18,19 +18,22 @@ export function BarraListado({ buscar, alBuscar, limpiar, placeholder, filtros, 
 }) {
   const id = useId()
   const [abierto, setAbierto] = useState(false)
-  return <Card className="space-y-3 p-3">
-    <div className="flex flex-wrap items-end gap-2">
-      <div className="min-w-36 grow">
+  return <Card className="space-y-4 p-4 sm:p-5">
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="min-w-48 grow">
         <Field label={etiqueta} htmlFor={id}>
-          <input id={id} className={campoListado} type="search" value={buscar} placeholder={placeholder}
-            maxLength={maxLength} onChange={e => alBuscar(e.target.value)} />
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-soft" />
+            <input id={id} className={`${campoListado} pl-9`} type="search" value={buscar} placeholder={placeholder}
+              maxLength={maxLength} onChange={e => alBuscar(e.target.value)} />
+          </div>
         </Field>
       </div>
       {filtros && <Button variant="secondary" aria-expanded={abierto} aria-controls={id + '-filtros'}
         onClick={() => setAbierto(v => !v)}><FilterIcon className="size-4" />Filtros{activo ? ' activos' : ''}</Button>}
       {(buscar || activo) && <Button variant="secondary" onClick={limpiar}>Limpiar filtros</Button>}
     </div>
-    {filtros && <div id={id + '-filtros'} hidden={!abierto} className="border-t border-line pt-3">{filtros}</div>}
+    {filtros && <div id={id + '-filtros'} hidden={!abierto} className="border-t border-line pt-4">{filtros}</div>}
   </Card>
 }
 
@@ -44,26 +47,26 @@ export function ListadoRegistros({ filas, etiqueta, total, vacio, actualizando =
   const estado = filas.some(f => f.estado != null)
   const acciones = filas.some(f => f.acciones != null)
   return <div className="min-w-0 space-y-2">
-    {(actualizando || total !== undefined) && <p role="status" className="text-sm text-slate">
+    {(actualizando || total !== undefined) && <p role="status" className="text-sm text-slate tabular-nums">
       {actualizando ? 'Actualizando resultados…' : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
     </p>}
     <div aria-busy={actualizando}>
       {filas.length === 0 ? (!actualizando && (vacio ?? <EmptyState title="No hay registros." />)) : <>
-        <div className="hidden overflow-x-auto rounded-xl border border-line bg-white md:block">
+        <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white shadow-[0_1px_2px_0_rgba(15,23,42,0.04)] md:block">
           <table aria-label={etiqueta} className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
-            <thead className="bg-surface-soft text-xs text-slate"><tr>
-              <th scope="col" className="w-[16%] p-3">{encabezados[0]}</th>
-              <th scope="col" className="p-3">{encabezados[1]}</th>
-              {datos && <th scope="col" className="p-3">{encabezados[2]}</th>}
-              {estado && <th scope="col" className="w-[15%] p-3">{encabezados[3]}</th>}
-              {acciones && <th scope="col" className="w-[22%] p-3">Acciones</th>}
+            <thead className="border-b border-line bg-white text-xs font-semibold text-slate"><tr>
+              <th scope="col" className="w-[16%] px-4 py-3.5 font-semibold">{encabezados[0]}</th>
+              <th scope="col" className="px-4 py-3.5 font-semibold">{encabezados[1]}</th>
+              {datos && <th scope="col" className="px-4 py-3.5 font-semibold">{encabezados[2]}</th>}
+              {estado && <th scope="col" className="w-[20%] px-4 py-3.5 font-semibold">{encabezados[3]}</th>}
+              {acciones && <th scope="col" className="w-[22%] px-4 py-3.5 font-semibold">Acciones</th>}
             </tr></thead>
-            <tbody className="divide-y divide-line">{filas.map(f => <tr key={f.id}>
-              <td className="p-3 align-top text-slate">{f.codigo}</td>
-              <th scope="row" className="p-3 align-top font-semibold">{f.titulo}</th>
-              {datos && <td className="p-3 align-top">{f.datos}</td>}
-              {estado && <td className="p-3 align-top">{f.estado}</td>}
-              {acciones && <td className="p-3 align-top"><div className="flex flex-wrap gap-2">{f.acciones}</div></td>}
+            <tbody className="divide-y divide-line">{filas.map(f => <tr key={f.id} className="transition-colors hover:bg-surface-soft/60">
+              <td className="px-4 py-4 align-top text-slate tabular-nums">{f.codigo}</td>
+              <th scope="row" className="px-4 py-4 align-top font-semibold text-navy">{f.titulo}</th>
+              {datos && <td className="px-4 py-4 align-top">{f.datos}</td>}
+              {estado && <td className="px-4 py-4 align-top">{f.estado}</td>}
+              {acciones && <td className="px-4 py-4 align-top"><div className="flex flex-wrap gap-2">{f.acciones}</div></td>}
             </tr>)}</tbody>
           </table>
         </div>

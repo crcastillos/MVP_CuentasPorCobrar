@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
 import { ApiError } from '../../infrastructure/http/client'
 import type { RetencionConsulta, SeleccionRetencion } from '../../infrastructure/http/cobros'
-import { money } from '../../shared/format'
+import { formatMoney } from '../../shared/format'
+import { controlClassName } from '../ui/controls'
 
-export const controlFinanciero = 'rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
-export const monto = (valor: number, moneda = 'USD') => `${moneda === 'USD' ? '$' : `${moneda} `}${money(valor)}`
+export const controlFinanciero = controlClassName
+export const monto = (valor: number, moneda = 'USD') => formatMoney(valor, moneda)
 export const centavos = (valor: number) => Math.round(valor * 100)
 export const mensajeError = (error: unknown) => error instanceof Error ? error.message : 'No fue posible completar la operación.'
 export const esConflicto = (error: unknown) => error instanceof ApiError && error.status === 409
@@ -30,8 +31,9 @@ export async function confirmarCambio(titulo: string, texto: string, accion: str
   const respuesta = await Swal.fire({
     titleText: titulo, text: texto, icon: destructiva ? 'warning' : 'info',
     showCancelButton: true, confirmButtonText: accion, cancelButtonText: 'Cancelar',
-    focusCancel: destructiva, confirmButtonColor: destructiva ? '#b42318' : '#193b66',
-    customClass: clases, keydownListenerCapture: true,
+    focusCancel: destructiva,
+    customClass: { ...clases, popup: `${clases.popup}${destructiva ? ' finanzas-alerta-destructiva' : ''}` },
+    keydownListenerCapture: true,
   })
   return respuesta.isConfirmed
 }
@@ -43,7 +45,7 @@ export async function confirmarConMotivo(titulo: string, texto: string, accion: 
     input: 'textarea', inputLabel: 'Motivo', inputAttributes: { maxlength: '500' },
     inputValidator: (valor) => valor.trim() ? undefined : 'Escribe el motivo de la operación.',
     showCancelButton: true, confirmButtonText: accion, cancelButtonText: 'Cancelar',
-    confirmButtonColor: '#b42318', customClass: clases, keydownListenerCapture: true,
+    customClass: { ...clases, popup: `${clases.popup} finanzas-alerta-destructiva` }, keydownListenerCapture: true,
   })
   return respuesta.isConfirmed ? respuesta.value?.trim() || null : null
 }

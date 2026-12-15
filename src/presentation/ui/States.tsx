@@ -58,7 +58,7 @@ export function ErrorState({
   if (variant === 'boxed') {
     return (
       <div
-        className={`flex flex-wrap items-center gap-2 rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 ${className}`}
+        className={`flex flex-wrap items-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 ${className}`}
       >
         {contenido}
       </div>
@@ -92,10 +92,10 @@ export function EmptyState({
   }
 
   return (
-    <div className={`flex flex-col items-center gap-2 px-4 py-8 text-center ${className}`}>
+    <div className={`flex flex-col items-center gap-2 px-4 py-10 text-center ${className}`}>
       {icon}
-      <p className={`${texto[size]} font-medium text-navy`}>{title}</p>
-      {description ? <p className="max-w-md text-xs leading-relaxed text-slate">{description}</p> : null}
+      <p className={`${texto[size]} font-semibold text-navy`}>{title}</p>
+      {description ? <p className="max-w-md text-sm leading-relaxed text-slate">{description}</p> : null}
       {action}
     </div>
   )

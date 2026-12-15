@@ -1,5 +1,7 @@
 # Menú principal — Navegación por módulos
 
+> Nota: este documento conserva detalles históricos del menú inicial. El menú vigente, sus módulos y la biblioteca visual están descritos en [Sistema-Visual-Innovasal.md](Sistema-Visual-Innovasal.md).
+
 La SPA inicia en un **menú principal** al que se accede justo después de iniciar sesión o de restaurar la sesión. Cada módulo se presenta como una **tarjeta**: el texto descriptivo (título + descripción) va a la **izquierda** y el icono semántico a la **derecha**.
 
 ## Módulos

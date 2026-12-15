@@ -29,6 +29,7 @@ import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
 import { CuentasPorCobrarPanel } from '../../receivables/CuentasPorCobrarPanel'
 import { ClienteDialog } from '../../clientes/ClienteDialog'
+import { controlClassName } from '../../ui/controls'
 import { receptorDeVenta, ventasSinCliente, type ClienteVenta } from '../../../infrastructure/http/clientes'
 import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
@@ -43,8 +44,7 @@ const PdfPreview = lazy(() =>
   import('../components/PdfPreview').then((module) => ({ default: module.PdfPreview })),
 )
 
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink focus:border-navy/40 focus:outline-none'
+const inputClass = controlClassName
 
 const PASOS = ['Selecciona un DTE', 'Revisa el resumen', 'Visualiza la representación']
 

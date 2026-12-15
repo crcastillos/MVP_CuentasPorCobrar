@@ -13,6 +13,7 @@ import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanz
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
+import { controlClassName } from '../ui/controls'
 import { DownloadIcon } from '../ui/Icons'
 import { DetalleAbonosModal } from './DetalleAbonosModal'
 import { DetalleRetencionModal } from './DetalleRetencionModal'
@@ -21,7 +22,7 @@ import { MarcoReporte } from './MarcoReporte'
 const columnas = ['Total DTE', 'Abonos', 'Retención aplicada', 'Notas aplicadas', 'Saldo']
 type TipoDetalle = 'abonos' | 'retencion'
 type AbrirDetalle = (tipo: TipoDetalle, documento: DocumentoCartera, origen: HTMLButtonElement) => void
-const control = 'h-8 w-full min-w-0 rounded-lg border border-line bg-white px-2 text-xs text-ink'
+const control = controlClassName
 const filtrosIniciales = (): FiltrosReporteCartera => ({
   ...getMonthRange(), ambiente: '01', estado: 'CON_SALDO',
 })

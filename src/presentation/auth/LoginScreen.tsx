@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
+import { Button } from '../ui/Button'
+import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
 import { ShieldIcon } from '../ui/Icons'
+import { Tabs } from '../ui/Tabs'
+import { controlClassName } from '../ui/controls'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
 import { OtpInput } from './OtpInput'
 
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[13px] text-ink focus:border-navy/40 focus:outline-none'
+const inputClass = controlClassName
 
 const EMPTY_CAPTCHA: CaptchaValue = { challengeId: '', answer: '' }
 
@@ -139,7 +142,7 @@ export function LoginScreen() {
     <div className="app-backdrop flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-[440px]">
         <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_18px_40px_-24px_rgba(15,47,99,0.9)]">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.08)]">
             <ShieldIcon className="h-7 w-7" />
           </span>
           <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
@@ -148,7 +151,7 @@ export function LoginScreen() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]">
+        <Card className="p-6">
           {sessionNotice ? (
             <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
               <p>{sessionNotice}</p>
@@ -165,26 +168,12 @@ export function LoginScreen() {
 
           {view === 'login' ? (
             <>
-              <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-mist p-1">
-                <button
-                  type="button"
-                  onClick={() => changeMethod('password')}
-                  className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                    method === 'password' ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-                  }`}
-                >
-                  Contraseña
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeMethod('otp')}
-                  className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                    method === 'otp' ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-                  }`}
-                >
-                  Código (OTP)
-                </button>
-              </div>
+              <Tabs className="mb-4" ariaLabel="Método de acceso" value={method}
+                onChange={valor => changeMethod(valor)}
+                items={[
+                  { id: 'password', label: 'Contraseña' },
+                  { id: 'otp', label: 'Código (OTP)' },
+                ]} />
 
               {method === 'password' ? (
                 <form onSubmit={submitPassword} className="flex flex-col gap-4">
@@ -331,8 +320,8 @@ export function LoginScreen() {
           )}
 
           {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
-        </div>
+          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-sky-deep">{notice}</p> : null}
+        </Card>
 
         <p className="mt-5 text-center text-xs text-slate">
           El Salvador · Facturación electrónica · Acceso restringido
@@ -344,12 +333,8 @@ export function LoginScreen() {
 
 function SubmitButton({ busy, idle }: { busy: boolean; idle: string }) {
   return (
-    <button
-      className="w-full rounded-lg bg-navy px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-navy-deep disabled:opacity-60"
-      type="submit"
-      disabled={busy}
-    >
+    <Button className="w-full" type="submit" disabled={busy}>
       {busy ? 'Procesando…' : idle}
-    </button>
+    </Button>
   )
 }

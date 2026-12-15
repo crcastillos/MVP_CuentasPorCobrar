@@ -3,16 +3,17 @@ import { ApiError } from '../../infrastructure/http/client'
 import { actuarPresupuesto, type AccionPresupuesto, type DetallePresupuesto } from '../../infrastructure/http/presupuestos'
 import { Button } from '../ui/Button'
 import { Historial } from '../ui/Historial'
+import { Card } from '../ui/Card'
+import { Field } from '../ui/Field'
+import { PageHeader } from '../ui/Layout'
+import { controlAreaClassName } from '../ui/controls'
 import {
   AlertIcon, CheckIcon, ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, EyeIcon, MessageIcon, SendIcon,
 } from '../ui/Icons'
 import { VistaPreviaPresupuesto } from './VistaPreviaPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
-import {
-  BadgeVencido, CampoStitch, EncabezadoPresupuesto, EstadoPresupuestoBadge, PanelPresupuesto,
-  campoStitchArea,
-} from './presupuestosUi'
+import { BadgeVencido, EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
 
 const fechaCorta = (valor: string) => valor.slice(0, 10).split('-').reverse().join('/')
 const acciones = {
@@ -127,21 +128,21 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
   }
 
   return <section className="space-y-6" aria-busy={cargando}>
-    <EncabezadoPresupuesto
+    <PageHeader
       badge={<>
         <EstadoPresupuestoBadge estado={flujo.estado} />
         {flujo.vencido && <BadgeVencido />}
       </>}
       title={`Presupuesto P-${flujo.referencia}`}
       titleRef={encabezado}
-      descripcion={`Versión ${flujo.numeroVersion} · ${estadosPresupuesto[flujo.estado]}`}
-      acciones={<>
-        {!flujo.soloRevision && <Button size="stitch" variant="stitchPrimary" disabled={cargando || ocupado}
+      description={`Versión ${flujo.numeroVersion} · ${estadosPresupuesto[flujo.estado]}`}
+      actions={<>
+        {!flujo.soloRevision && <Button size="md" variant="primary" disabled={cargando || ocupado}
           onClick={event => setVistaPrevia({ id: datos.id, origen: event.currentTarget })}>
           <EyeIcon className="h-[18px] w-[18px]" />
           Vista previa
         </Button>}
-        <Button size="stitch" variant="stitchSecondary" onClick={volver}>
+        <Button size="md" variant="secondary" onClick={volver}>
           <ChevronLeftIcon className="h-[18px] w-[18px]" />
           Volver a Presupuestos
         </Button>
@@ -150,93 +151,93 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       id={datos.id} version={flujo.numeroVersion} origen={vistaPrevia?.id === datos.id ? vistaPrevia.origen : undefined}
       cerrar={() => setVistaPrevia(actual => actual === vistaPrevia ? undefined : actual)} />}
 
-    <PanelPresupuesto className="overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-stitch-navy">Datos del presupuesto</h2>
+        <h2 className="text-base font-semibold text-navy">Datos del presupuesto</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <p className="text-xs font-semibold text-stitch-muted">Cliente</p>
-            <p className="mt-1 text-sm font-medium text-stitch-ink [overflow-wrap:anywhere]">{datos.cliente.nombre}</p>
+            <p className="text-xs font-semibold text-slate">Cliente</p>
+            <p className="mt-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">{datos.cliente.nombre}</p>
           </div>
           <div>
-            <p className="text-xs font-semibold text-stitch-muted">Tipo de documento</p>
-            <p className="mt-1 text-sm font-medium text-stitch-ink">
+            <p className="text-xs font-semibold text-slate">Tipo de documento</p>
+            <p className="mt-1 text-sm font-medium text-ink">
               {datos.tipo === '01' ? 'Factura (DTE-01)' : 'Crédito fiscal (DTE-03)'}
             </p>
           </div>
           {datos.validoHasta && <div>
-            <p className="text-xs font-semibold text-stitch-muted">Válido hasta</p>
-            <p className="mt-1 text-sm font-medium tabular-nums text-stitch-ink">
+            <p className="text-xs font-semibold text-slate">Válido hasta</p>
+            <p className="mt-1 text-sm font-medium tabular-nums text-ink">
               {fechaCorta(datos.validoHasta)}{flujo.vencido && ' · Vencido'}
             </p>
           </div>}
         </div>
       </div>
-      <div className="border-t border-stitch-line">
+      <div className="border-t border-line">
         {datos.lineas.map((linea, i) => {
           const importe = datos.tipo === '01' ? linea.total : linea.subtotal
           return <div key={i}
-            className="flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-stitch-surface-soft/40 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+            className="flex flex-col gap-2 px-5 py-4 transition-colors hover:bg-surface-soft/40 sm:flex-row sm:items-start sm:justify-between sm:px-6">
             <div className="min-w-0 space-y-1">
-              <h3 className="text-sm font-semibold text-stitch-navy [overflow-wrap:anywhere]">
+              <h3 className="text-sm font-semibold text-navy [overflow-wrap:anywhere]">
                 {linea.productoId === null ? 'Línea de comentario' : `${linea.codigo} · ${linea.nombre}`}
               </h3>
-              {linea.productoId !== null && <p className="text-xs text-stitch-muted tabular-nums">
+              {linea.productoId !== null && <p className="text-xs text-slate tabular-nums">
                 Cantidad {linea.cantidad} · Precio unitario sin IVA ${linea.precioUnitario}
               </p>}
-              {linea.comentario && <p className="whitespace-pre-wrap text-sm text-stitch-ink">{linea.comentario}</p>}
+              {linea.comentario && <p className="whitespace-pre-wrap text-sm text-ink">{linea.comentario}</p>}
             </div>
             <div className="shrink-0 text-left sm:text-right">
-              <p className="text-sm font-semibold tabular-nums text-stitch-ink">
+              <p className="text-sm font-semibold tabular-nums text-ink">
                 {linea.productoId === null ? '$0.00' : `$${importe}`}
               </p>
             </div>
           </div>
         })}
       </div>
-      <div className="flex flex-col gap-5 border-t border-stitch-line bg-stitch-surface-soft/40 p-5 sm:p-6 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-5 border-t border-line bg-surface-soft/40 p-5 sm:p-6 md:flex-row md:items-end md:justify-between">
         <div className="max-w-xl space-y-2">
-          <h2 className="text-sm font-semibold text-stitch-navy">Condiciones y comentarios</h2>
-          {datos.comentarios.length > 0 ? <div className="space-y-1 text-sm text-stitch-ink">
+          <h2 className="text-sm font-semibold text-navy">Condiciones y comentarios</h2>
+          {datos.comentarios.length > 0 ? <div className="space-y-1 text-sm text-ink">
             {datos.comentarios.map((b, i) => <p key={i} className="whitespace-pre-wrap">
               {b.formato === 'vineta' ? '• ' : b.formato === 'numero'
                 ? `${i - (datos.comentarios.slice(0, i).findLastIndex(x => x.formato !== 'numero'))}. ` : ''}
               {b.segmentos.map((s, j) => s.negrita
                 ? <strong key={j}>{s.texto}</strong> : <span key={j}>{s.texto}</span>)}
             </p>)}
-          </div> : <p className="text-sm text-stitch-muted">Este presupuesto no tiene comentarios generales.</p>}
+          </div> : <p className="text-sm text-slate">Este presupuesto no tiene comentarios generales.</p>}
         </div>
         <ResumenPresupuesto variante="inline" className="w-full md:w-72"
           conIva={datos.tipo === '01'} subtotal={`$${datos.tipo === '01' ? datos.total : datos.subtotal}`}
           iva={`$${datos.iva}`} total={`$${datos.total}`} />
       </div>
-    </PanelPresupuesto>
+    </Card>
 
     <div className="flex flex-wrap items-center gap-3">
-      {actual && flujo.estado === 'borrador' && <Button size="stitch" variant="stitchPrimary" disabled={cargando} onClick={editar}>
+      {actual && flujo.estado === 'borrador' && <Button size="md" variant="primary" disabled={cargando} onClick={editar}>
         <EditIcon className="h-[18px] w-[18px]" />
         Editar borrador
       </Button>}
       {opciones.map(a => <Button key={a}
-        variant={a === 'versionar' ? 'stitchSoft' : a === 'aprobar' ? 'stitchPrimary' : 'stitchSecondary'}
-        size="stitch" disabled={ocupado || cargando} onClick={e => {
+        variant={a === 'versionar' ? 'success' : a === 'aprobar' ? 'primary' : 'secondary'}
+        size="md" disabled={ocupado || cargando} onClick={e => {
           botonOrigen.current = e.currentTarget
           anunciar(''); setError(undefined)
           setSolicitud({ accion: a, revision: datos.revision, id: datos.id, version: flujo.numeroVersion, clave: crypto.randomUUID() })
         }}>{iconoAccion(a)}{acciones[a]}</Button>)}
     </div>
 
-    {solicitud && <PanelPresupuesto className="space-y-4 p-5 sm:p-6">
-      <h2 ref={tituloFormulario} tabIndex={-1} className="text-base font-semibold text-stitch-navy">{tituloAccion}</h2>
-      {solicitud.accion === 'versionar' && <p className="text-sm text-stitch-muted">
+    {solicitud && <Card className="space-y-4 p-5 sm:p-6">
+      <h2 ref={tituloFormulario} tabIndex={-1} className="text-base font-semibold text-navy">{tituloAccion}</h2>
+      {solicitud.accion === 'versionar' && <p className="text-sm text-slate">
         Se conservará esta versión. El nuevo borrador requerirá su propia revisión.
       </p>}
       {solicitud.accion === 'rechazar' && <p className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">
         La versión quedará rechazada y el motivo se registrará en el historial.
       </p>}
-      {campoMotivo && <CampoStitch label={campoMotivo} htmlFor="motivo-presupuesto" required
+      {campoMotivo && <Field label={campoMotivo} htmlFor="motivo-presupuesto" required
         error={error?.campo ? error.texto : undefined} errorId="motivo-presupuesto-error">
-        <textarea ref={campoFormulario} id="motivo-presupuesto" rows={3} maxLength={1000} className={campoStitchArea}
+        <textarea ref={campoFormulario} id="motivo-presupuesto" rows={3} maxLength={1000} className={controlAreaClassName}
           disabled={ocupado} required aria-invalid={error?.campo}
           aria-describedby={error?.campo ? 'motivo-presupuesto-error' : undefined}
           value={texto} onChange={e => {
@@ -244,32 +245,32 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
             setTextos(t => ({ ...t, [solicitud.accion]: valor }))
             if (valor.trim() && error?.campo) setError(undefined)
           }} />
-      </CampoStitch>}
+      </Field>}
       {error && !error.campo && <p role="alert"
         className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error.texto}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="stitch" variant={solicitud.accion === 'rechazar' ? 'dangerSolid' : 'stitchPrimary'}
+        <Button size="md" variant={solicitud.accion === 'rechazar' ? 'dangerSolid' : 'primary'}
           onClick={() => void confirmar()} disabled={ocupado || Boolean(error?.recargar)}>
           {ocupado ? 'Guardando…' : confirmaciones[solicitud.accion]}
         </Button>
-        <Button size="stitch" variant="stitchSecondary" disabled={ocupado} onClick={() => {
+        <Button size="md" variant="secondary" disabled={ocupado} onClick={() => {
           setSolicitud(undefined)
           setError(undefined)
           const origen = botonOrigen.current
           if (origen?.isConnected && !origen.disabled) origen.focus()
           else encabezado.current?.focus()
         }}>Cancelar</Button>
-        {error?.recargar && <Button size="stitch" variant="stitchSecondary" onClick={() => {
+        {error?.recargar && <Button size="md" variant="secondary" onClick={() => {
           abrirVersion(flujo.actualId)
         }}>Revisar estado actual</Button>}
       </div>
-    </PanelPresupuesto>}
+    </Card>}
 
     <Historial key={flujo.referencia} zonaHoraria="America/El_Salvador" titulo="Historial de actividad"
       contexto={<div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Versiones del presupuesto">
-          {flujo.versiones.map(v => <Button key={v.id} size="stitchSm"
-            variant={v.id === datos.id ? 'stitchSoft' : 'stitchSecondary'}
+          {flujo.versiones.map(v => <Button key={v.id} size="sm"
+            variant={v.id === datos.id ? 'success' : 'secondary'}
             disabled={v.id === datos.id || ocupado || cargando}
             aria-current={v.id === datos.id ? 'true' : undefined}
             onClick={() => abrirVersion(v.id)}>Versión {v.numeroVersion} · {
@@ -279,19 +280,19 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-xs font-semibold text-stitch-muted">Versión consultada</dt>
-            <dd className="mt-0.5 font-semibold text-stitch-navy">{flujo.numeroVersion} · {estadosPresupuesto[flujo.estado]}</dd>
+            <dt className="text-xs font-semibold text-slate">Versión consultada</dt>
+            <dd className="mt-0.5 font-semibold text-navy">{flujo.numeroVersion} · {estadosPresupuesto[flujo.estado]}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-stitch-muted">Versión actual</dt>
-            <dd className="mt-0.5 font-semibold text-stitch-navy">{versionActual?.numeroVersion ?? (actual ? flujo.numeroVersion : '—')}</dd>
+            <dt className="text-xs font-semibold text-slate">Versión actual</dt>
+            <dd className="mt-0.5 font-semibold text-navy">{versionActual?.numeroVersion ?? (actual ? flujo.numeroVersion : '—')}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold text-stitch-muted">Versión comercial vigente</dt>
-            <dd className="mt-0.5 font-semibold text-stitch-navy">{flujo.aprobadaVigente?.numeroVersion ?? 'Ninguna'}</dd>
+            <dt className="text-xs font-semibold text-slate">Versión comercial vigente</dt>
+            <dd className="mt-0.5 font-semibold text-navy">{flujo.aprobadaVigente?.numeroVersion ?? 'Ninguna'}</dd>
           </div>
         </dl>
-        {!actual && <Button size="stitchSm" variant="stitchSecondary" onClick={() => abrirVersion(flujo.actualId)}>
+        {!actual && <Button size="sm" variant="secondary" onClick={() => abrirVersion(flujo.actualId)}>
           Ver versión actual{versionActual && ` · ${versionActual.numeroVersion}`}
         </Button>}
       </div>}

@@ -1,5 +1,7 @@
 # Mejora de UI/UX — Vistas y reportes
 
+> Nota: esta guía describe una iteración anterior. La identidad visual vigente y la biblioteca de componentes están documentadas en [Sistema-Visual-Innovasal.md](Sistema-Visual-Innovasal.md).
+
 Implementación del plan de jerarquía visual, densidad, color semántico y UX Writing.
 Alcance exclusivamente presentacional: no se modificaron endpoints, hooks de datos, dominio ni cálculos de reportes.
 

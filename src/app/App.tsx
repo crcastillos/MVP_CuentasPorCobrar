@@ -6,6 +6,7 @@ import { ProfileModal } from '../presentation/auth/ProfileModal'
 import { AppFooter } from '../presentation/layout/AppFooter'
 import { AtajosModulo, MainMenu, MenuBodega, MenuCompras, MenuVentas } from '../presentation/layout/MainMenu'
 import { ChevronLeftIcon, SpinnerIcon } from '../presentation/ui/Icons'
+import { Tabs } from '../presentation/ui/Tabs'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
 import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
@@ -85,7 +86,7 @@ function AppShell({ email }: { email: string }) {
   }
 
   return (
-    <div className={`flex min-h-screen flex-col ${vistaActual === 'presupuestos' ? 'bg-stitch-page' : 'app-backdrop'}`}>
+    <div className="app-backdrop flex min-h-screen flex-col">
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
       {!acceso || error ? (
@@ -108,19 +109,17 @@ function AppShell({ email }: { email: string }) {
           </div>
 
           {vistaActual === 'cobros' ? (
-            <nav className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8" aria-label="Cuentas por cobrar">
-              <div className="flex gap-1 overflow-x-auto border-b border-line">
-                <ModuloButton active={pestana === 'leer'} onClick={() => setPestana('leer')}>
-                  Leer DTE
-                </ModuloButton>
-                <ModuloButton active={pestana === 'registrados'} onClick={() => setPestana('registrados')}>
-                  DTE Registrados
-                </ModuloButton>
-                <ModuloButton active={pestana === 'reportes'} onClick={() => setPestana('reportes')}>
-                  Reportes
-                </ModuloButton>
-              </div>
-            </nav>
+            <Tabs
+              ariaLabel="Cuentas por cobrar"
+              className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8"
+              value={pestana}
+              onChange={valor => setPestana(valor)}
+              items={[
+                { id: 'leer', label: 'Leer DTE' },
+                { id: 'registrados', label: 'DTE Registrados' },
+                { id: 'reportes', label: 'Reportes' },
+              ]}
+            />
           ) : null}
 
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
@@ -154,22 +153,5 @@ function AppShell({ email }: { email: string }) {
 
       <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />
     </div>
-  )
-}
-
-function ModuloButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`relative whitespace-nowrap border-b-2 px-3 py-2 text-[12.5px] font-medium transition-colors ${
-        active
-          ? 'border-navy text-navy'
-          : 'border-transparent text-slate hover:border-line-strong hover:text-navy'
-      }`}
-    >
-      {children}
-    </button>
   )
 }

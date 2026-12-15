@@ -11,6 +11,7 @@ import { Field } from '../ui/Field'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { formatMoney } from '../../shared/format'
 
 const campo = controlFinanciero + ' w-full'
 const fecha = (valor: string) => valor.split('-').reverse().join('/')
@@ -368,7 +369,7 @@ function Detalle({ lineas, verIngreso }: { lineas: DetalleIngreso[]; verIngreso?
       id: l.id, codigo: l.codigo, titulo: l.producto,
       texto: [l.codigo, l.producto, l.bodega, l.estante, l.lote, l.serie, l.pais].join(' '),
       datos: <>
-        <p>{l.bodega} · {l.estante} · Cantidad {l.cantidad} · Costo unitario USD {l.costoUnitario}</p>
+        <p>{l.bodega} · {l.estante} · Cantidad {l.cantidad} · Costo unitario {formatMoney(l.costoUnitario)}</p>
         <p>Ingreso {l.ingresoId} · {fecha(l.fechaRecepcion)}{l.compraId && ' · Compra ' + l.compraId}</p>
         {l.lote && <p>Lote {l.lote} · Caducidad {l.caducidad && fecha(l.caducidad)}</p>}
         {l.serie && <p>Serie {l.serie}</p>}

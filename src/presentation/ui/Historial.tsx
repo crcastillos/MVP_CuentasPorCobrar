@@ -3,11 +3,12 @@ import { Pagination } from '../documents/components/Pagination'
 import { Button } from './Button'
 import { Card } from './Card'
 import { Field } from './Field'
+import { controlClassName } from './controls'
 
 type EntradaHistorial = { id: number | string; titulo: string; autor: string; fecha: string; detalle?: string | null }
 type Rango = { desde: string; hasta: string }
 const sinFechas: Rango = { desde: '', hasta: '' }
-const campo = 'w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink'
+const campo = controlClassName
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Recibe todas las entradas ya autorizadas, en el orden que debe conservar la lista. */
@@ -66,9 +67,9 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
     actualizar()
   }
 
-  return <Card className="min-w-0 space-y-3 p-4">
+  return <Card className="min-w-0 space-y-4 p-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-semibold">{titulo}</h2>
+      <h2 className="text-base font-semibold text-navy">{titulo}</h2>
       <Button variant="secondary" size="sm" aria-disabled={actualizando} onClick={recargar}>
         {actualizando ? 'Actualizando…' : 'Actualizar'}
       </Button>

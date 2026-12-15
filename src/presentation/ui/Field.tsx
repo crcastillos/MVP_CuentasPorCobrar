@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react'
 
 const estilosEtiqueta = {
-  default: 'text-xs font-medium uppercase tracking-[0.06em] text-slate',
-  plain: 'text-xs font-medium text-slate',
+  default: 'text-xs font-semibold text-slate',
+  plain: 'text-xs font-semibold text-slate',
 }
 
 /** Label + hint + error accesibles para los controles del formulario. */
@@ -15,6 +15,7 @@ export function Field({
   errorId,
   required = false,
   labelStyle = 'default',
+  className = '',
   children,
 }: {
   label: string
@@ -26,6 +27,7 @@ export function Field({
   errorId?: string
   required?: boolean
   labelStyle?: keyof typeof estilosEtiqueta
+  className?: string
   children: ReactNode
 }) {
   const idGrupo = useId()
@@ -60,9 +62,9 @@ export function Field({
   )
 
   return htmlFor ? (
-    <div className="flex flex-col gap-1">{contenido}</div>
+    <div className={`flex flex-col gap-1.5 ${className}`}>{contenido}</div>
   ) : (
-    <div role="group" aria-labelledby={idGrupo} className="flex flex-col gap-1">
+    <div role="group" aria-labelledby={idGrupo} className={`flex flex-col gap-1.5 ${className}`}>
       {contenido}
     </div>
   )

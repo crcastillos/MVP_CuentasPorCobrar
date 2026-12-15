@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 import { Badge, Card } from '../../ui/Card'
 import { getTemplate } from '../../../application/documents/registry'
-import { formatDate, formatNit, money } from '../../../shared/format'
+import { formatDate, formatNit } from '../../../shared/format'
+import { Money } from '../../ui/Money'
 import { nombreCondicionOperacion, TIPO_DTE_LABELS } from '../../../infrastructure/catalogs/dteLabels'
 import { AlertIcon, ShieldIcon } from '../../ui/Icons'
 
@@ -31,7 +32,9 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
 
         <div className="text-right">
           <p className="text-xs font-medium uppercase tracking-[0.09em] text-slate">Total a pagar</p>
-          <p className="font-display text-[20px] font-semibold leading-tight text-navy">${money(resumen.totalPagar)}</p>
+          <p className="font-display text-[20px] font-semibold leading-tight text-navy">
+            <Money value={resumen.totalPagar} />
+          </p>
           <p className="text-xs text-slate" title="Condición declarada en el JSON original del DTE">
             Condición declarada: {nombreCondicionOperacion(resumen.condicionOperacion) ?? '—'}
           </p>

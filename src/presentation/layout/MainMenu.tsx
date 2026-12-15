@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode, SVGProps } from 'react'
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
-import { CartIcon, CashIcon, ChevronRightIcon, FileIcon, FolderIcon, GearIcon, ReporteVentaIcon, ResumenGeneralIcon, ShieldIcon, UploadIcon } from '../ui/Icons'
+import { CartIcon, CashIcon, FileIcon, FolderIcon, GearIcon, ReporteVentaIcon, ResumenGeneralIcon, ShieldIcon, UploadIcon } from '../ui/Icons'
+import { ActionCard } from '../ui/ActionCard'
 import { PageHeader } from '../ui/Layout'
 
 type VistaModulo = 'ventas' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
@@ -61,18 +62,6 @@ const empresas: Modulo = {
   descripcion: 'Registra empresas y asigna su primera cuenta administradora.',
   Icono: ShieldIcon,
   acento: 'navy',
-}
-
-const acentosIcono: Record<DatosTarjeta['acento'], string> = {
-  navy: 'bg-navy/8 text-navy',
-  sky: 'bg-sky-soft text-sky-deep',
-  neutral: 'bg-surface-muted text-slate',
-}
-
-const acentosEnlace: Record<DatosTarjeta['acento'], string> = {
-  navy: 'text-navy',
-  sky: 'text-link',
-  neutral: 'text-slate',
 }
 
 const cuadricula = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
@@ -201,33 +190,6 @@ function MenuGrupo({ titulo, children }: { titulo: string; children: ReactNode }
 }
 
 function TarjetaModulo({ modulo, onSelect }: { modulo: DatosTarjeta; onSelect?: () => void }) {
-  const { Icono } = modulo
-  const tituloId = `menu-modulo-${modulo.id}-titulo`
-  const descripcionId = `menu-modulo-${modulo.id}-descripcion`
-  const base = 'flex h-full items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5 text-left shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]'
-  const contenido = <>
-    <span className="min-w-0 flex-1">
-      <span id={tituloId} className="block font-display text-[16px] font-semibold leading-tight text-navy">
-        {modulo.titulo}
-      </span>
-      {modulo.descripcion && <span id={descripcionId} className="mt-1.5 block text-[12px] leading-relaxed text-slate">
-        {modulo.descripcion}
-      </span>}
-      {onSelect && <span className={`mt-3 inline-flex items-center gap-1 text-[12px] font-medium ${acentosEnlace[modulo.acento]} group-hover:underline`}>
-        Entrar <ChevronRightIcon className="h-3.5 w-3.5" />
-      </span>}
-    </span>
-    <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${acentosIcono[modulo.acento]}`}>
-      <Icono className="h-6 w-6" />
-    </span>
-  </>
-
-  return onSelect ? (
-    <button type="button" aria-labelledby={tituloId} aria-describedby={modulo.descripcion ? descripcionId : undefined} onClick={onSelect}
-      className={`group ${base} transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-navy`}>
-      {contenido}
-    </button>
-  ) : (
-    <article aria-labelledby={tituloId} className={base}>{contenido}</article>
-  )
+  return <ActionCard title={modulo.titulo} description={modulo.descripcion} Icon={modulo.Icono} onClick={onSelect}
+    disabled={!onSelect} ctaLabel="Entrar" tone={modulo.acento} />
 }

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
+import { Tabs } from '../ui/Tabs'
+import { controlClassName } from '../ui/controls'
 import { OtpInput } from './OtpInput'
 import { useAuth } from './AuthContext'
 import { formatCountdown, IDLE_TIMEOUT_MS, nextAccessRefreshDelayMs } from '../../application/session/session'
@@ -16,8 +18,7 @@ import {
   type SmtpSettingsDto,
 } from '../../infrastructure/http/profile'
 
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink focus:border-navy/40 focus:outline-none'
+const inputClass = controlClassName
 
 const EMPTY_SMTP: SmtpSettingsDto = {
   host: '',
@@ -178,24 +179,8 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
   return (
     <Modal open={open} title="Mi perfil" subtitle="Gestiona tus datos, contraseña y correo saliente." onClose={onClose}>
       <div className="p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-mist p-1">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setTab(item.id)
-                setError(null)
-                setNotice(null)
-              }}
-              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                tab === item.id ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <Tabs className="mb-4" ariaLabel="Configuración del perfil" value={tab}
+          onChange={valor => { setTab(valor); setError(null); setNotice(null) }} items={tabs} />
 
         {tab === 'datos' ? (
           <div className="flex flex-col gap-3">
@@ -368,4 +353,3 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
     </Modal>
   )
 }
-

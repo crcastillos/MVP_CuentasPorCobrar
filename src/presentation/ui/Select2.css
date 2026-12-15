@@ -1,9 +1,10 @@
 .filtro-select2 .select2-container--default .select2-selection--single {
   display: flex;
   align-items: center;
-  min-height: 38px;
-  border-color: var(--color-line);
+  min-height: 40px;
+  border-color: var(--color-line-strong);
   border-radius: 8px;
+  background-color: var(--color-surface);
   color: var(--color-ink);
   font-size: 14px;
 }
@@ -15,7 +16,11 @@
 }
 
 .filtro-select2 .select2-container--default .select2-selection--single .select2-selection__placeholder {
-  color: var(--color-slate);
+  color: var(--color-slate-soft);
+}
+
+.filtro-select2 .select2-container--default .select2-selection--single:has([aria-invalid="true"]) {
+  border-color: var(--color-danger);
 }
 
 .filtro-select2 .select2-container--default .select2-selection__arrow {
@@ -35,8 +40,9 @@
 
 .filtro-select2 .select2-container--focus .select2-selection,
 .filtro-select2 .select2-container--open .select2-selection {
-  outline: 2px solid var(--color-sky);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--color-teal);
+  box-shadow: 0 0 0 3px rgb(0 112 120 / 0.15);
 }
 
 .filtro-select2-opciones.select2-dropdown {
@@ -50,34 +56,4 @@
 
 .select2-container--default .filtro-select2-opciones .select2-results__option--highlighted.select2-results__option--selectable {
   background-color: var(--color-navy);
-}
-
-/* Campo Select2 con la anatomía del módulo de Presupuestos (Stitch). */
-.filtro-select2.presupuesto-select .select2-container--default .select2-selection--single {
-  min-height: 40px;
-  border-color: var(--color-stitch-line-strong);
-  border-radius: 8px;
-  background-color: var(--color-stitch-surface);
-  color: var(--color-stitch-ink);
-  font-size: 14px;
-}
-
-.filtro-select2.presupuesto-select .select2-container--default .select2-selection--single .select2-selection__rendered {
-  padding-left: 12px;
-  padding-right: 32px;
-}
-
-.filtro-select2.presupuesto-select .select2-container--default .select2-selection--single .select2-selection__placeholder {
-  color: var(--color-stitch-outline);
-}
-
-.filtro-select2.presupuesto-select .select2-container--default .select2-selection--single:has([aria-invalid="true"]) {
-  border-color: var(--color-danger);
-}
-
-.filtro-select2.presupuesto-select .select2-container--focus .select2-selection,
-.filtro-select2.presupuesto-select .select2-container--open .select2-selection {
-  outline: none;
-  border-color: var(--color-stitch-teal);
-  box-shadow: 0 0 0 3px rgb(0 112 120 / 0.15);
 }

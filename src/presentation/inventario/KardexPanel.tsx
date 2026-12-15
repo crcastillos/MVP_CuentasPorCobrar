@@ -8,6 +8,7 @@ import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { IngresoGuardado } from './InventarioPanel'
+import { formatMoney } from '../../shared/format'
 
 const vacio: FiltroKardex = { productoId: '', bodegaId: '', estanteId: '', desde: '', hasta: '' }
 const campo = controlFinanciero + ' min-w-0 w-full'
@@ -124,7 +125,7 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
         id: x.id, codigo: x.codigo, titulo: x.producto, datos: <>
           <p>{fecha(x.fechaRecepcion)} · {x.bodega} · {x.estante}</p>
           <p>Entrada <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
-          <p>Costo unitario USD {x.costoUnitario}</p>
+          <p>Costo unitario <strong>{formatMoney(x.costoUnitario)}</strong></p>
           {x.lote && <p>Lote {x.lote}{x.caducidad && ' · Caducidad ' + fecha(x.caducidad)}</p>}
           {x.serie && <p>Serie {x.serie}</p>}
         </>,

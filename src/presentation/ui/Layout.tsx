@@ -3,12 +3,14 @@ import { AlertIcon, CheckIcon, ChevronRightIcon, InfoIcon } from './Icons'
 
 /** Encabezado de página: título, contexto breve y acciones. */
 export function PageHeader({
+  badge,
   eyebrow,
   title,
   titleRef,
   description,
   actions,
 }: {
+  badge?: ReactNode
   eyebrow?: string
   title: string
   titleRef?: Ref<HTMLHeadingElement>
@@ -16,17 +18,18 @@ export function PageHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-      <div className="min-w-0">
+    <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0 space-y-1.5">
+        {badge ? <div className="flex flex-wrap items-center gap-2">{badge}</div> : null}
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-link">{eyebrow}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-teal-deep">{eyebrow}</p>
         ) : null}
         <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined}
-          className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy sm:text-[23px]">
+          className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-navy max-sm:text-[22px] max-sm:leading-7 [overflow-wrap:anywhere]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate">{description}</p>
+          <p className="max-w-3xl text-sm leading-5 text-slate">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -45,13 +48,13 @@ export function SectionHeader({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-5">
+    <div className="flex flex-wrap items-start justify-between gap-2 px-5 py-4">
       <div className="flex min-w-0 items-start gap-2.5">
-        <span aria-hidden="true" className="mt-1 h-4 w-1 shrink-0 rounded-full bg-sky/70" />
+        <span aria-hidden="true" className="mt-1 h-4 w-1 shrink-0 rounded-full bg-teal/70" />
         <div className="min-w-0">
-          <h2 className="font-display text-[14.5px] font-semibold leading-tight text-navy">{title}</h2>
+          <h2 className="text-base font-semibold leading-tight text-navy">{title}</h2>
           {description ? (
-            <p className="mt-0.5 text-xs leading-snug text-slate">{description}</p>
+            <p className="mt-1 text-sm leading-snug text-slate">{description}</p>
           ) : null}
         </div>
       </div>
@@ -80,8 +83,8 @@ export function CollapsibleSection({
   const contentId = useId()
 
   return (
-    <section className="overflow-hidden rounded-xl border border-line bg-white">
-      <div className="flex items-center gap-2 px-3 py-2.5 sm:px-4">
+    <section className="overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -93,7 +96,7 @@ export function CollapsibleSection({
             className={`h-4 w-4 shrink-0 text-slate transition-transform ${open ? 'rotate-90' : ''}`}
           />
           <span className="min-w-0">
-            <span className="block text-[12.5px] font-semibold text-navy">{title}</span>
+            <span className="block text-sm font-semibold text-navy">{title}</span>
             {description && open ? (
               <span className="mt-0.5 block text-xs leading-snug text-slate">{description}</span>
             ) : null}
@@ -105,7 +108,7 @@ export function CollapsibleSection({
         {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
       </div>
       {open ? (
-        <div id={contentId} className="border-t border-line px-3 py-3 sm:px-4">
+        <div id={contentId} className="border-t border-line px-4 py-4 sm:px-5">
           {children}
         </div>
       ) : null}
@@ -132,11 +135,11 @@ export function KpiStrip({
   className?: string
 }) {
   return (
-    <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4 ${className}`}>
+    <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4 ${className}`}>
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-white px-3 py-2.5">
+        <div key={item.label} className="min-w-0 bg-white px-4 py-3.5">
           <dt className="text-xs font-medium uppercase tracking-[0.06em] text-slate">{item.label}</dt>
-          <dd className={`mt-0.5 truncate font-display text-[18px] font-semibold tabular-nums ${kpiTones[item.tone ?? 'navy']}`}>
+          <dd className={`mt-1 truncate text-xl font-semibold tabular-nums ${kpiTones[item.tone ?? 'navy']}`}>
             {item.value}
           </dd>
           {item.hint ? <p className="mt-0.5 truncate text-xs text-slate">{item.hint}</p> : null}
@@ -157,10 +160,10 @@ export function InfoNote({
   action?: ReactNode
 }) {
   const tones = {
-    info: 'border-sky/20 bg-sky-soft text-link',
-    success: 'border-teal/20 bg-teal-soft text-teal-deep',
-    warning: 'border-warn/20 bg-warn-soft text-warn',
-    danger: 'border-danger/20 bg-danger-soft text-danger',
+    info: 'border-sky-line bg-sky-soft text-sky-deep',
+    success: 'border-teal-line bg-teal-soft text-teal-deep',
+    warning: 'border-warn-line bg-warn-soft text-warn',
+    danger: 'border-danger-line bg-danger-soft text-danger',
   }
   const Icon = tone === 'info' ? InfoIcon : tone === 'success' ? CheckIcon : AlertIcon
 

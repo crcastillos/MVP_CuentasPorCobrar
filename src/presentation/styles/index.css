@@ -2,60 +2,43 @@
 
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy: #0f2f63;
-  --color-navy-deep: #0a2247;
-  --color-navy-soft: #1e4a8c;
-  --color-sky: #0b84c7;
-  --color-link: #086a9e;
-  --color-sky-soft: #e6f2fb;
-  --color-teal: #0a7c6c;
-  --color-teal-deep: #0a7c6c;
-  --color-sky-deep: #085d8e;
-  --color-teal-soft: #e6f7f2;
-  --color-mint: #2bc48a;
-  --color-ink: #0b1b33;
-  --color-slate: #5b6b80;
-  --color-slate-soft: #8fa0b5;
-  --color-help: #5b6b80;
-  --color-mist: #f1f5fa;
-  --color-surface-soft: #f8fbff;
-  --color-surface-muted: #f4f7fb;
-  --color-surface-alt: #fbfdff;
-  --color-surface-input: #f5f8fc;
-  --color-surface-page: #f7f9fc;
-  --color-teal-line: #c8ece2;
-  --color-sky-line: #cfe6f6;
-  --color-warn-line: #fbe4b8;
+  /* Paleta INNOVASAL Finanzas · referencia Stitch */
+  --color-navy: #0b2241;
+  --color-navy-deep: #000b20;
+  --color-navy-soft: #334768;
+  --color-sky: #4b5f81;
+  --color-link: #006970;
+  --color-sky-soft: #d6e3ff;
+  --color-teal: #007078;
+  --color-teal-deep: #004f55;
+  --color-sky-deep: #334768;
+  --color-teal-soft: #e3f5f6;
+  --color-ink: #0f172a;
+  --color-slate: #64748b;
+  --color-slate-soft: #74777f;
+  --color-help: #64748b;
+  --color-mist: #f7f9fb;
+  --color-surface-soft: #f2f4f6;
+  --color-surface-muted: #eceef0;
+  --color-surface-alt: #f7f9fb;
+  --color-surface-input: #f2f4f6;
+  --color-surface-page: #f7f9fb;
+  --color-teal-line: #b9e0e3;
+  --color-sky-line: #b3c7ef;
+  --color-warn-line: #f5d9a8;
   --color-warn-deep: #755100;
   --color-warn-soft-strong: #fff1cf;
-  --color-danger-line: #fbd9d5;
-  --color-line: #e2eaf4;
-  --color-line-strong: #cfdcec;
-  --color-danger: #b42318;
-  --color-danger-soft: #fef3f2;
+  --color-danger-line: #f2b8b5;
+  --color-line: #e2e8f0;
+  --color-line-strong: #c4c6cf;
+  --color-danger: #ba1a1a;
+  --color-danger-soft: #ffdad6;
   --color-warn: #b54708;
-  --color-warn-soft: #fffaeb;
+  --color-warn-soft: #fff7e6;
 
-  /* Sistema visual de Stitch · INNOVASAL Finanzas */
-  --color-stitch-page: #f7f9fb;
-  --color-stitch-surface: #ffffff;
-  --color-stitch-surface-soft: #f2f4f6;
-  --color-stitch-surface-muted: #eceef0;
-  --color-stitch-line: #e2e8f0;
-  --color-stitch-line-strong: #c4c6cf;
-  --color-stitch-navy: #0b2241;
-  --color-stitch-navy-deep: #000b20;
-  --color-stitch-teal: #007078;
-  --color-stitch-teal-soft: #e3f5f6;
-  --color-stitch-teal-ink: #004f55;
-  --color-stitch-ink: #0f172a;
-  --color-stitch-muted: #64748b;
-  --color-stitch-outline: #74777f;
-  --color-stitch-primary-soft: #d6e3ff;
-  --color-stitch-primary-soft-ink: #334768;
 }
 
 @layer base {
@@ -73,18 +56,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-sky);
+    outline: 2px solid var(--color-teal);
     outline-offset: 2px;
   }
 }
 
 @utility app-backdrop {
-  background-image:
-    radial-gradient(circle at 1px 1px, rgb(15 47 99 / 0.06) 1px, transparent 0),
-    linear-gradient(180deg, #f7fafd 0%, var(--color-mist) 55%);
-  background-size:
-    22px 22px,
-    100% 100%;
+  background-color: var(--color-mist);
 }
 
 @utility scrollbar-thin {
@@ -96,6 +74,7 @@
 .session-swal-popup {
   font-family: var(--font-sans);
   border-radius: 1rem;
+  border: 1px solid var(--color-line);
 }
 
 .session-swal-title {
@@ -105,19 +84,19 @@
 
 .session-swal-confirm {
   background-color: var(--color-navy) !important;
-  border-radius: 0.6rem !important;
-  font-weight: 500;
+  border-radius: 0.5rem !important;
+  font-weight: 600;
 }
 
 .session-swal-confirm:focus {
-  box-shadow: 0 0 0 3px rgb(11 132 199 / 0.35) !important;
+  box-shadow: 0 0 0 3px rgb(0 112 120 / 0.35) !important;
 }
 
 .session-swal-deny {
   background: transparent !important;
   color: var(--color-danger) !important;
-  border: 1px solid #fbd9d5 !important;
-  border-radius: 0.6rem !important;
+  border: 1px solid var(--color-danger-line) !important;
+  border-radius: 0.5rem !important;
 }
 
 .swal-session-text {
@@ -155,6 +134,23 @@
 .finanzas-alerta .swal2-input-label,
 .finanzas-alerta .swal2-validation-message {
   grid-column: 1 / -1;
+}
+
+.finanzas-alerta .swal2-confirm {
+  background-color: var(--color-navy) !important;
+  border-radius: 0.5rem !important;
+  font-weight: 600;
+}
+
+.finanzas-alerta.finanzas-alerta-destructiva .swal2-confirm {
+  background-color: var(--color-danger) !important;
+}
+
+.finanzas-alerta .swal2-cancel {
+  color: var(--color-slate) !important;
+  background: transparent !important;
+  border: 1px solid var(--color-line-strong) !important;
+  border-radius: 0.5rem !important;
 }
 
 @media (max-width: 420px) {
