@@ -6,17 +6,17 @@ import interBold from './inter/Inter-Bold.woff?url'
 import logo from '/logo-innovasal.png?url'
 
 export const coloresInnovasal = {
-  texto: '#233138',
-  secundario: '#334155',
-  tenue: '#475569',
+  texto: '#0B2241',
+  secundario: '#475569',
+  tenue: '#64748B',
   metadatos: '#64748B',
-  acento: '#007078',
-  separadorTurquesa: '#99C6C9',
-  superficie: '#F8FAFC',
-  borde: '#E2E8F0',
+  borde: '#DCE4EC',
+  lineaSutil: '#EDF2F6',
+  lineaFuerte: '#CBD5E1',
+  superficie: '#FFFFFF',
 }
 
-export const margenCartaInnovasal = 42.5
+export const margenCartaInnovasal = 56.16
 export const fuenteInnovasal = 'Inter Innovasal'
 export const logoInnovasal = logo
 

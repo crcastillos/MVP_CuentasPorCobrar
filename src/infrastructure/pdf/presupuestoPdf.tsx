@@ -1,70 +1,91 @@
-import { Document, Image, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
+import type { ReactNode } from 'react'
+import { Document, Image, Link, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
 import type { DocumentoPresupuesto } from '../http/presupuestos'
 import { coloresInnovasal as color, fuenteInnovasal, logoInnovasal, margenCartaInnovasal } from './shared/estiloInnovasal'
 import { PieDocumentoCarta } from './shared/PieDocumentoCarta'
 
 const estilos = StyleSheet.create({
   pagina: {
-    fontFamily: fuenteInnovasal, fontSize: 10.5, color: color.texto,
-    paddingTop: 104, paddingHorizontal: margenCartaInnovasal, paddingBottom: 54,
+    fontFamily: fuenteInnovasal, fontSize: 9, color: color.secundario,
+    paddingTop: 82, paddingHorizontal: margenCartaInnovasal, paddingBottom: 64,
   },
-  paginaConAviso: { paddingTop: 118 },
+  paginaConAviso: { paddingTop: 94 },
   encabezado: {
-    position: 'absolute', top: 34, left: margenCartaInnovasal, right: margenCartaInnovasal,
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    borderBottomWidth: 1.5, borderBottomColor: color.acento, paddingBottom: 11,
+    position: 'absolute', top: 30.24, left: margenCartaInnovasal, right: margenCartaInnovasal,
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', columnGap: 18,
+    borderBottomWidth: 0.75, borderBottomColor: color.lineaFuerte, paddingBottom: 9,
   },
-  titulo: { fontSize: 22.5, fontWeight: 700, letterSpacing: -0.56 },
-  metadatos: { fontWeight: 500, color: color.metadatos, marginTop: 3.5 },
-  logo: { width: 157, height: 42, objectFit: 'contain' },
-  marca: { fontWeight: 700, color: color.acento, fontSize: 9, marginTop: 3 },
-  cliente: { padding: 10.5, backgroundColor: color.superficie, borderWidth: 0.75, borderColor: color.borde, borderRadius: 4.5 },
-  dato: { flexDirection: 'row', alignItems: 'flex-start' },
+  bloqueTitulo: { flex: 1 },
+  titulo: { fontSize: 16.5, fontWeight: 600, lineHeight: 1.05, letterSpacing: -0.33, color: color.texto },
+  metadatos: { flexDirection: 'row', alignItems: 'baseline', marginTop: 3.75, columnGap: 4.5 },
+  metadatoReferencia: { fontSize: 7.875, fontWeight: 600, color: color.texto, lineHeight: 1.4, letterSpacing: 0.08 },
+  metadatoSeparador: { fontSize: 7.875, color: color.lineaFuerte, lineHeight: 1.4 },
+  metadatoFecha: { fontSize: 7.875, color: color.tenue, lineHeight: 1.4 },
+  marca: { fontSize: 8, fontWeight: 600, color: color.texto, lineHeight: 1.3, marginTop: 2.25 },
+  logo: { width: 111, height: 29.7, objectFit: 'contain' },
+  dato: { flexDirection: 'row', alignItems: 'baseline' },
   datoSiguiente: { marginTop: 3 },
-  etiqueta: { width: 112.5, fontWeight: 600 },
-  valor: { flex: 1, color: color.secundario },
-  medio: { fontWeight: 500 },
-  tabla: { marginTop: 15 },
+  etiquetaCliente: { width: 48, marginRight: 12, fontSize: 7.875, fontWeight: 500, lineHeight: 1.45, color: color.tenue },
+  valorCliente: { flex: 1, fontSize: 9, fontWeight: 400, lineHeight: 1.45, color: color.secundario },
+  nombreCliente: { fontSize: 10.125, fontWeight: 600, lineHeight: 1.35, letterSpacing: -0.08, color: color.texto },
+  enlaceCliente: { color: color.secundario, textDecoration: 'none' },
+  tabla: { marginTop: 12 },
   cabecera: {
-    flexDirection: 'row', backgroundColor: color.superficie, paddingVertical: 6, fontWeight: 600,
-    borderTopWidth: 0.75, borderBottomWidth: 0.75, borderColor: color.separadorTurquesa,
+    flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 6,
+    borderTopWidth: 0.75, borderTopColor: color.texto,
+    borderBottomWidth: 0.75, borderBottomColor: color.borde,
   },
-  fila: { paddingVertical: 6, borderBottomWidth: 0.75, borderBottomColor: color.borde },
-  ultimaFila: { borderBottomWidth: 0 },
+  cabeceraTexto: { fontSize: 8.25, fontWeight: 500, lineHeight: 1.3, color: color.tenue },
+  descripcion: { flex: 1, paddingRight: 9 },
+  descripcionExtensa: { paddingRight: 2 },
+  cantidad: { width: 57, paddingHorizontal: 9 },
+  unitario: { width: 93, paddingHorizontal: 9 },
+  importe: { width: 76.5, paddingLeft: 9, paddingRight: 0 },
+  cantidadExtensa: { width: 115, paddingHorizontal: 2 },
+  unitarioExtenso: { width: 137, paddingHorizontal: 2 },
+  importeExtenso: { width: 155, paddingLeft: 2, paddingRight: 0 },
+  numero: { textAlign: 'right' },
+  numeroTexto: { fontSize: 9.375, lineHeight: 1.35, color: color.secundario },
+  numeroExtenso: { fontSize: 8.5 },
+  importeTexto: { color: color.texto, fontWeight: 600 },
+  fila: { paddingVertical: 7.5, borderBottomWidth: 0.75, borderBottomColor: color.lineaSutil },
+  sinBorde: { borderBottomWidth: 0 },
   columnas: { flexDirection: 'row', alignItems: 'flex-start' },
-  descripcion: { flex: 1, paddingHorizontal: 9 },
-  descripcionConColumnasAnchas: { paddingRight: 2 },
-  numero: { textAlign: 'right', paddingHorizontal: 9 },
-  margenNumeroExtenso: { paddingHorizontal: 2 },
-  cantidad: { width: 72 },
-  unitario: { width: 108 },
-  importe: { width: 84 },
-  cantidadExtensa: { width: 122 },
-  unitarioExtenso: { width: 149 },
-  importeExtenso: { width: 178 },
-  numeroExtenso: { fontSize: 9 },
-  comentario: { marginTop: 1.5, color: color.tenue },
+  tituloLinea: { fontSize: 9.75, lineHeight: 1.4, color: color.texto },
+  codigoLinea: { fontSize: 8.625, fontWeight: 500, letterSpacing: 0.08, color: color.tenue },
+  separadorLinea: { fontWeight: 400, color: color.lineaFuerte },
+  nombreLinea: { fontWeight: 600, color: color.texto },
+  comentario: { marginTop: 2.25, fontSize: 9, lineHeight: 1.5, color: color.tenue },
   comentarioAncho: { paddingHorizontal: 9 },
-  totales: { marginTop: 12, width: 240, alignSelf: 'flex-end' },
-  totalesAnchos: { width: 300 },
-  totalFila: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, paddingHorizontal: 9, columnGap: 7 },
-  totalesBorde: { borderBottomWidth: 0.75, borderBottomColor: color.borde },
-  total: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', columnGap: 7, marginTop: 6,
-    borderTopWidth: 1.5, borderTopColor: color.acento, padding: 9, backgroundColor: color.superficie,
-    borderBottomLeftRadius: 2, borderBottomRightRadius: 2, fontWeight: 700, fontSize: 12,
+  continuacion: { fontSize: 9, fontWeight: 500, lineHeight: 1.5, color: color.tenue },
+  totales: { marginTop: 13.5, width: 189, alignSelf: 'flex-end' },
+  totalesAnchos: { width: 250 },
+  totalFila: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline',
+    paddingVertical: 3, columnGap: 15,
   },
-  totalValor: { color: color.acento, textAlign: 'right' },
-  totalValorExtenso: { fontSize: 9 },
-  nota: { marginTop: 6, color: color.tenue, fontSize: 9, paddingHorizontal: 9 },
-  comentarios: { marginTop: 18, paddingTop: 12, borderTopWidth: 0.75, borderTopColor: color.borde },
-  comentariosTitulo: { fontWeight: 600 },
-  bloque: { marginTop: 4.5, flexDirection: 'row', color: color.tenue },
-  prefijo: { width: 18 },
-  textoBloque: { flex: 1 },
+  totalEtiqueta: { fontSize: 9, lineHeight: 1.45, color: color.secundario },
+  totalValor: { fontSize: 9, fontWeight: 500, lineHeight: 1.45, textAlign: 'right', color: color.texto },
+  totalValorExtenso: { fontSize: 8 },
+  total: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 15,
+    marginTop: 6, borderTopWidth: 0.75, borderTopColor: color.texto, paddingTop: 7.5,
+  },
+  totalEtiquetaPrincipal: { fontSize: 9.75, fontWeight: 600, lineHeight: 1.3, color: color.texto },
+  totalValorPrincipal: {
+    fontSize: 16.5, fontWeight: 600, lineHeight: 1.2, letterSpacing: -0.33,
+    textAlign: 'right', color: color.texto,
+  },
+  totalValorPrincipalExtenso: { fontSize: 9, letterSpacing: 0 },
+  nota: { marginTop: 4.5, fontSize: 8, lineHeight: 1.4, textAlign: 'right', color: color.tenue },
+  comentarios: {
+    marginTop: 16.5, paddingTop: 10.5, borderTopWidth: 0.75, borderTopColor: color.borde,
+  },
+  comentariosTitulo: { fontSize: 8.625, fontWeight: 600, lineHeight: 1.4, color: color.texto },
+  bloque: { marginTop: 4.5, flexDirection: 'row', color: color.secundario },
+  prefijo: { width: 12, fontSize: 9, lineHeight: 1.5, color: color.secundario },
+  textoBloque: { flex: 1, fontSize: 9, lineHeight: 1.5, color: color.secundario },
   negrita: { fontWeight: 700 },
-  tenue: { color: color.tenue },
-  secundario: { color: color.secundario },
 })
 
 function moneda(valor: string) {
@@ -91,25 +112,50 @@ export function presupuestoPdf(datos: DocumentoPresupuesto) {
     : datos.uso === 'interno' ? 'Uso interno · No enviar' : 'Copia histórica · No enviar'
   const { nombre, domicilio, correo, telefono } = datos.cliente
   const conIva = datos.tipo === '01'
-  const cliente = [
-    { etiqueta: 'Cliente', valor: nombre },
-    { etiqueta: 'Domicilio', valor: domicilio },
-    { etiqueta: 'Correo electrónico', valor: correo },
-    { etiqueta: 'Teléfono', valor: telefono },
-  ].filter(dato => dato.valor)
-  const lineas = datos.lineas.map(linea => ({
-    descripcion: linea.nombre ? [linea.codigo, linea.nombre].filter(Boolean).join(' · ') : 'Línea informativa',
-    cantidad: linea.cantidad ?? '—',
-    unitario: linea.precioUnitario ? moneda(linea.precioUnitario) : '—',
-    importe: moneda(linea.importe),
-    comentarios: fragmentarComentario(linea.comentario),
-  }))
+
+  const filasCliente: { etiqueta: string; contenido: ReactNode }[] = []
+  if (nombre) {
+    filasCliente.push({
+      etiqueta: 'Cliente',
+      contenido: <Text style={[estilos.valorCliente, estilos.nombreCliente]} hyphenationCallback={partirPalabra}>{nombre}</Text>,
+    })
+  }
+  if (domicilio) {
+    filasCliente.push({
+      etiqueta: 'Domicilio',
+      contenido: <Text style={estilos.valorCliente} hyphenationCallback={partirPalabra}>{domicilio}</Text>,
+    })
+  }
+  if (correo || telefono) {
+    filasCliente.push({
+      etiqueta: 'Contacto',
+      contenido: <Text style={estilos.valorCliente} hyphenationCallback={partirPalabra}>
+        {correo && <Link src={`mailto:${correo}`} style={estilos.enlaceCliente}>{correo}</Link>}
+        {correo && telefono ? ' · ' : null}
+        {telefono}
+      </Text>,
+    })
+  }
+
+  const lineas = datos.lineas.map((linea, indice) => {
+    const tieneNombre = Boolean(linea.nombre)
+    return {
+      indice,
+      codigo: tieneNombre ? linea.codigo : null,
+      nombre: tieneNombre ? linea.nombre : 'Línea informativa',
+      cantidad: linea.cantidad ?? '—',
+      unitario: linea.precioUnitario ? moneda(linea.precioUnitario) : '—',
+      importe: moneda(linea.importe),
+      comentarios: fragmentarComentario(linea.comentario),
+      informativa: !tieneNombre,
+    }
+  })
   const columnasAnchas = lineas.some(l => l.cantidad.length > 9 || l.unitario.length > 14 || l.importe.length > 10)
-  const descripcion = columnasAnchas ? [estilos.descripcion, estilos.descripcionConColumnasAnchas] : estilos.descripcion
-  const cantidad = columnasAnchas ? [estilos.numero, estilos.margenNumeroExtenso, estilos.cantidadExtensa] : [estilos.numero, estilos.cantidad]
-  const unitario = columnasAnchas ? [estilos.numero, estilos.margenNumeroExtenso, estilos.unitarioExtenso] : [estilos.numero, estilos.unitario]
-  const importe = columnasAnchas ? [estilos.numero, estilos.margenNumeroExtenso, estilos.importeExtenso] : [estilos.numero, estilos.importe]
-  const textoNumero = columnasAnchas ? estilos.numeroExtenso : estilos.secundario
+  const baseDescripcion = columnasAnchas ? [estilos.descripcion, estilos.descripcionExtensa] : [estilos.descripcion]
+  const anchoCantidad = columnasAnchas ? estilos.cantidadExtensa : estilos.cantidad
+  const anchoUnitario = columnasAnchas ? estilos.unitarioExtenso : estilos.unitario
+  const anchoImporte = columnasAnchas ? estilos.importeExtenso : estilos.importe
+  const escalaNumero = columnasAnchas ? estilos.numeroExtenso : undefined
   const subtotal = moneda(datos.subtotal)
   const total = moneda(datos.total)
   const totales = [{ etiqueta: conIva ? 'Subtotal con IVA' : 'Subtotal', valor: subtotal }]
@@ -120,65 +166,73 @@ export function presupuestoPdf(datos: DocumentoPresupuesto) {
   return <Document title="Presupuesto" language="es-SV">
     <Page size="LETTER" style={aviso ? [estilos.pagina, estilos.paginaConAviso] : estilos.pagina} wrap>
       <View fixed style={estilos.encabezado}>
-        <View>
+        <View style={estilos.bloqueTitulo}>
           <Text style={estilos.titulo}>Presupuesto</Text>
-          <Text style={estilos.metadatos}>{referencia} · {fechaCreacion}</Text>
+          <View style={estilos.metadatos}>
+            <Text style={estilos.metadatoReferencia}>{referencia}</Text>
+            <Text style={estilos.metadatoSeparador}>·</Text>
+            <Text style={estilos.metadatoFecha}>{fechaCreacion}</Text>
+          </View>
           {aviso && <Text style={estilos.marca}>{aviso}</Text>}
         </View>
         <Image src={logoInnovasal} style={estilos.logo} />
       </View>
-      <View wrap={false} style={estilos.cliente}>
-        {cliente.map(({ etiqueta, valor }, i) => <View key={etiqueta} style={i ? [estilos.dato, estilos.datoSiguiente] : estilos.dato}>
-          <Text style={estilos.etiqueta}>{etiqueta}</Text>
-          <Text style={i ? estilos.valor : [estilos.valor, estilos.medio]} hyphenationCallback={partirPalabra}>{valor}</Text>
+
+      {filasCliente.length > 0 && <View>
+        {filasCliente.map((fila, i) => <View key={fila.etiqueta} style={i ? [estilos.dato, estilos.datoSiguiente] : estilos.dato}>
+          <Text style={estilos.etiquetaCliente}>{fila.etiqueta}</Text>
+          {fila.contenido}
         </View>)}
-      </View>
+      </View>}
+
       <View style={estilos.tabla}>
         <View fixed style={estilos.cabecera} minPresenceAhead={30}>
-          <Text style={descripcion}>Descripción</Text>
-          <Text style={cantidad}>Cantidad</Text>
-          <Text style={unitario}>Unitario {conIva ? 'con IVA' : 'sin IVA'}</Text>
-          <Text style={importe}>Importe</Text>
+          <Text style={[...baseDescripcion, estilos.cabeceraTexto]}>Descripción</Text>
+          <Text style={[estilos.numero, anchoCantidad, estilos.cabeceraTexto]}>Cantidad</Text>
+          <Text style={[estilos.numero, anchoUnitario, estilos.cabeceraTexto]}>Unitario {conIva ? 'con IVA' : 'sin IVA'}</Text>
+          <Text style={[estilos.numero, anchoImporte, estilos.cabeceraTexto]}>Importe</Text>
         </View>
-        {lineas.map((linea, indice) => {
+        {lineas.map((linea) => {
           const [comentario, ...continuaciones] = linea.comentarios
-          const separador = indice === lineas.length - 1 ? estilos.ultimaFila : estilos.fila
-          return <View key={indice}>
-            <View wrap={false} style={[estilos.fila, continuaciones.length ? estilos.ultimaFila : separador]}>
+          return <View key={linea.indice}>
+            <View wrap={false} style={continuaciones.length ? [estilos.fila, estilos.sinBorde] : estilos.fila}>
               <View style={estilos.columnas}>
-                <View style={descripcion}>
-                  <Text style={estilos.medio} hyphenationCallback={columnasAnchas ? partirPalabraEnColumnaEstrecha : partirPalabra}>
-                    {linea.descripcion}
+                <View style={baseDescripcion}>
+                  <Text style={estilos.tituloLinea} hyphenationCallback={columnasAnchas ? partirPalabraEnColumnaEstrecha : partirPalabra}>
+                    {linea.codigo ? <><Text style={estilos.codigoLinea}>{linea.codigo}</Text><Text style={estilos.separadorLinea}> · </Text></> : null}
+                    <Text style={estilos.nombreLinea}>{linea.nombre}</Text>
                   </Text>
                   {comentario && !columnasAnchas && <Text style={estilos.comentario} hyphenationCallback={partirPalabra}>{comentario}</Text>}
                 </View>
-                <Text style={[...cantidad, textoNumero]} hyphenationCallback={noPartir}>{linea.cantidad}</Text>
-                <Text style={[...unitario, textoNumero]} hyphenationCallback={noPartir}>{linea.unitario}</Text>
-                <Text style={[...importe, estilos.medio, columnasAnchas ? estilos.numeroExtenso : undefined]} hyphenationCallback={noPartir}>{linea.importe}</Text>
+                <Text style={[estilos.numero, anchoCantidad, estilos.numeroTexto, escalaNumero]} hyphenationCallback={noPartir}>{linea.cantidad}</Text>
+                <Text style={[estilos.numero, anchoUnitario, estilos.numeroTexto, escalaNumero]} hyphenationCallback={noPartir}>{linea.unitario}</Text>
+                <Text style={[estilos.numero, anchoImporte, estilos.numeroTexto, estilos.importeTexto, escalaNumero]} hyphenationCallback={noPartir}>{linea.importe}</Text>
               </View>
               {comentario && columnasAnchas &&
                 <Text style={[estilos.comentario, estilos.comentarioAncho]} hyphenationCallback={partirPalabra}>{comentario}</Text>}
             </View>
-            {continuaciones.map((texto, parte) => <View key={parte} wrap={false}
-              style={[estilos.fila, parte < continuaciones.length - 1 ? estilos.ultimaFila : separador, estilos.comentarioAncho]}>
-              <Text style={estilos.medio}>Continuación · línea {indice + 1}</Text>
-              <Text style={estilos.comentario} hyphenationCallback={partirPalabra}>{texto}</Text>
-            </View>)}
+            {continuaciones.map((texto, parte) =>
+              <View key={parte} wrap={false}
+                style={[estilos.fila, parte < continuaciones.length - 1 ? estilos.sinBorde : undefined, estilos.comentarioAncho]}>
+                <Text style={estilos.continuacion}>Continuación · línea {linea.indice + 1}</Text>
+                <Text style={estilos.comentario} hyphenationCallback={partirPalabra}>{texto}</Text>
+              </View>)}
           </View>
         })}
       </View>
+
       <View style={totalesAnchos ? [estilos.totales, estilos.totalesAnchos] : estilos.totales} wrap={false}>
-        {totales.map(({ etiqueta, valor }, indice) => <View key={etiqueta}
-          style={indice === totales.length - 1 ? [estilos.totalFila, estilos.totalesBorde] : estilos.totalFila}>
-          <Text style={estilos.tenue}>{etiqueta}</Text>
-          <Text style={valor.length > 24 ? [estilos.medio, estilos.totalValorExtenso] : estilos.medio} hyphenationCallback={noPartir}>{valor}</Text>
+        {totales.map(({ etiqueta, valor }) => <View key={etiqueta} style={estilos.totalFila}>
+          <Text style={estilos.totalEtiqueta}>{etiqueta}</Text>
+          <Text style={valor.length > 24 ? [estilos.totalValor, estilos.totalValorExtenso] : estilos.totalValor} hyphenationCallback={noPartir}>{valor}</Text>
         </View>)}
         <View style={estilos.total}>
-          <Text>Total USD</Text>
-          <Text style={total.length > 20 ? [estilos.totalValor, estilos.totalValorExtenso] : estilos.totalValor} hyphenationCallback={noPartir}>{total}</Text>
+          <Text style={estilos.totalEtiquetaPrincipal}>Total</Text>
+          <Text style={total.length > 20 ? [estilos.totalValorPrincipal, estilos.totalValorPrincipalExtenso] : estilos.totalValorPrincipal} hyphenationCallback={noPartir}>{total}</Text>
         </View>
         {datos.notaRedondeo && <Text style={estilos.nota}>Los importes se redondean por línea.</Text>}
       </View>
+
       {datos.comentarios.length > 0 && <View style={estilos.comentarios}>
         <Text style={estilos.comentariosTitulo} minPresenceAhead={20}>Comentarios generales</Text>
         {datos.comentarios.map((bloque, indice) => {

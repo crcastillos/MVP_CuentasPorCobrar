@@ -1,6 +1,6 @@
 # Mockup ejecutivo — Presupuesto P-11351
 
-Propuesta visual sobria y minimalista del presupuesto, tomando como base la información y la estructura del PDF original. El mockup es independiente del generador actual: no se modificó `presupuestoPdf.tsx` ni la lógica de la aplicación.
+Propuesta visual sobria y minimalista del presupuesto, tomando como base la información y la estructura del PDF original. El diseño quedó aplicado al generador de la aplicación en `src/infrastructure/pdf/presupuestoPdf.tsx`; la vista previa y las exportaciones usan ese mismo PDF. Los archivos de esta carpeta se conservan como referencia visual.
 
 ## Archivos
 
@@ -40,4 +40,4 @@ Se cambió únicamente la etiqueta «Total USD» por «Total», manteniendo el i
 - Para impresión se desactiva la sombra de la vista en pantalla y se fuerza la impresión exacta de los acentos.
 - En la versión PDF el correo del cliente conserva el enlace `mailto:`.
 
-Técnicamente, el mockup PDF se generó desde el HTML con Chromium. Para llevarlo al generador de la aplicación conviene reproducir esta composición en `@react-pdf/renderer` y conservar el comportamiento de columnas extensas, el aviso de uso y la paginación que ya implementa `presupuestoPdf.tsx`.
+Técnicamente, el mockup de referencia se generó desde el HTML con Chromium. La implementación de la aplicación usa `@react-pdf/renderer` y conserva el comportamiento de columnas extensas, el aviso de uso y la paginación. En el pie dinámico de página no debe utilizarse `lineHeight` en el `Text` con `render`: React‑PDF omite el texto cuando se combina con esa propiedad.
