@@ -98,6 +98,7 @@ export function DteRegistrados() {
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
   const [verListaMovil, setVerListaMovil] = useState(true)
+  const resultadosRef = useRef<HTMLDivElement | null>(null)
   const saldoTrigger = useRef<HTMLButtonElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -241,16 +242,19 @@ export function DteRegistrados() {
     }
   }, [])
 
+  const enfocarAccionVisible = useCallback((etiqueta: string | null) => {
+    if (!etiqueta) return
+    const acciones = resultadosRef.current?.querySelectorAll<HTMLButtonElement>('button[aria-label]')
+    const accion = acciones && [...acciones].find(boton =>
+      boton.getAttribute('aria-label') === etiqueta && boton.getClientRects().length > 0)
+    accion?.focus({ preventScroll: true })
+  }, [])
+
   const enfocarDisparadorSaldo = useCallback(() => {
     const activo = window.document.activeElement
     if (activo && activo !== window.document.body) return
-    const etiqueta = saldoTrigger.current?.getAttribute('aria-label') ?? null
-    const candidatos = [...window.document.querySelectorAll<HTMLButtonElement>('button')]
-    const destino = (etiqueta
-      ? candidatos.find((boton) => boton.getAttribute('aria-label') === etiqueta)
-      : null) ?? saldoTrigger.current
-    destino?.focus({ preventScroll: true })
-  }, [])
+    enfocarAccionVisible(saldoTrigger.current?.getAttribute('aria-label') ?? null)
+  }, [enfocarAccionVisible])
 
   const cerrarConsultaSaldo = useCallback(() => {
     setConsultaSaldo(null)
@@ -431,6 +435,17 @@ export function DteRegistrados() {
     },
     [items],
   )
+
+  const cerrarDetalle = () => {
+    const etiqueta = selectedTarget ? `Ver detalle de ${selectedTarget.numeroControl}` : null
+    aperturaActual.current?.abort()
+    setSelectedId(null)
+    setSelectedTarget(null)
+    setEntry(null)
+    setViewerOpen(false)
+    setVerListaMovil(true)
+    window.requestAnimationFrame(() => enfocarAccionVisible(etiqueta))
+  }
 
   const buscar = () => aplicar(draft)
   const verPendientes = () => {
@@ -631,7 +646,7 @@ export function DteRegistrados() {
 
       {errorCliente ? <ErrorState message={errorCliente} /> : null}
       <div className={`grid grid-cols-1 items-start gap-4 ${entry ? 'lg:grid-cols-12' : ''}`}>
-        <div className={`${entry && !verListaMovil ? 'hidden lg:block' : ''} ${entry ? 'lg:col-span-5 xl:col-span-4' : ''}`}>
+        <div ref={resultadosRef} className={`min-w-0 ${entry && !verListaMovil ? 'hidden lg:block' : ''} ${entry ? 'lg:col-span-5 xl:col-span-4' : ''}`}>
           <Card className="overflow-hidden">
             <CardHeader
               title="Resultados"
@@ -696,10 +711,13 @@ export function DteRegistrados() {
         </div>
 
         {entry ? (
-          <div className={`space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
+          <div className={`min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
             <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
               <ChevronLeftIcon className="h-4 w-4" />
               Volver a resultados
+            </Button>
+            <Button size="sm" variant="secondary" className="hidden lg:inline-flex" onClick={cerrarDetalle}>
+              Cerrar detalle
             </Button>
               <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
                 ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
@@ -752,7 +770,7 @@ export function DteRegistrados() {
         <FormDialog open title="Resumen de la venta" size="lg" onClose={cerrarConsultaSaldo}
           returnFocusTo={saldoTrigger}
           subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}
-          footer={<Button variant="secondary" onClick={() => setConsultaSaldo(null)}>Cerrar</Button>}>
+          footer={<Button variant="secondary" onClick={cerrarConsultaSaldo}>Cerrar</Button>}>
           <CuentasPorCobrarPanel id={Number(consultaSaldo.id)} tipo={consultaSaldo.tipoDte} soloConsulta />
         </FormDialog>
       ) : null}

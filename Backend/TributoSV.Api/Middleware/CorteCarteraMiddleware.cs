@@ -12,7 +12,7 @@ public sealed class CorteCarteraMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context, AppDbContext db)
     {
         var usaCartera = context.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
-            .Any(x => x.Policy == RequisitoAccesoCuenta.Cartera) == true;
+            .Any(x => x.Policy is RequisitoAccesoCuenta.Cartera or RequisitoAccesoCuenta.Presupuestos) == true;
         if (!usaCartera || context.User.Identity?.IsAuthenticated != true)
         {
             await next(context);

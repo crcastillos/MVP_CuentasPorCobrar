@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
 import {
@@ -6,13 +6,14 @@ import {
   type DocumentoCartera, type FiltrosReporteCartera, type ReporteCartera,
 } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
-import { Pagination } from '../documents/components/Pagination'
+import { ListadoLocal } from '../ui/ListadoRegistros'
+import { Badge } from '../ui/Card'
 import { formatIsoDateShort as fecha } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
-import { ChevronRightIcon, DownloadIcon } from '../ui/Icons'
+import { DownloadIcon } from '../ui/Icons'
 import { DetalleAbonosModal } from './DetalleAbonosModal'
 import { DetalleRetencionModal } from './DetalleRetencionModal'
 import { MarcoReporte } from './MarcoReporte'
@@ -215,11 +216,6 @@ function valores(i: DocumentoCartera['importes']) {
 }
 
 function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCartera[]; abrirDetalle: AbrirDetalle }) {
-  const [pagina, setPagina] = useState(1)
-  const [tamano, setTamano] = useState(10)
-  const [expandido, setExpandido] = useState(false)
-  const inicio = (pagina - 1) * tamano
-
   function renderValor(tipo: 'abonos' | 'retencion' | null, documento: DocumentoCartera, valor: number) {
     const importe = monto(valor, documento.moneda)
     if (!tipo) return <span className="whitespace-nowrap">{importe}</span>
@@ -232,95 +228,22 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
     )
   }
 
-  return (
-    <div className="overflow-hidden rounded-lg border border-line">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-soft px-2 py-1.5 lg:hidden">
-        <span className="text-xs text-slate">Vista compacta</span>
-        <Button size="sm" variant="secondary" aria-expanded={expandido}
-          aria-label={expandido ? 'Ocultar columnas adicionales' : 'Mostrar columnas adicionales'}
-          onClick={() => setExpandido((valor) => !valor)}>
-          <ChevronRightIcon className={`h-4 w-4 transition-transform ${expandido ? 'rotate-90' : ''}`} />
-          {expandido ? 'Ocultar columnas' : 'Mostrar columnas'}
-        </Button>
-      </div>
-      <div role="region" aria-label="Detalle de cuentas por cobrar">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-navy text-white">
-            <tr>
-              {['Documento', 'Cliente', 'Estado', ...columnas].map((titulo, i) => (
-                <th key={titulo} scope="col"
-                  className={`px-2 py-2 font-semibold ${i >= 3 ? 'text-right' : ''} ${i >= 2 && i <= 6 ? 'hidden lg:table-cell' : ''}`}>
-                  {titulo}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {documentos.slice(inicio, inicio + tamano).map((d, index) => {
-              const alterno = index % 2 === 1
-              return (
-                <Fragment key={d.id}>
-                  <tr className={`align-top ${alterno ? 'bg-mist' : ''}`}>
-                    <th scope="row" className="px-2 py-2 font-medium">
-                      <span className="block break-all font-mono text-xs text-navy">{d.numeroControl}</span>
-                      <span className="block text-xs font-normal text-slate">
-                        Emite {fecha(d.fechaEmision)}{d.fechaVencimiento ? ` · Vence ${fecha(d.fechaVencimiento)}` : ''}
-                      </span>
-                    </th>
-                    <td className="break-words px-2 py-2">
-                      {d.cliente}
-                      {d.identificacionCliente ? <span className="block break-words text-xs text-slate">{d.identificacionCliente}</span> : null}
-                    </td>
-                    <td className="hidden px-2 py-2 lg:table-cell">
-                      {d.estadoTexto}<span className="block text-xs text-slate">{d.condicionTexto}</span>
-                      {d.diasVencido > 0 ? <span className="block text-xs font-medium text-danger">{d.diasVencido} días de mora</span> : null}
-                    </td>
-                    {valores(d.importes).map((valor, i) => (
-                      <td key={columnas[i]}
-                        className={`px-2 py-2 text-right tabular-nums ${i === columnas.length - 1 ? 'font-semibold text-navy' : ''} ${i <= 3 ? 'hidden lg:table-cell' : ''}`}>
-                        {renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor)}
-                        {i === 1 && d.cantidadAbonos > 0 ? (
-                          <span className="block text-xs text-slate">{d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'}</span>
-                        ) : null}
-                      </td>
-                    ))}
-                  </tr>
-                  {expandido ? (
-                    <tr className={`lg:hidden ${alterno ? 'bg-mist' : ''}`}>
-                      <td colSpan={3} className="px-2 pb-2 pt-1">
-                        <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                          <div>
-                            <dt className="text-slate">Estado</dt>
-                            <dd>{d.estadoTexto}{d.condicionTexto ? ` · ${d.condicionTexto}` : ''}{d.diasVencido > 0 ? ` · ${d.diasVencido} días de mora` : ''}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-slate">Total DTE</dt>
-                            <dd className="tabular-nums">{monto(d.importes.totalDte, d.moneda)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-slate">Abonos</dt>
-                            <dd>{renderValor('abonos', d, d.importes.abonos)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-slate">Retención aplicada</dt>
-                            <dd>{renderValor('retencion', d, d.importes.retencionAplicada)}</dd>
-                          </div>
-                          <div>
-                            <dt className="text-slate">Notas aplicadas</dt>
-                            <dd className="tabular-nums">{monto(d.importes.notasAplicadas, d.moneda)}</dd>
-                          </div>
-                        </dl>
-                      </td>
-                    </tr>
-                  ) : null}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      {documentos.length > 10 ? <Pagination page={pagina} pageSize={tamano} total={documentos.length}
-        onPageChange={setPagina} onPageSizeChange={(valor) => { setTamano(valor); setPagina(1) }} /> : null}
-    </div>
-  )
+  return <ListadoLocal etiqueta="Detalle de cuentas por cobrar" placeholder="Documento, cliente o identificación"
+    encabezados={['Número de control', 'Cliente', 'Importes y fechas', 'Estado']}
+    filtro={{ etiqueta: 'Estado', opciones: [...new Set(documentos.map(d => d.estadoTexto))].map(texto => ({ valor: texto, texto })) }}
+    filas={documentos.map(d => ({
+      id: d.id, codigo: d.numeroControl, titulo: d.cliente,
+      texto: [d.numeroControl, d.cliente, d.identificacionCliente, d.estadoTexto].join(' '),
+      filtro: d.estadoTexto,
+      estado: <><Badge tone={d.diasVencido > 0 ? 'warn' : 'neutral'}>{d.estadoTexto}</Badge>
+        <p>{d.condicionTexto}</p>{d.diasVencido > 0 && <p>{d.diasVencido} días de mora</p>}</>,
+      datos: <>
+        {d.identificacionCliente && <p>{d.identificacionCliente}</p>}
+        <p>Emite {fecha(d.fechaEmision)}{d.fechaVencimiento && ' · Vence ' + fecha(d.fechaVencimiento)}</p>
+        {valores(d.importes).map((valor, i) => <p key={columnas[i]} className="flex flex-wrap gap-x-1">
+          <span>{columnas[i]}</span> {renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor)}
+          {i === 1 && d.cantidadAbonos > 0 && <span>({d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'})</span>}
+        </p>)}
+      </>,
+    }))} />
 }

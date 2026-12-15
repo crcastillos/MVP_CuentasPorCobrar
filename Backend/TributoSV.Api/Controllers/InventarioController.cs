@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -80,6 +81,93 @@ public sealed class InventarioController(AppDbContext db, AccesoCuenta acceso, I
     public async Task<IActionResult> DetalleExistencias(long productoId, long estanteId, CancellationToken ct) =>
         Ok(await Detalles(db.Existencias(await EmpresaAsync(ct))
             .Where(x => x.ProductoId == productoId && x.EstanteId == estanteId)).ToListAsync(ct));
+
+    [HttpGet("kardex/filtros")]
+    public async Task<IActionResult> FiltrosKardex(CancellationToken ct)
+    {
+        var empresa = await EmpresaAsync(ct);
+        return Ok(new
+        {
+            productos = await db.Productos.AsNoTracking().Where(x => x.EmpresaId == empresa)
+                .OrderBy(x => x.Codigo).Select(x => new { x.Id, x.Codigo, x.Nombre }).ToListAsync(ct),
+            bodegas = await db.Bodegas.AsNoTracking().Where(x => x.EmpresaId == empresa)
+                .OrderBy(x => x.Codigo).Select(x => new { x.Id, x.Codigo, x.Nombre }).ToListAsync(ct),
+            estantes = await db.Estantes.AsNoTracking().Where(x => x.Bodega.EmpresaId == empresa)
+                .OrderBy(x => x.Codigo).Select(x => new { x.Id, x.BodegaId, x.Codigo, x.Nombre }).ToListAsync(ct),
+        });
+    }
+
+    [HttpGet("kardex")]
+    public async Task<IActionResult> Kardex(long productoId, long? bodegaId, long? estanteId,
+        DateOnly? desde, DateOnly? hasta, long? despuesDe, CancellationToken ct, int? porPagina = null)
+    {
+        if (desde > hasta) throw Error("periodo", "La fecha inicial debe ser anterior o igual a la fecha final.");
+        var empresa = await EmpresaAsync(ct);
+        await using var tx = await db.IniciarTransaccionAsync(ct, IsolationLevel.RepeatableRead);
+        if (!await db.Productos.AnyAsync(x => x.Id == productoId && x.EmpresaId == empresa, ct))
+            return NotFound();
+        if (bodegaId is { } b && !await db.Bodegas.AnyAsync(x => x.Id == b && x.EmpresaId == empresa, ct))
+            return NotFound();
+        if (estanteId is { } e && !await db.Estantes.AnyAsync(x => x.Id == e && x.Bodega.EmpresaId == empresa
+            && (bodegaId == null || x.BodegaId == bodegaId), ct))
+            return NotFound();
+
+        var alcance = db.Existencias(empresa).Where(x => x.ProductoId == productoId);
+        if (bodegaId is { } bodega) alcance = alcance.Where(x => x.BodegaId == bodega);
+        if (estanteId is { } estante) alcance = alcance.Where(x => x.EstanteId == estante);
+        var periodo = alcance;
+        var saldoInicial = 0m;
+        if (desde is { } inicial)
+        {
+            saldoInicial = await alcance.Where(x => x.Ingreso.FechaRecepcion < inicial).SumAsync(x => x.Cantidad, ct);
+            periodo = periodo.Where(x => x.Ingreso.FechaRecepcion >= inicial);
+        }
+        if (hasta is { } final) periodo = periodo.Where(x => x.Ingreso.FechaRecepcion <= final);
+        var saldoCierre = saldoInicial + await periodo.SumAsync(x => x.Cantidad, ct);
+        var acumulado = saldoInicial;
+        var pagina = periodo;
+        if (despuesDe is { } cursor)
+        {
+            var limite = await periodo.Where(x => x.Id == cursor)
+                .Select(x => new { x.Ingreso.FechaRecepcion, x.Ingreso.ConfirmadoEnUtc, x.IngresoId, x.Id })
+                .SingleOrDefaultAsync(ct);
+            if (limite is null) throw Error("pagina", "Actualiza la consulta para volver a la primera página.");
+            // La tupla coincide con OrdenPeps. El cursor solo señala una línea del alcance filtrado.
+            pagina = periodo.Where(x => x.Ingreso.FechaRecepcion > limite.FechaRecepcion
+                || (x.Ingreso.FechaRecepcion == limite.FechaRecepcion && (x.Ingreso.ConfirmadoEnUtc > limite.ConfirmadoEnUtc
+                || (x.Ingreso.ConfirmadoEnUtc == limite.ConfirmadoEnUtc && (x.IngresoId > limite.IngresoId
+                || (x.IngresoId == limite.IngresoId && x.Id > limite.Id))))));
+            acumulado = saldoCierre - await pagina.SumAsync(x => x.Cantidad, ct);
+        }
+
+        var tamano = porPagina is 10 or 20 or 50 ? porPagina.Value : 25;
+        var total = await periodo.CountAsync(ct);
+        var filas = await OrdenPeps(pagina).Take(tamano + 1)
+            .Select(x => new
+            {
+                x.Id, x.IngresoId, x.Ingreso.CompraId, x.Ingreso.FechaRecepcion,
+                x.Producto.Codigo, Producto = x.Producto.Nombre, Bodega = x.Estante.Bodega.Nombre, Estante = x.Estante.Codigo,
+                x.Cantidad, x.CostoUnitario, x.Lote, x.Caducidad, x.Serie,
+            }).ToListAsync(ct);
+        var movimientos = filas.Take(tamano).Select(x => new
+        {
+            x.Id, x.IngresoId, x.CompraId, x.FechaRecepcion, x.Codigo, x.Producto, x.Bodega, x.Estante,
+            Cantidad = DecimalTexto(x.Cantidad), CostoUnitario = DecimalTexto(x.CostoUnitario),
+            Saldo = DecimalTexto(acumulado += x.Cantidad), x.Lote, x.Caducidad, x.Serie,
+        }).ToList();
+        return Ok(new
+        {
+            SaldoInicial = DecimalTexto(saldoInicial), SaldoCierre = DecimalTexto(saldoCierre), movimientos, total,
+            Siguiente = filas.Count > tamano ? movimientos[^1].Id : (long?)null,
+        });
+    }
+
+    // PEPS usa la fecha de recepción. La caducidad es un dato independiente de la prioridad.
+    internal static IOrderedQueryable<LineaIngresoInventario> OrdenPeps(IQueryable<LineaIngresoInventario> lineas) =>
+        lineas.OrderBy(x => x.Ingreso.FechaRecepcion).ThenBy(x => x.Ingreso.ConfirmadoEnUtc)
+            .ThenBy(x => x.IngresoId).ThenBy(x => x.Id);
+
+    private static string DecimalTexto(decimal valor) => valor.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     [HttpGet("ingresos/{id:long}")]
     public async Task<IActionResult> Consultar(long id, CancellationToken ct)

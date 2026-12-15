@@ -6,7 +6,7 @@ import {
   type DteRetenidoReporte, type FiltrosReporteGeneral, type ReporteRetenciones,
 } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
-import { Pagination } from '../documents/components/Pagination'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
@@ -138,39 +138,17 @@ function ListaRetenciones({ documentos, verDetalle }: {
   documentos: DteRetenidoReporte[]
   verDetalle: VerDetalle
 }) {
-  const [pagina, setPagina] = useState(1)
-  const [tamano, setTamano] = useState(10)
-  const inicio = (pagina - 1) * tamano
-  return (
-    <div className="overflow-hidden rounded-xl border border-line">
-      <ul aria-label="DTE con retención" className="divide-y divide-line">
-        {documentos.slice(inicio, inicio + tamano).map((dte) => (
-          <li key={dte.documentoId} className="grid gap-x-4 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(11rem,auto)] sm:items-center">
-            <div className="min-w-0">
-              <p className="text-xs text-slate">DTE-{dte.tipoDte} · {formatIsoDateShort(dte.fechaEmision)}</p>
-              <p className="break-all font-mono text-xs font-medium text-navy">{dte.numeroControl}</p>
-            </div>
-            <div className="min-w-0 break-words">
-              <p className="text-sm font-medium text-ink">{dte.cliente}</p>
-              <dl className="text-xs text-slate">
-                <div><dt className="mr-1 inline">NIT</dt><dd className="inline tabular-nums">{dte.nit ?? 'No consta'}</dd></div>
-                <div><dt className="mr-1 inline">NRC</dt><dd className="inline tabular-nums">{dte.nrc ?? 'No consta'}</dd></div>
-              </dl>
-            </div>
-            <dl className="min-w-0 sm:text-right">
-              <dt className="text-xs text-slate">Retención</dt>
-              <dd>
-                <button type="button" aria-haspopup="dialog" onClick={(evento) => verDetalle(dte, evento.currentTarget)}
-                  className="break-words rounded font-display text-base font-semibold tabular-nums text-navy underline decoration-transparent underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-sky">
-                  {monto(dte.retencion, dte.moneda)}
-                </button>
-              </dd>
-            </dl>
-          </li>
-        ))}
-      </ul>
-      {documentos.length > 10 ? <Pagination page={pagina} pageSize={tamano} total={documentos.length}
-        onPageChange={setPagina} onPageSizeChange={(valor) => { setTamano(valor); setPagina(1) }} /> : null}
-    </div>
-  )
+  return <ListadoLocal etiqueta="DTE con retención" placeholder="Número de control, cliente, NIT o NRC"
+    encabezados={['Número de control', 'Cliente', 'Documento y retención', 'Estado']}
+    filas={documentos.map(dte => ({
+      id: dte.documentoId, codigo: dte.numeroControl, titulo: dte.cliente,
+      texto: [dte.numeroControl, dte.cliente, dte.nit, dte.nrc].join(' '),
+      datos: <>
+        <p>DTE-{dte.tipoDte} · {formatIsoDateShort(dte.fechaEmision)}</p>
+        <p>NIT {dte.nit ?? 'No consta'} · NRC {dte.nrc ?? 'No consta'}</p>
+        <p>Retención <strong>{monto(dte.retencion, dte.moneda)}</strong></p>
+      </>,
+      acciones: <Button size="sm" variant="secondary" aria-haspopup="dialog"
+        onClick={e => verDetalle(dte, e.currentTarget)}>Ver detalle</Button>,
+    }))} />
 }

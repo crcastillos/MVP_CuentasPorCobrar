@@ -1,5 +1,6 @@
-import { controlFinanciero } from '../receivables/finanzasUi'
 import { Field } from './Field'
+import { BarraListado } from './ListadoRegistros'
+import { campoListado, filtroActivos } from './listadoOpciones'
 
 export function FiltrosListadoFichas({ id, etiqueta, placeholder, maxLength, buscar, estado, alBuscar, alFiltrar }: {
   id: string
@@ -11,17 +12,12 @@ export function FiltrosListadoFichas({ id, etiqueta, placeholder, maxLength, bus
   alBuscar: (valor: string) => void
   alFiltrar: (valor: string) => void
 }) {
-  return <div className="flex flex-wrap items-end gap-3">
-    <Field label={etiqueta} htmlFor={id + '-buscar'}>
-      <input id={id + '-buscar'} type="search" className={controlFinanciero} value={buscar}
-        placeholder={placeholder} maxLength={maxLength} onChange={e => alBuscar(e.target.value)} />
-    </Field>
-    <Field label="Estado" htmlFor={id + '-estado'}>
-      <select id={id + '-estado'} className={controlFinanciero} value={estado} onChange={e => alFiltrar(e.target.value)}>
+  return <BarraListado buscar={buscar} etiqueta={etiqueta} maxLength={maxLength} placeholder={placeholder} alBuscar={alBuscar}
+    activo={Boolean(estado)} limpiar={() => { alBuscar(''); alFiltrar('') }}
+    filtros={<Field label="Estado" htmlFor={id + '-estado'}>
+      <select id={id + '-estado'} className={campoListado + ' sm:max-w-xs'} value={estado} onChange={e => alFiltrar(e.target.value)}>
         <option value="">Todos</option>
-        <option value="true">Activos</option>
-        <option value="false">Inactivos</option>
+        {filtroActivos.opciones.map(o => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
       </select>
-    </Field>
-  </div>
+    </Field>} />
 }

@@ -5,7 +5,8 @@ using TributoSV.Infrastructure;
 using TributoSV.Infrastructure.Identity;
 using TributoSV.Infrastructure.Persistence;
 
-var builder = WebApplication.CreateBuilder(args);
+var provisionRevisor = args.FirstOrDefault() == "--provisionar-revisor-presupuestos";
+var builder = WebApplication.CreateBuilder(provisionRevisor ? [] : args);
 
 // En desarrollo, una variable global de otro proyecto puede contener una cadena
 // de SQL Server. En ese caso se usa la conexión PostgreSQL de User Secrets.
@@ -70,6 +71,22 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+if (provisionRevisor)
+{
+    await using var alcance = app.Services.CreateAsyncScope();
+    try
+    {
+        if (args.Length != 4 || !long.TryParse(args[1], out var empresa) || args[3] is not ("reservar" or "vincular"))
+            throw new InvalidOperationException("Indica el ID de empresa, el correo exacto y reservar o vincular.");
+        var estado = await alcance.ServiceProvider.GetRequiredService<ProvisionRevisorPresupuestos>()
+            .EjecutarAsync(empresa, args[2], args[3] == "vincular", CancellationToken.None);
+        Console.WriteLine(estado);
+    }
+    catch (InvalidOperationException error) { Console.Error.WriteLine(error.Message); Environment.ExitCode = 1; }
+    catch { Console.Error.WriteLine("La provisión no se confirmó."); Environment.ExitCode = 1; }
+    return;
+}
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -90,10 +107,12 @@ app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 // Siembra roles y (opcional) administrador inicial
-await IdentitySeeder.SeedAsync(app.Services);
+if (app.Configuration.GetValue("Inicio:EjecutarMantenimiento", true))
+{
+    await IdentitySeeder.SeedAsync(app.Services);
 
-// Siembra catálogos desde seed/catalogs.json (si existe). Omite tablas ausentes
-// para permitir iniciar la API contra un esquema anterior.
-await CatalogSeeder.SeedAsync(app.Services);
+    // Omite tablas ausentes para permitir el arranque contra un esquema anterior.
+    await CatalogSeeder.SeedAsync(app.Services);
+}
 
 app.Run();

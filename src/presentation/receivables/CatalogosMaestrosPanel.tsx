@@ -1,9 +1,10 @@
-import { useCallback, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import {
   crearRegistroCatalogo, editarEncabezadoCatalogo, editarRegistroCatalogo, eliminarRegistroCatalogo,
   gestionCatalogoMaestro, listarCatalogosMaestros, type CatalogoMaestro, type RegistroCatalogo, type RegistroCatalogoGestion,
 } from '../../infrastructure/http/catalogosMaestros'
-import { Pagination } from '../documents/components/Pagination'
+import { ListadoLocal } from '../ui/ListadoRegistros'
+import { filtroActivos } from '../ui/listadoOpciones'
 import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Card'
 import { ErrorState, LoadingState } from '../ui/States'
@@ -33,37 +34,30 @@ export function CatalogosMaestrosPanel({ ocupado, setOcupado }: EstadoGuardado) 
       ocupado={ocupado} setOcupado={setOcupado} volver={() => setCatalogo(null)} />
   }
 
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {catalogosOrdenados.map((original) => {
-        const item = cambios[original.codigo] ?? original
-        return (
-          <Card key={item.codigo} className={`[&_h2]:break-words ${editando === item.codigo ? 'sm:col-span-2' : ''}`}>
-            <CardHeader title={item.titulo} description={item.descripcion}
-              action={editando !== item.codigo ? (
-                <Button size="sm" variant="secondary" disabled={ocupado}
-                  aria-label={`Editar encabezado de ${item.titulo}`}
-                  onClick={() => setEditando(item.codigo)}>Editar</Button>
-              ) : undefined} />
-            {editando === item.codigo ? (
-              <EditarEncabezado key={item.codigo} catalogo={item} ocupado={ocupado} setOcupado={setOcupado}
-                cancelar={() => setEditando(null)} guardado={(actualizado) => {
-                  setCambios((actuales) => ({ ...actuales, [actualizado.codigo]: actualizado }))
-                  setEditando(null)
-                }} />
-            ) : (
-              <div className="px-4 py-3 sm:px-5">
-                <Button size="sm" variant="ghost" disabled={ocupado}
-                  aria-label={`Abrir ${item.titulo}`} onClick={() => { setEditando(null); setCatalogo(item) }}>
-                  Abrir catálogo
-                </Button>
-              </div>
-            )}
-          </Card>
-        )
-      })}
-    </div>
-  )
+  const elementos = catalogosOrdenados.map(original => cambios[original.codigo] ?? original)
+  const encabezado = elementos.find(item => item.codigo === editando)
+  return <div className="space-y-3">
+    {encabezado && <Card>
+      <CardHeader title={encabezado.titulo} description={encabezado.descripcion} />
+      <EditarEncabezado key={encabezado.codigo} catalogo={encabezado} ocupado={ocupado} setOcupado={setOcupado}
+        cancelar={() => setEditando(null)} guardado={actualizado => {
+          setCambios(actuales => ({ ...actuales, [actualizado.codigo]: actualizado }))
+          setEditando(null)
+        }} />
+    </Card>}
+    <ListadoLocal etiqueta="Catálogos maestros" placeholder="Código o título"
+      encabezados={['Código', 'Catálogo', 'Descripción', 'Estado']}
+      filas={elementos.map(item => ({
+        id: item.codigo, codigo: item.codigo, titulo: item.titulo, datos: item.descripcion,
+        texto: [item.codigo, item.titulo, item.descripcion].join(' '),
+        acciones: <>
+          <Button size="sm" variant="secondary" disabled={ocupado} aria-label={`Editar encabezado de ${item.titulo}`}
+            onClick={() => setEditando(item.codigo)}>Editar</Button>
+          <Button size="sm" variant="ghost" disabled={ocupado} aria-label={`Abrir ${item.titulo}`}
+            onClick={() => { setEditando(null); setCatalogo(item) }}>Abrir catálogo</Button>
+        </>,
+      }))} />
+  </div>
 }
 
 function EstadoLectura({ error, reintentar }: { error?: string; reintentar: () => void }) {
@@ -180,10 +174,6 @@ function CatalogoDetalle({ catalogo, ocupado, setOcupado, volver }: EstadoGuarda
   )
 }
 
-function textoBusqueda(texto: string) {
-  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
-}
-
 function TablaRegistros({ catalogo, registros, departamentos, ocupado, editar, eliminar }: {
   catalogo: CatalogoMaestro
   registros: RegistroCatalogoGestion[]
@@ -192,97 +182,28 @@ function TablaRegistros({ catalogo, registros, departamentos, ocupado, editar, e
   eliminar: (registro: RegistroCatalogoGestion) => void
   ocupado: boolean
 }) {
-  const [busqueda, setBusqueda] = useState('')
-  const [pagina, setPagina] = useState(1)
-  const [tamano, setTamano] = useState(20)
-  const idBusqueda = useId()
-  const tabla = useRef<HTMLDivElement>(null)
-  const nombres = new Map(departamentos.map((item) => [item.codigo, item.nombre]))
-  const consulta = textoBusqueda(busqueda.trim())
-  const filtrados = consulta ? registros.filter((registro) => {
-    const departamento = registro.departamento ?? ''
-    return [registro.codigo, registro.nombre, departamento, nombres.get(departamento) ?? '']
-      .some((campo) => textoBusqueda(campo).includes(consulta))
-  }) : registros
-  const actual = Math.min(pagina, Math.max(1, Math.ceil(filtrados.length / tamano)))
-  const visibles = filtrados.slice((actual - 1) * tamano, actual * tamano)
-
-  function cambiarPagina(numero: number) {
-    setPagina(numero)
-    if (tabla.current) tabla.current.scrollTop = 0
-  }
-
-  const paginacion = (
-    <Pagination page={actual} pageSize={tamano} total={filtrados.length}
-      onPageChange={cambiarPagina} onPageSizeChange={(tamanoNuevo) => {
-        setTamano(tamanoNuevo)
-        cambiarPagina(1)
-      }} />
-  )
-
-  return (
-    <div className="space-y-3">
-      <div className="max-w-sm">
-        <Field label="Buscar" htmlFor={idBusqueda}>
-          <input id={idBusqueda} type="search" value={busqueda} className={controlFinanciero}
-            placeholder={catalogo.territorial ? 'Código, valor o departamento' : 'Código o valor'}
-            onChange={(evento) => {
-              setBusqueda(evento.target.value)
-              cambiarPagina(1)
-            }} />
-        </Field>
-      </div>
-      <div className="overflow-hidden rounded-lg border border-line">
-        <nav aria-label="Paginación superior" className="border-b border-line [&>div]:border-t-0">{paginacion}</nav>
-        <div ref={tabla} className="max-h-[min(52vh,36rem)] overflow-auto overscroll-contain"
-          tabIndex={0} role="region" aria-label="Registros del catálogo">
-          <table className={`w-full text-left text-sm ${catalogo.territorial ? 'min-w-[32rem]' : 'min-w-[18rem]'}`}>
-            <thead className="sticky top-0 z-10 bg-mist text-navy">
-              <tr>
-                <th scope="col" className="px-3 py-2">Código</th>
-                <th scope="col" className="px-3 py-2">Valor</th>
-                {catalogo.territorial ? <th scope="col" className="px-3 py-2">Departamento</th> : null}
-                <th scope="col" className="px-3 py-2">Estado</th>
-                <th scope="col" className="px-3 py-2">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {visibles.length === 0 ? (
-                <tr>
-                  <td colSpan={catalogo.territorial ? 5 : 4} className="px-3 py-5 text-slate">
-                    <span role="status">{registros.length ? 'No se encontraron registros.' : 'Todavía no hay registros.'}</span>
-                  </td>
-                </tr>
-              ) : null}
-              {visibles.map((registro) => (
-                <tr key={`${registro.departamento ?? ''}:${registro.codigo}`}>
-                  <td className="px-3 py-2 font-mono">{registro.codigo}</td>
-                  <td className="px-3 py-2 break-words">{registro.nombre}</td>
-                  {catalogo.territorial ? <td className="px-3 py-2">{nombres.get(registro.departamento ?? '') ?? registro.departamento}</td> : null}
-                  <td className="px-3 py-2"><Badge tone={registro.activo ? 'teal' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge></td>
-                  <td className="px-3 py-2">
-                    <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => editar(registro)}
-                      aria-label={`Editar registro ${registro.codigo}${registro.departamento ? ` del departamento ${registro.departamento}` : ''}`}>
-                      Editar
-                    </Button>
-                    {registro.motivoBloqueo ? (
-                      <p className="mt-1 max-w-48 text-xs text-slate">{registro.motivoBloqueo}</p>
-                    ) : (
-                      <Button size="sm" variant="danger" disabled={ocupado} onClick={() => eliminar(registro)}
-                        aria-label={`Eliminar registro ${registro.codigo}`}>
-                        Eliminar
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <nav aria-label="Paginación inferior">{paginacion}</nav>
-      </div>
-    </div>
-  )
+  const nombres = new Map(departamentos.map(item => [item.codigo, item.nombre]))
+  return <ListadoLocal etiqueta="Registros del catálogo" filtro={filtroActivos}
+    placeholder={catalogo.territorial ? 'Código, valor o departamento' : 'Código o valor'}
+    encabezados={['Código', 'Valor', 'Departamento', 'Estado']}
+    filas={registros.map(registro => {
+      const departamento = registro.departamento ?? ''
+      const nombreDepartamento = nombres.get(departamento) ?? departamento
+      return {
+        id: departamento + ':' + registro.codigo, codigo: registro.codigo, titulo: registro.nombre,
+        datos: catalogo.territorial ? nombreDepartamento : undefined,
+        texto: [registro.codigo, registro.nombre, departamento, nombreDepartamento].join(' '),
+        filtro: String(registro.activo),
+        estado: <Badge tone={registro.activo ? 'teal' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge>,
+        acciones: <>
+          <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => editar(registro)}
+            aria-label={'Editar registro ' + registro.codigo + (departamento ? ' del departamento ' + departamento : '')}>Editar</Button>
+          {registro.motivoBloqueo ? <p className="text-xs text-slate">{registro.motivoBloqueo}</p> :
+            <Button size="sm" variant="danger" disabled={ocupado} onClick={() => eliminar(registro)}
+              aria-label={'Eliminar registro ' + registro.codigo}>Eliminar</Button>}
+        </>,
+      }
+    })} />
 }
 
 function RegistroCatalogoForm({ catalogo, departamentos, registro, ocupado, setOcupado, cancelar, guardado }: EstadoGuardado & {

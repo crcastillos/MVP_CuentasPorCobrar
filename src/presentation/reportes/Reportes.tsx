@@ -4,6 +4,7 @@ import { ApiError } from '../../infrastructure/http/client'
 import { listDocuments, type DocumentListItem } from '../../infrastructure/http/dte'
 import { descargarReporteExcel, obtenerReporteVenta } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
+import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { controlFinanciero, mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
@@ -191,36 +192,18 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
   const { items, total } = consulta.data
   if (total === 0) return <EmptyState title="No hay ventas que coincidan con la búsqueda." />
   return (
-    <div className="overflow-hidden rounded-xl border border-line">
-      <ul aria-label="Ventas registradas" className="divide-y divide-line">
-        {items.map((venta) => (
-          <li key={venta.id}>
-            <button type="button" onClick={() => elegir(venta)}
-              className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2.5 text-left hover:bg-mist focus-visible:outline-2 focus-visible:outline-navy">
-              <span className="min-w-0 basis-full sm:flex-1">
-                <span className="block break-words text-sm font-medium text-navy">{venta.receptorNombre}</span>
-                <span className="block break-all text-xs text-slate">{venta.numeroControl} · {formatIsoDateShort(venta.fechaEmision)}</span>
-              </span>
-              <span className="flex flex-wrap gap-x-4 gap-y-1 sm:text-right">
-                <span>
-                  <span className="block text-xs text-slate">Total del documento</span>
-                  <span className="block text-sm font-semibold tabular-nums text-navy">
-                    {monto(venta.totalPagar, venta.moneda ?? 'USD')}
-                  </span>
-                </span>
-                {venta.saldoPendiente != null ? (
-                  <span className="sm:min-w-24">
-                    <span className="block text-xs text-slate">Saldo</span>
-                    <span className="block text-sm font-medium tabular-nums text-navy">
-                      {monto(venta.saldoPendiente, venta.moneda ?? 'USD')}
-                    </span>
-                  </span>
-                ) : null}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className="space-y-3">
+      <ListadoRegistros etiqueta="Ventas registradas" total={total}
+        encabezados={['Número de control', 'Cliente', 'Fecha e importes', 'Estado']}
+        filas={items.map(venta => ({
+          id: venta.id, codigo: venta.numeroControl, titulo: venta.receptorNombre,
+          datos: <>
+            <p>{formatIsoDateShort(venta.fechaEmision)}</p>
+            <p>Total del documento <strong>{monto(venta.totalPagar, venta.moneda ?? 'USD')}</strong></p>
+            {venta.saldoPendiente != null && <p>Saldo <strong>{monto(venta.saldoPendiente, venta.moneda ?? 'USD')}</strong></p>}
+          </>,
+          acciones: <Button size="sm" variant="secondary" onClick={() => elegir(venta)}>Ver detalle</Button>,
+        }))} />
       <Pagination page={consulta.data.page} pageSize={consulta.data.pageSize} total={total}
         onPageChange={setPage} onPageSizeChange={(valor) => { setSize(valor); setPage(1) }} />
     </div>

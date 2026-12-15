@@ -8,9 +8,10 @@ import {
 import { Pagination } from '../documents/components/Pagination'
 import { confirmarCambio, controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge, Card, CardHeader } from '../ui/Card'
+import { Badge } from '../ui/Card'
 import { Field } from '../ui/Field'
 import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
+import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
 import { Select2 } from '../ui/Select2'
@@ -66,31 +67,26 @@ export function ProveedoresPanel() {
       <Button variant="secondary" onClick={() => { setMensaje(''); setModo('json') }}>Desde JSON</Button>
     </>} />
     {mensaje && <p role="status" className="rounded-lg bg-teal-soft p-3 text-sm">{mensaje}</p>}
-    <Card className="px-4 py-3">
-      <FiltrosListadoFichas id="proveedores" etiqueta="Buscar proveedor" placeholder="Nombre, identificación o NRC" maxLength={250}
+    <FiltrosListadoFichas id="proveedores" etiqueta="Buscar proveedor" placeholder="Nombre, identificación o NRC" maxLength={250}
         buscar={busqueda} estado={filtro} alBuscar={valor => { setBusqueda(valor); setPagina(1) }}
         alFiltrar={valor => { setFiltro(valor); setPagina(1) }} />
-    </Card>
     {error && <ErrorState message={error} />}
     {lista.error ? <ErrorState message={lista.error} onRetry={lista.recargar} />
       : !datos ? <LoadingState label="Cargando proveedores…" />
       : <>
-        {datos.items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {datos.items.map(p => <Card key={p.id} className="min-w-0 [overflow-wrap:anywhere]">
-            <CardHeader title={p.nombre} description={p.nombreComercial ?? undefined} action={<EstadoProveedor activo={p.activo} />} />
-            <div className="space-y-2 p-4">
-              <p className="text-sm text-slate">{[p.tipoPersona === '1' ? 'Natural' : 'Jurídica',
-                p.nit && 'NIT ' + p.nit, p.dui && 'DUI ' + p.dui, 'NRC ' + p.nrc].filter(Boolean).join(' · ')}</p>
-              <div className="flex flex-wrap gap-2">
+        <ListadoRegistros etiqueta="Proveedores" total={datos.total} actualizando={lista.consultando}
+          encabezados={['Identificación', 'Proveedor', 'Datos', 'Estado']}
+          filas={datos.items.map(p => ({
+            id: p.id, codigo: [p.nit && 'NIT ' + p.nit, p.dui && 'DUI ' + p.dui].filter(Boolean).join(' · '),
+            titulo: p.nombre, datos: [p.nombreComercial, p.tipoPersona === '1' ? 'Natural' : 'Jurídica', 'NRC ' + p.nrc].filter(Boolean).join(' · '),
+            estado: <EstadoProveedor activo={p.activo} />, acciones: <>
                 <Button variant="secondary" size="sm" onClick={() => setAbierto(p.id)}>Abrir ficha</Button>
                 <Button variant="secondary" size="sm" disabled={ocupado} onClick={() => void estado(p)}>
                   {p.activo ? 'Desactivar' : 'Reactivar'}
                 </Button>
-              </div>
-            </div>
-          </Card>)}
-        </div> : <EmptyState title={busqueda || filtro ? 'No se encontraron proveedores.' : 'Todavía no hay proveedores.'}
-          description={busqueda || filtro ? 'Ajusta la búsqueda o el filtro de estado.' : undefined} />}
+            </>,
+          }))} vacio={<EmptyState title={busqueda || filtro ? 'No se encontraron proveedores.' : 'Todavía no hay proveedores.'}
+          description={busqueda || filtro ? 'Ajusta la búsqueda o el filtro de estado.' : undefined} />} />
         {datos.total > 0 && <nav aria-label="Páginas de proveedores">
           <Pagination page={datos.page} pageSize={datos.pageSize} total={datos.total} onPageChange={setPagina}
             onPageSizeChange={valor => { setTamano(valor); setPagina(1) }} />

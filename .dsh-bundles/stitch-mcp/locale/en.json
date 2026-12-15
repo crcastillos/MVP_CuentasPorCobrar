@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Stitch MCP connection",
+    "description": "Connects the Google Stitch MCP server so the agent can inspect and edit projects, screens, and code through the mcp__stitch__* tools. Authenticates with the X-Goog-Api-Key header using the STITCH_API_KEY credential. Tool calls make changes in your Stitch account."
+  }
+}

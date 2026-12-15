@@ -11,6 +11,8 @@ export interface AccesoCuenta {
   configuraciones: boolean
   legado: boolean
   carteraEmpresa: boolean
+  soloRevisionPresupuestos: boolean
+  presupuestos: boolean
   empresa: PerfilEmpresa | null
 }
 

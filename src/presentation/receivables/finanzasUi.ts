@@ -66,17 +66,20 @@ export function useClaveOperacion() {
 }
 
 export function useLecturaFinanciera<T>(leer: ((signal: AbortSignal) => Promise<T>) | null, clave?: string) {
-  const [estado, setEstado] = useState<{ data?: T; error?: string } | null>(null)
+  const [estado, setEstado] = useState<{
+    data?: T; error?: string; lector: typeof leer; clave?: string; version: number
+  } | null>(null)
   const [version, setVersion] = useState(0)
   useEffect(() => {
     if (!leer) return
     const controller = new AbortController()
     void leer(controller.signal).then((data) => {
-      if (!controller.signal.aborted) setEstado({ data })
+      if (!controller.signal.aborted) setEstado({ data, lector: leer, clave, version })
     }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setEstado((previo) => ({ ...previo, error: mensajeError(error) }))
+      if (!controller.signal.aborted) setEstado((previo) => ({ ...previo, error: mensajeError(error), lector: leer, clave, version }))
     })
     return () => controller.abort()
   }, [leer, version, clave])
-  return { data: estado?.data, error: estado?.error, recargar: () => setVersion((v) => v + 1) }
+  const consultando = leer !== null && (estado?.lector !== leer || estado?.version !== version || estado?.clave !== clave)
+  return { data: estado?.data, error: estado?.error, consultando, recargar: () => setVersion((v) => v + 1) }
 }

@@ -3,7 +3,8 @@ import { ApiError } from '../../infrastructure/http/client'
 import { clasificacionesProductos, comprobarCodigoProducto, guardarProducto, listarProductos, type Producto, type TipoControl } from '../../infrastructure/http/productos'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Card, CardHeader } from '../ui/Card'
+import { Badge } from '../ui/Card'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
@@ -17,36 +18,26 @@ const incompatibilidad = 'Elige un tipo de control compatible con la clasificaci
 const codigoDuplicado = 'Ya existe un producto con este código. Ingresa otro código.'
 
 export function ProductosPanel() {
-  const [buscar, setBuscar] = useState('')
-  const leer = useCallback((signal: AbortSignal) => listarProductos(buscar, signal), [buscar])
+  const leer = useCallback((signal: AbortSignal) => listarProductos('', signal), [])
   const lista = useLecturaFinanciera(leer)
   const [editor, setEditor] = useState<Producto | 'nuevo' | null>(null)
   const [mensaje, setMensaje] = useState('')
   return <section className="space-y-4">
     <PageHeader title="Productos" actions={<Button onClick={() => { setMensaje(''); setEditor('nuevo') }}>Nuevo producto</Button>} />
-    <Field label="Buscar por código" htmlFor="buscar-codigo-producto">
-      <input id="buscar-codigo-producto" type="search" className={controlFinanciero + ' w-full sm:w-72'}
-        maxLength={100} value={buscar} onChange={e => setBuscar(e.target.value)} />
-    </Field>
     <div role="status" aria-atomic="true">{mensaje}</div>
     {lista.error ? <ErrorState message="No pudimos cargar los productos." onRetry={lista.recargar} />
       : !lista.data ? <LoadingState label="Cargando productos…" />
-      : lista.data.length === 0 ? <EmptyState title={buscar.trim() ? 'No se encontraron productos con ese código.' : 'Todavía no hay productos.'} />
-      : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {lista.data.map(p => <Card key={p.id} className="min-w-0 [overflow-wrap:anywhere]">
-          <CardHeader title={p.nombre} />
-          <div className="space-y-3 p-4">
-            <dl className="space-y-2 text-sm">
-              <div><dt className="font-semibold">Código</dt><dd>{p.codigo}</dd></div>
-              <div><dt className="font-semibold">Clasificación fiscal</dt>
-                <dd>({p.tipoItemCodigo}) {p.tipoItemNombre}{!p.tipoItemActivo && ' · Inactiva'}</dd></div>
-              <div><dt className="font-semibold">Tipo de control de inventario</dt>
-                <dd>{p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</dd></div>
-            </dl>
-            <Button variant="secondary" size="sm" onClick={() => { setMensaje(''); setEditor(p) }}>Editar producto</Button>
-          </div>
-        </Card>)}
-      </div>}
+      : <ListadoLocal etiqueta="Productos" placeholder="Código o nombre"
+        encabezados={['Código', 'Producto', 'Clasificación fiscal', 'Control de inventario']}
+        filtro={{ etiqueta: 'Clasificación fiscal', opciones: Array.from(new Map(lista.data.map(p => [p.tipoItemCodigo, p.tipoItemNombre])),
+          ([valor, texto]) => ({ valor, texto })) }}
+        vacio={<EmptyState title="Todavía no hay productos." />}
+        filas={lista.data.map(p => ({
+          id: p.id, codigo: p.codigo, titulo: p.nombre, texto: `${p.codigo} ${p.nombre} ${p.tipoItemNombre}`, filtro: p.tipoItemCodigo,
+          datos: <>({p.tipoItemCodigo}) {p.tipoItemNombre}{!p.tipoItemActivo && ' · Inactiva'}</>,
+          estado: <Badge tone="neutral">{p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</Badge>,
+          acciones: <Button variant="secondary" size="sm" onClick={() => { setMensaje(''); setEditor(p) }}>Editar producto</Button>,
+        }))} />}
     {editor && <ProductoDialog producto={editor === 'nuevo' ? undefined : editor} cerrar={() => setEditor(null)}
       guardado={() => { setEditor(null); setMensaje('Producto guardado.'); lista.recargar() }} />}
   </section>

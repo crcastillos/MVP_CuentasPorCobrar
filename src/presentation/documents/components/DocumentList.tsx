@@ -86,26 +86,40 @@ export function DocumentList({
     )
   }
 
-  return (
+  const documentos = (enTabla = false) => items.map(item => <DteCard
+    key={item.id}
+    item={item}
+    registered={registered}
+    enTabla={enTabla}
+    selected={selectedId === item.id}
+    saving={savingId === item.id}
+    deleting={deletingId === item.id}
+    onSave={onSave ? () => onSave(item) : undefined}
+    onGuardarCliente={accionCliente?.(item)}
+    onSelect={() => onSelect(item)}
+    onSaldo={onSaldo ? trigger => onSaldo(item, trigger) : undefined}
+    onDelete={() => onDelete(item)}
+  />)
+  const contenido = (
     <>
-      <div className="max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto">
-        <ul className={registered ? 'space-y-3' : 'space-y-1.5'}>
-          {items.map((item) => (
-            <DteCard
-              key={item.id}
-              item={item}
-              registered={registered}
-              selected={selectedId === item.id}
-              saving={savingId === item.id}
-              deleting={deletingId === item.id}
-              onSave={onSave ? () => onSave(item) : undefined}
-              onGuardarCliente={accionCliente?.(item)}
-              onSelect={() => onSelect(item)}
-              onSaldo={onSaldo ? (trigger) => onSaldo(item, trigger) : undefined}
-              onDelete={() => onDelete(item)}
-            />
-          ))}
-        </ul>
+      {registered && <>
+        <p className="px-4 pt-3 text-sm text-slate" role="status">{total} {total === 1 ? 'resultado' : 'resultados'}</p>
+        <div className="hidden px-4 py-3 @[52rem]:block">
+          <table aria-label="DTE registrados" className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
+            <thead className="bg-surface-soft text-xs text-slate"><tr>
+              <th scope="col" className="w-[17%] p-3">Identificador</th>
+              <th scope="col" className="p-3">Cliente</th>
+              <th scope="col" className="w-[28%] p-3">Documento e importes</th>
+              <th scope="col" className="w-[15%] p-3">Estado</th>
+              <th scope="col" className="w-[20%] p-3">Acciones</th>
+            </tr></thead>
+            <tbody className="divide-y divide-line">{documentos(true)}</tbody>
+          </table>
+        </div>
+      </>}
+      <div className={registered ? 'p-4 @[52rem]:hidden' : 'max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto'}>
+        <ul aria-label={registered ? 'DTE registrados' : undefined}
+          className={registered ? 'grid grid-cols-1 gap-3' : 'space-y-1.5'}>{documentos()}</ul>
       </div>
 
       <Pagination
@@ -117,4 +131,5 @@ export function DocumentList({
       />
     </>
   )
+  return registered ? <div className="@container min-w-0">{contenido}</div> : contenido
 }

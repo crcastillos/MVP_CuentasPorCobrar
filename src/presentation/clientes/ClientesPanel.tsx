@@ -3,7 +3,8 @@ import { getMe } from '../../infrastructure/http/auth'
 import { cambiarEstadoCliente, listarClientes, type Cliente } from '../../infrastructure/http/clientes'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
-import { Badge, Card, CardHeader } from '../ui/Card'
+import { Badge } from '../ui/Card'
+import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
 import { PageHeader } from '../ui/Layout'
@@ -47,35 +48,34 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
   return <section className="space-y-4">
     <PageHeader title="Clientes" description="Consulta y administra las fichas de clientes."
       actions={<Button onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>} />
-    <Card className="px-4 py-3">
+    <div className="space-y-2">
       <FiltrosListadoFichas id="clientes" etiqueta="Buscar" placeholder="Nombre, identificación o NRC"
         buscar={buscar} estado={activo} alBuscar={valor => { setBuscar(valor); setPage(1) }}
         alFiltrar={valor => { setActivo(valor); setPage(1) }} />
-      {error || consulta.error ? <ErrorState message={error || consulta.error || ''} className="mt-3" /> : null}
-    </Card>
+      {error || consulta.error ? <ErrorState message={error || consulta.error || ''} className="mt-3"
+        onRetry={error ? undefined : consulta.recargar} /> : null}
+    </div>
     {!datos && !consulta.error ? <LoadingState label="Cargando clientes…" /> : null}
     {datos ? <>
-      {datos.items.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {datos.items.map((cliente) => <Card key={cliente.id} className="[&_h2]:break-words">
-          <CardHeader title={cliente.datos.nombre ?? ''} description={cliente.datos.nombreComercial ?? undefined}
-            action={<Badge tone={cliente.activo ? 'teal' : 'neutral'}>{cliente.activo ? 'Activo' : 'Inactivo'}</Badge>} />
-          <div className="space-y-2 p-4">
-            <p className="text-sm text-slate">Identificación {cliente.datos.numeroDocumento}{cliente.datos.nrc ? ` · NRC ${cliente.datos.nrc}` : ''}</p>
-            <div className="flex flex-wrap gap-2">
+      <ListadoRegistros etiqueta="Clientes" total={datos.total} actualizando={consulta.consultando}
+        encabezados={['Identificación', 'Cliente', 'Datos', 'Estado']}
+        filas={datos.items.map(cliente => ({
+          id: cliente.id, codigo: cliente.datos.numeroDocumento ?? '—', titulo: cliente.datos.nombre ?? '',
+          datos: [cliente.datos.nombreComercial, cliente.datos.nrc && `NRC ${cliente.datos.nrc}`].filter(Boolean).join(' · ') || '—',
+          estado: <Badge tone={cliente.activo ? 'teal' : 'neutral'}>{cliente.activo ? 'Activo' : 'Inactivo'}</Badge>,
+          acciones: <>
               <Button variant="secondary" size="sm" onClick={() => setEditor(cliente)}>Abrir ficha</Button>
               {admin ? <Button variant="secondary" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
                 {cliente.activo ? 'Desactivar' : 'Reactivar'}
               </Button> : null}
-            </div>
-          </div>
-        </Card>)}
-      </div> : (
+          </>,
+        }))} vacio={
         <EmptyState
           title={buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'}
           description={buscar || activo ? 'Ajusta la búsqueda o el filtro de estado.' : 'Crea el primer cliente para asociarlo a tus ventas.'}
           action={buscar || activo ? undefined : <Button size="sm" onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>}
         />
-      )}
+      } />
       <nav aria-label="Paginación inferior">{paginacion}</nav>
     </> : null}
     {editor ? <ClienteDialog key={editor === 'nuevo' ? 'nuevo' : editor.id} cliente={editor === 'nuevo' ? undefined : editor}

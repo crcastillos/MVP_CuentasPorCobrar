@@ -4,6 +4,9 @@ import {
   type BancoCobro, type CatalogosCobros,
 } from '../../infrastructure/http/cobros'
 import { Button } from '../ui/Button'
+import { Badge } from '../ui/Card'
+import { ListadoLocal } from '../ui/ListadoRegistros'
+import { filtroActivos } from '../ui/listadoOpciones'
 import { ErrorState, LoadingState } from '../ui/States'
 import { PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
@@ -195,32 +198,18 @@ function FormasPanel({ datos, ocupado, cambiar }: {
         <p className="text-[12px] font-semibold text-navy">{activas} de {formas.length} activas</p>
       </div>
 
-      <ul className="space-y-2">
-        {formas.map((forma) => {
+      <ListadoLocal etiqueta="Formas de pago" placeholder="Código o nombre" filtro={filtroActivos}
+        filas={formas.map(forma => {
           const Icono = iconoForma(forma.codigo)
-          return (
-            <li key={forma.id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white px-3 py-2.5">
-              <span aria-hidden="true"
-                className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${forma.activo ? 'bg-sky-soft text-sky-deep' : 'bg-mist text-slate'}`}>
-                <Icono className="h-4 w-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12.5px] font-medium leading-snug text-ink">{forma.codigo} · {forma.nombre}</p>
-                <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${forma.activo ? 'bg-teal-soft text-teal-deep' : 'bg-mist text-slate'}`}>
-                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${forma.activo ? 'bg-teal' : 'bg-slate-soft'}`} />
-                  {forma.activo ? 'Activa' : 'Inactiva'}
-                </span>
-              </div>
-              <Button size="sm" variant={forma.activo ? 'secondary' : 'info'} disabled={ocupado}
-                aria-label={`${forma.activo ? 'Desactivar' : 'Activar'} ${forma.nombre}`}
-                onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>
-                {forma.activo ? 'Desactivar' : 'Activar'}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
+          return {
+            id: forma.id, codigo: forma.codigo, titulo: <span className="inline-flex items-center gap-2"><Icono className="size-4 shrink-0" />{forma.nombre}</span>,
+            texto: forma.codigo + ' ' + forma.nombre, filtro: String(forma.activo),
+            estado: <Badge tone={forma.activo ? 'teal' : 'neutral'}>{forma.activo ? 'Activa' : 'Inactiva'}</Badge>,
+            acciones: <Button size="sm" variant={forma.activo ? 'secondary' : 'info'} disabled={ocupado}
+              aria-label={(forma.activo ? 'Desactivar ' : 'Activar ') + forma.nombre}
+              onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>{forma.activo ? 'Desactivar' : 'Activar'}</Button>,
+          }
+        })} />
     </div>
   )
 }
@@ -233,66 +222,22 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
   guardado: () => void
   borrar: (banco: BancoCobro) => Promise<void>
 }) {
-  const bancos = datos.bancos
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-slate">
-          {bancos.length} {bancos.length === 1 ? 'institución' : 'instituciones'} en el catálogo
-        </p>
-        <Button size="sm" onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>
-          Agregar institución
-        </Button>
-      </div>
-
-      {editor?.tipo === 'nuevo' ? (
-        <FormBanco onGuardado={guardado} onCancelar={() => setEditor(null)} />
-      ) : null}
-
-      {bancos.length === 0 ? (
-        <p className="text-sm text-slate">Todavía no hay instituciones disponibles.</p>
-      ) : (
-        <ul className="space-y-2">
-          {bancos.map((banco) => (
-            editor?.tipo === 'editar' && editor.banco.id === banco.id ? (
-              <li key={banco.id}>
-                <FormBanco banco={banco} onGuardado={guardado} onCancelar={() => setEditor(null)} />
-              </li>
-            ) : (
-              <li key={banco.id}
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white px-3 py-2.5">
-                <span aria-hidden="true"
-                  className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${banco.activo ? 'bg-sky-soft text-sky-deep' : 'bg-mist text-slate'}`}>
-                  <BankIcon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] font-medium leading-snug text-ink">{banco.nombre}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${banco.activo ? 'bg-teal-soft text-teal-deep' : 'bg-mist text-slate'}`}>
-                      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${banco.activo ? 'bg-teal' : 'bg-slate-soft'}`} />
-                      {banco.activo ? 'Activa' : 'Inactiva'}
-                    </span>
-                    {banco.enUso ? (
-                      <span className="inline-flex items-center rounded-full bg-sky-soft px-2 py-0.5 text-xs font-semibold text-sky-deep">
-                        En uso: no se puede eliminar
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex gap-1.5">
-                  <Button size="sm" variant="secondary" onClick={() => setEditor({ tipo: 'editar', banco })}>Editar</Button>
-                  {!banco.enUso ? (
-                    <Button size="sm" variant="danger" disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar</Button>
-                  ) : null}
-                </div>
-              </li>
-            )
-          ))}
-        </ul>
-      )}
-    </div>
-  )
+  const editado = editor?.tipo === 'editar' ? editor.banco : undefined
+  return <div className="space-y-3">
+    <Button size="sm" onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>Agregar institución</Button>
+    {editor && <FormBanco key={editado?.id ?? 'nuevo'} banco={editado} onGuardado={guardado} onCancelar={() => setEditor(null)} />}
+    <ListadoLocal etiqueta="Instituciones bancarias" placeholder="Nombre de la institución" filtro={filtroActivos}
+      filas={datos.bancos.map(banco => ({
+        id: banco.id, codigo: banco.id, titulo: <span className="inline-flex items-center gap-2"><BankIcon className="size-4 shrink-0" />{banco.nombre}</span>,
+        texto: banco.nombre, filtro: String(banco.activo),
+        datos: banco.enUso ? 'En uso: no se puede eliminar' : undefined,
+        estado: <Badge tone={banco.activo ? 'teal' : 'neutral'}>{banco.activo ? 'Activa' : 'Inactiva'}</Badge>,
+        acciones: <>
+          <Button size="sm" variant="secondary" onClick={() => setEditor({ tipo: 'editar', banco })}>Editar</Button>
+          {!banco.enUso && <Button size="sm" variant="danger" disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar</Button>}
+        </>,
+      }))} />
+  </div>
 }
 
 function FormBanco({ banco, onGuardado, onCancelar }: {

@@ -3,7 +3,9 @@ import { ApiError } from '../../infrastructure/http/client'
 import { estadoUbicacion, guardarUbicacion, listarBodegas, listarEstantes, type Bodega, type Estante } from '../../infrastructure/http/bodegas'
 import { confirmarCambio, controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge, Card, CardHeader } from '../ui/Card'
+import { Badge } from '../ui/Card'
+import { ListadoLocal } from '../ui/ListadoRegistros'
+import { filtroActivos } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
@@ -71,24 +73,21 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {consulta.error ? <ErrorState message={`No pudimos cargar los datos de ${plural}.`} onRetry={consulta.recargar} />
       : !consulta.data ? <LoadingState label={`Cargando ${plural}…`} />
-      : consulta.data.length === 0 ? <EmptyState title={`Todavía no hay ${plural}.`} />
-      : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {consulta.data.map(item => <Card key={item.id} className="min-w-0 [overflow-wrap:anywhere]">
-          <CardHeader title={item.nombre || item.codigo} description={item.nombre ? item.codigo : undefined}
-            action={<Badge tone={item.activo ? 'teal' : 'neutral'}>{bodega
+      : <ListadoLocal etiqueta={bodega ? 'Estantes' : 'Bodegas'} placeholder="Código o nombre" filtro={filtroActivos}
+        encabezados={['Código', 'Nombre', 'Disponibilidad', 'Estado']} vacio={<EmptyState title={`Todavía no hay ${plural}.`} />}
+        filas={consulta.data.map(item => ({
+          id: item.id, codigo: item.codigo, titulo: item.nombre || item.codigo, texto: `${item.codigo} ${item.nombre ?? ''}`,
+          filtro: String(item.activo), estado: <Badge tone={item.activo ? 'teal' : 'neutral'}>{bodega
               ? item.activo ? 'Activo' : 'Inactivo'
-              : item.activo ? 'Activa' : 'Inactiva'}</Badge>} />
-          <div className="space-y-2 p-4">
-            {'operativo' in item && item.activo && !item.operativo && <p className="text-sm">Estante no disponible porque la bodega está inactiva.</p>}
-            <div className="flex flex-wrap gap-2">
+              : item.activo ? 'Activa' : 'Inactiva'}</Badge>,
+          datos: 'operativo' in item && item.activo && !item.operativo ? 'Estante no disponible porque la bodega está inactiva.' : undefined,
+          acciones: <>
               {abrir && <Button variant="secondary" size="sm" onClick={() => abrir(item.id)}>Ver estantes</Button>}
               <Button variant="secondary" size="sm" onClick={() => setEditor(item)}>{`Editar ${tipo}`}</Button>
               <Button variant="secondary" size="sm" disabled={ocupado || (!item.activo && bodega?.activo === false)}
                 onClick={() => void estado(item)}>{item.activo ? 'Desactivar' : 'Reactivar'}</Button>
-            </div>
-          </div>
-        </Card>)}
-      </div>}
+          </>,
+        }))} />}
     {editor && <UbicacionDialog item={editor === 'nuevo' ? undefined : editor} bodega={bodega}
       cerrar={() => setEditor(null)} guardado={() => {
         setEditor(null)

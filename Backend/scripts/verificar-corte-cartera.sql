@@ -44,7 +44,7 @@ control AS (
         AND saliente.administracion_empresas_innovasal IS NULL
         AND operador.administracion_empresas_innovasal IS TRUE AND NOT operador.reservada_para_empresa
         AND NOT EXISTS (SELECT 1 FROM pertenencias_empresa b WHERE b.usuario_id IN (p.entrante, p.operador))
-        AND (SELECT array_agg(b.usuario_id) FROM pertenencias_empresa b WHERE b.empresa_id = e.id)
+        AND (SELECT array_agg(b.usuario_id) FROM pertenencias_empresa b WHERE b.empresa_id = e.id AND NOT b.solo_revision_presupuestos)
             = ARRAY[p.saliente]
         AND NOT EXISTS (SELECT 1 FROM documentos x WHERE x.empresa_id = e.id)
         AND NOT EXISTS (SELECT 1 FROM clientes x WHERE x.empresa_id = e.id)

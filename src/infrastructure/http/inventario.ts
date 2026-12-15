@@ -45,3 +45,18 @@ export const detalleExistencias = (productoId: number, estanteId: number, signal
   apiFetch<DetalleIngreso[]>(`${raiz}/existencias/detalle?productoId=${productoId}&estanteId=${estanteId}`, {}, signal)
 export const consultarIngreso = (id: number, signal: AbortSignal) =>
   apiFetch<IngresoRegistrado>(raiz + '/ingresos/' + id, {}, signal)
+
+type OpcionKardex = { id: number; codigo: string; nombre: string | null }
+export type FiltroKardex = { productoId: string; bodegaId: string; estanteId: string; desde: string; hasta: string }
+type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & { cantidad: string; saldo: string }
+export const filtrosKardex = (signal: AbortSignal) =>
+  apiFetch<{ productos: OpcionKardex[]; bodegas: OpcionKardex[]; estantes: (OpcionKardex & { bodegaId: number })[] }>(
+    raiz + '/kardex/filtros', {}, signal)
+
+export function consultarKardex(filtro: FiltroKardex, despuesDe: number | undefined, signal: AbortSignal, porPagina?: number) {
+  const parametros = new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor))
+  if (despuesDe !== undefined) parametros.set('despuesDe', String(despuesDe))
+  if (porPagina !== undefined) parametros.set('porPagina', String(porPagina))
+  return apiFetch<{ saldoInicial: string; saldoCierre: string; movimientos: MovimientoKardex[]; siguiente: number | null; total: number }>(
+    raiz + '/kardex?' + parametros, {}, signal)
+}

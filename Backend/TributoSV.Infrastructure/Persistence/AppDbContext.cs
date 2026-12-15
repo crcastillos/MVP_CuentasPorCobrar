@@ -50,6 +50,9 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<Proveedor> Proveedores { get; set; } = null!;
     public DbSet<Compra> Compras { get; set; } = null!;
     public DbSet<Producto> Productos { get; set; } = null!;
+    public DbSet<Presupuesto> Presupuestos { get; set; } = null!;
+    public DbSet<EventoPresupuesto> EventosPresupuesto { get; set; } = null!;
+    public DbSet<LineaPresupuesto> LineasPresupuesto { get; set; } = null!;
     public DbSet<Bodega> Bodegas { get; set; } = null!;
     public DbSet<Estante> Estantes { get; set; } = null!;
     public DbSet<IngresoInventario> IngresosInventario { get; set; } = null!;
@@ -76,6 +79,16 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
 
     public Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted)
         => Database.BeginTransactionAsync(aislamiento, ct);
+
+    public async Task<long?> ReservarNumeroPresupuestoAsync(long empresaId, CancellationToken ct)
+    {
+        var numeros = await Database.SqlQuery<long?>($"""
+            UPDATE presupuesto_series SET siguiente_numero = siguiente_numero + 1
+            WHERE empresa_id = {empresaId}
+            RETURNING siguiente_numero - 1 AS "Value"
+            """).ToListAsync(ct);
+        return numeros.SingleOrDefault();
+    }
 
     public async Task<Bodega?> BloquearBodegaAsync(long empresa, long id, CancellationToken ct) =>
         (await Bodegas.FromSqlInterpolated($"SELECT * FROM bodegas WHERE empresa_id = {empresa} AND id = {id} FOR UPDATE")

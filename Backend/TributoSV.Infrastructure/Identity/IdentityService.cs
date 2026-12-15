@@ -63,6 +63,14 @@ public class IdentityService : IIdentityService
             throw new UnauthorizedAccessException("Código inválido o expirado.");
         }
 
+        if (!user.EmailConfirmed && user.ReservadaParaEmpresa && await _db.PertenenciasEmpresa.AnyAsync(
+            p => p.UsuarioId == user.Id && p.SoloRevisionPresupuestos && p.PuedeDecidirPresupuestos, cancellationToken))
+        {
+            var prueba = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            if (!(await _userManager.ConfirmEmailAsync(user, prueba)).Succeeded)
+                throw new UnauthorizedAccessException("No pudimos confirmar el acceso. Solicita otro código.");
+        }
+
         return await IssueTokensAsync(user, cancellationToken);
     }
 

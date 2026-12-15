@@ -30,7 +30,7 @@ export function Pagination({
         de <span className="font-medium text-navy">{total}</span>
       </p>
 
-      <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         <PageBtn disabled={page <= 1} onClick={() => onPageChange(page - 1)} ariaLabel="Página anterior">
           ‹
         </PageBtn>

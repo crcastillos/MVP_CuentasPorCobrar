@@ -4,7 +4,8 @@ import { consultarCatalogosFiscales, crearEmpresa, listarEmpresas, previsualizar
 import { ApiError } from '../../infrastructure/http/client'
 import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
+import { Badge } from '../ui/Card'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
@@ -61,50 +62,32 @@ export function EmpresasPanel() {
       {error && <ErrorState message={error} />}
       {consulta.error
         ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
-        : <Card>
-          {consulta.data === undefined ? <div className="p-4"><LoadingState label="Cargando empresas…" /></div>
-            : consulta.data.length === 0 ? <div className="p-4"><EmptyState title="Aún no hay empresas registradas." /></div>
-            : <div className="overflow-x-auto">
-              <table aria-label="Empresas registradas" className="w-full text-left text-sm">
-                <thead className="bg-surface-alt text-xs text-slate">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Nombre legal</th>
-                    <th scope="col" className="px-4 py-3 font-medium">NIT</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Fecha de alta</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Administración actual</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line text-ink">
-                  {consulta.data.map((empresa) => (
-                    <tr key={empresa.id}>
-                      <td className="px-4 py-3 font-medium">{empresa.razonSocial}</td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">{empresa.nit ?? '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
-                          timeZone: 'America/El_Salvador',
-                        })}</time>
-                      </td>
-                      <td className="px-4 py-3">
-                        {empresa.administradoresActuales?.length
-                          ? empresa.administradoresActuales.map(correo => <p className="break-all" key={correo}>{correo}</p>)
-                          : <p>Sin administrador asignado</p>}
-                        {empresa.invitacion ? <>
-                          <p>{estadosInvitacion[empresa.invitacion.estado]}</p>
-                          <p className="break-all text-xs text-slate">Destinatario de la invitación: {empresa.invitacion.email}</p>
-                          {empresa.invitacion.estado !== 'aceptada' && (
-                            <Button size="sm" variant="secondary" className="mt-2"
-                              disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
-                              {reenviando === empresa.id ? 'Reenviando…' : 'Reenviar invitación'}
-                            </Button>
-                          )}
-                        </> : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>}
-        </Card>}
+        : consulta.data === undefined ? <LoadingState label="Cargando empresas…" />
+        : <ListadoLocal etiqueta="Empresas registradas" placeholder="NIT, nombre o correo"
+          encabezados={['NIT', 'Nombre legal', 'Alta y administración actual', 'Invitación']}
+          filtro={{ etiqueta: 'Invitación', opciones: Object.entries(estadosInvitacion).map(([valor, texto]) => ({ valor, texto })) }}
+          vacio={<EmptyState title="Aún no hay empresas registradas." />}
+          filas={consulta.data.map(empresa => ({
+            id: empresa.id, codigo: empresa.nit ?? '—', titulo: empresa.razonSocial,
+            texto: [empresa.nit, empresa.razonSocial, ...(empresa.administradoresActuales ?? []), empresa.invitacion?.email].join(' '),
+            filtro: empresa.invitacion?.estado,
+            estado: empresa.invitacion && <Badge tone={empresa.invitacion.estado === 'aceptada' ? 'teal' : 'neutral'}>
+              {estadosInvitacion[empresa.invitacion.estado]}</Badge>,
+            datos: <>
+              <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
+                timeZone: 'America/El_Salvador',
+              })}</time>
+              {empresa.administradoresActuales?.length
+                ? empresa.administradoresActuales.map(correo => <p key={correo}>{correo}</p>)
+                : <p>Sin administrador asignado</p>}
+              {empresa.invitacion && <p className="text-xs text-slate">Destinatario de la invitación: {empresa.invitacion.email}</p>}
+            </>,
+            acciones: empresa.invitacion && empresa.invitacion.estado !== 'aceptada' ? (
+              <Button size="sm" variant="secondary" disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
+                {reenviando === empresa.id ? 'Reenviando…' : 'Reenviar invitación'}
+              </Button>
+            ) : undefined,
+          }))} />}
       {alta && <AltaEmpresa cerrar={() => setAlta(false)} guardada={(razonSocial, invitacion) => {
         setAlta(false)
         setMensaje(invitacion ? `Se registró ${razonSocial}. ${estadosInvitacion[invitacion.estado]}.`

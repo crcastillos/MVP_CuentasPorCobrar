@@ -1,15 +1,17 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode, type Ref } from 'react'
 import { AlertIcon, CheckIcon, ChevronRightIcon, InfoIcon } from './Icons'
 
 /** Encabezado de página: título, contexto breve y acciones. */
 export function PageHeader({
   eyebrow,
   title,
+  titleRef,
   description,
   actions,
 }: {
   eyebrow?: string
   title: string
+  titleRef?: Ref<HTMLHeadingElement>
   description?: string
   actions?: ReactNode
 }) {
@@ -19,7 +21,8 @@ export function PageHeader({
         {eyebrow ? (
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-link">{eyebrow}</p>
         ) : null}
-        <h1 className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy sm:text-[23px]">
+        <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined}
+          className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy sm:text-[23px]">
           {title}
         </h1>
         {description ? (

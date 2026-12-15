@@ -4,7 +4,7 @@ import { useSessionManager } from '../presentation/auth/useSessionManager'
 import { AppHeader } from '../presentation/layout/AppHeader'
 import { ProfileModal } from '../presentation/auth/ProfileModal'
 import { AppFooter } from '../presentation/layout/AppFooter'
-import { MainMenu } from '../presentation/layout/MainMenu'
+import { AtajosModulo, MainMenu, MenuBodega, MenuCompras, MenuVentas } from '../presentation/layout/MainMenu'
 import { ChevronLeftIcon, SpinnerIcon } from '../presentation/ui/Icons'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
@@ -23,9 +23,24 @@ const ComprasPanel = lazy(() => import('../presentation/compras/ComprasPanel').t
 const ProductosPanel = lazy(() => import('../presentation/productos/ProductosPanel').then(m => ({ default: m.ProductosPanel })))
 const BodegasPanel = lazy(() => import('../presentation/bodegas/BodegasPanel').then(m => ({ default: m.BodegasPanel })))
 const InventarioPanel = lazy(() => import('../presentation/inventario/InventarioPanel').then(m => ({ default: m.InventarioPanel })))
+const KardexPanel = lazy(() => import('../presentation/inventario/KardexPanel').then(m => ({ default: m.KardexPanel })))
+const PresupuestosPanel = lazy(() => import('../presentation/presupuestos/PresupuestosPanel').then(m => ({ default: m.PresupuestosPanel })))
 
-type Vista = 'inicio' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'proveedores' | 'compras' | 'productos' | 'bodegas' | 'inventario'
+type Vista = 'inicio' | 'ventas' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
+  | 'compras' | 'proveedores' | 'registroCompras' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex'
 type PestanaCobros = 'leer' | 'registrados' | 'reportes'
+
+const grupoPadre: Partial<Record<Vista, { vista: Vista; titulo: string }>> = {
+  clientes: { vista: 'ventas', titulo: 'Ventas' },
+  presupuestos: { vista: 'ventas', titulo: 'Ventas' },
+  proveedores: { vista: 'compras', titulo: 'Compras' },
+  registroCompras: { vista: 'compras', titulo: 'Compras' },
+  productos: { vista: 'bodega', titulo: 'Bodega' },
+  bodegas: { vista: 'bodega', titulo: 'Bodega' },
+  inventario: { vista: 'bodega', titulo: 'Bodega' },
+  ingresos: { vista: 'bodega', titulo: 'Bodega' },
+  kardex: { vista: 'bodega', titulo: 'Bodega' },
+}
 
 export default function App() {
   const { email, booting } = useAuth()
@@ -49,10 +64,13 @@ function AppShell({ email }: { email: string }) {
   const [pestana, setPestana] = useState<PestanaCobros>('leer')
   const [profileOpen, setProfileOpen] = useState(false)
   const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
-  const puedeAbrir = vista === 'empresas' ? acceso?.administracionInnovasal
+  const grupo = acceso?.soloRevisionPresupuestos ? undefined : grupoPadre[vista]
+  const puedeAbrir = acceso?.soloRevisionPresupuestos ? vista === 'presupuestos' && acceso.presupuestos
+    : vista === 'empresas' ? acceso?.administracionInnovasal
     : vista === 'configuraciones' ? acceso?.configuraciones
-    : vista === 'proveedores' || vista === 'compras' || vista === 'productos' || vista === 'bodegas' || vista === 'inventario' ? Boolean(acceso?.empresa)
-    : vista === 'cobros' || vista === 'clientes' ? acceso?.legado || acceso?.carteraEmpresa
+    : vista === 'presupuestos' ? Boolean(acceso?.empresa && acceso.carteraEmpresa)
+    : vista === 'compras' || vista === 'bodega' || grupo?.vista === 'compras' || grupo?.vista === 'bodega' ? Boolean(acceso?.empresa)
+    : vista === 'cobros' || vista === 'ventas' || grupo?.vista === 'ventas' ? acceso?.legado || acceso?.carteraEmpresa
     : true
   const vistaActual = puedeAbrir ? vista : 'inicio'
 
@@ -67,7 +85,7 @@ function AppShell({ email }: { email: string }) {
   }
 
   return (
-    <div className="app-backdrop flex min-h-screen flex-col">
+    <div className={`flex min-h-screen flex-col ${vistaActual === 'presupuestos' ? 'bg-[#FAFAF9]' : 'app-backdrop'}`}>
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
       {!acceso || error ? (
@@ -81,11 +99,11 @@ function AppShell({ email }: { email: string }) {
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-8">
             <button
               type="button"
-              onClick={volverAlMenu}
+              onClick={grupo ? () => setVista(grupo.vista) : volverAlMenu}
               className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-slate transition-colors hover:bg-navy/5 hover:text-navy"
             >
               <ChevronLeftIcon className="h-4 w-4" />
-              Volver al menú principal
+              {grupo ? `Volver a ${grupo.titulo}` : 'Volver al menú principal'}
             </button>
           </div>
 
@@ -106,18 +124,27 @@ function AppShell({ email }: { email: string }) {
           ) : null}
 
           <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
+            {grupo && <AtajosModulo grupo={grupo.vista} actual={vistaActual} acceso={acceso} onSelect={setVista} />}
+            {vistaActual === 'ventas' && <MenuVentas abrirClientes={() => setVista('clientes')}
+              abrirPresupuestos={acceso.empresa && acceso.carteraEmpresa ? () => setVista('presupuestos') : undefined} />}
+            {vistaActual === 'compras' && <MenuCompras onSelect={setVista} />}
+            {vistaActual === 'bodega' && <MenuBodega onSelect={setVista} />}
             <Suspense fallback={<LoadingState label="Cargando módulo…" />}>
               {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
               {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
               {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
               {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
               {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
+              {vistaActual === 'presupuestos' && <PresupuestosPanel soloRevision={acceso.soloRevisionPresupuestos} />}
               {vistaActual === 'empresas' && <EmpresasPanel />}
               {vistaActual === 'proveedores' && <ProveedoresPanel />}
-              {vistaActual === 'compras' && <ComprasPanel />}
+              {vistaActual === 'registroCompras' && <ComprasPanel />}
               {vistaActual === 'productos' && <ProductosPanel />}
               {vistaActual === 'bodegas' && <BodegasPanel />}
-              {vistaActual === 'inventario' && <InventarioPanel />}
+              {(vistaActual === 'inventario' || vistaActual === 'ingresos') &&
+                <InventarioPanel vista={vistaActual === 'ingresos' ? 'ingreso' : 'existencias'}
+                  cambiarVista={siguiente => setVista(siguiente === 'ingreso' ? 'ingresos' : 'inventario')} />}
+              {vistaActual === 'kardex' && <KardexPanel />}
             </Suspense>
           </main>
         </>

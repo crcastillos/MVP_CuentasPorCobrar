@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { horaCapturada } from '../../domain/payments/fechaCobro'
 import {
   anularCobro, corregirRetencion, listarAuditoria, listarCobros, listarNotas, mutarNota, notaCredito,
@@ -7,9 +7,11 @@ import {
 } from '../../infrastructure/http/cobros'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
-import { ErrorState, LoadingState } from '../ui/States'
+import { Badge, Card } from '../ui/Card'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { KpiStrip } from '../ui/Layout'
+import { BarraListado, ListadoRegistros } from '../ui/ListadoRegistros'
+import { campoListado } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { CobroDialog } from './CobroDialog'
@@ -57,9 +59,12 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
   const [tab, setTab] = useState<Tab | null>(soloConsulta ? 'cobros' : null)
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(10)
-  const leerCobros = useCallback((signal: AbortSignal) => listarCobros(id, page, size, signal), [id, page, size])
-  const leerNotas = useCallback((signal: AbortSignal) => listarNotas(id, page, size, signal), [id, page, size])
-  const leerAuditoria = useCallback((signal: AbortSignal) => listarAuditoria(id, page, size, signal), [id, page, size])
+  const [buscar, setBuscar] = useState('')
+  const [estado, setEstado] = useState('')
+  const filtroId = useId()
+  const leerCobros = useCallback((signal: AbortSignal) => listarCobros(id, page, size, signal, { buscar, estado }), [id, page, size, buscar, estado])
+  const leerNotas = useCallback((signal: AbortSignal) => listarNotas(id, page, size, signal, { buscar, estado }), [id, page, size, buscar, estado])
+  const leerAuditoria = useCallback((signal: AbortSignal) => listarAuditoria(id, page, size, signal, { buscar, estado }), [id, page, size, buscar, estado])
   const cobros = useLecturaFinanciera(tab === 'cobros' ? leerCobros : null)
   const notas = useLecturaFinanciera(tab === 'notas' ? leerNotas : null)
   const auditoria = useLecturaFinanciera(tab === 'auditoria' ? leerAuditoria : null)
@@ -71,6 +76,8 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
 
   function seleccionar(pestana: Tab) {
     setPage(1)
+    setBuscar('')
+    setEstado('')
     setTab(tab === pestana ? null : pestana)
   }
 
@@ -183,69 +190,72 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
         <Button size="sm" variant={tab === 'auditoria' ? 'info' : 'ghost'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
       </div>
       {resumen.error ? <Lectura mensaje={resumen.error} reintentar={resumen.recargar} /> : null}
-      {tab === 'cobros' ? <div className="space-y-2">
-        {cobros.data ? (
-          <>
-            {cobros.data.items.length === 0 ? <p className="text-sm text-slate">Todavía no hay cobros registrados.</p> : null}
-            {cobros.data.items.map((cobro) => (
-              <div key={cobro.id} className="flex flex-wrap justify-between gap-2 rounded-lg border border-line p-3">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-semibold text-ink">{monto(cobro.importe, moneda)} · {cobro.formaNombre}</p>
-                  <p className="break-words text-xs text-slate">{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
-                    {cobro.institucionBancaria ? ` · ${cobro.institucionBancaria}` : ''}
-                    {cobro.cuentaOrigen ? ` · Cuenta origen ${cobro.cuentaOrigen}` : ''}
-                    {cobro.referencia ? ` · Referencia ${cobro.referencia}` : ''}
-                    {cobro.otroMedio ? ` · ${cobro.otroMedio}` : ''}</p>
-                  {cobro.comentario ? <p className="break-words text-xs text-slate">{cobro.comentario}</p> : null}
-                  {cobro.anuladoEn ? <p className="break-words text-xs text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p> : null}
-                </div>
-                {soloConsulta || cobro.anuladoEn ? null : <div className="flex gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => setEditor(cobro)}>Editar</Button>
-                  <Button size="sm" variant="danger" disabled={anulando} onClick={() => void anular(cobro, info)}>Anular</Button>
-                </div>}
-              </div>
-            ))}
-            {cobros.data.total > 0 ? pagina(cobros.data) : null}
-          </>
-        ) : <Lectura mensaje={cobros.error} reintentar={cobros.recargar} />}
-      </div> : null}
-      {tab === 'notas' ? <div className="space-y-2">
-        {notas.data ? (
-          <>
-            {notas.data.items.length === 0 ? <p className="text-sm text-slate">No hay notas vinculadas a este CCF.</p> : null}
-            {notas.data.items.map((nota) => (
-              <div key={nota.notaId} className="flex flex-wrap justify-between gap-2 rounded-lg border border-line p-3">
-                <div className="min-w-0">
-                  <p className="break-all text-sm font-semibold text-ink">{nota.numeroControl}</p>
-                  <p className="text-xs text-slate">{monto(nota.importe, moneda)} · {estadosNota[nota.estado]}</p>
-                  {nota.motivo ? <p className="text-xs text-slate">{nota.motivo}</p> : null}
-                </div>
-                {!soloConsulta ? <Button size="sm" variant="secondary" onClick={() => setNotaAbierta(nota.notaId)}>Ver nota</Button> : null}
-              </div>
-            ))}
-            {notas.data.total > 0 ? pagina(notas.data) : null}
-          </>
-        ) : <Lectura mensaje={notas.error} reintentar={notas.recargar} />}
-      </div> : null}
-      {tab === 'auditoria' ? <div className="space-y-2">
-        {auditoria.data ? (
-          <>
-            {auditoria.data.items.length === 0 ? <p className="text-sm text-slate">Todavía no hay cambios financieros.</p> : null}
-            {auditoria.data.items.map((cambio) => (
-              <details key={cambio.revision} className="rounded-lg border border-line p-3 text-sm">
-                <summary className="cursor-pointer font-semibold text-ink">{operaciones[cambio.operacion] ?? cambio.operacion}</summary>
-                <p className="mt-2 break-words text-xs text-slate">{new Date(cambio.fechaUtc).toLocaleString()} · {cambio.usuarioId}</p>
-                {cambio.motivo ? <p className="mt-1 text-xs text-slate">{cambio.motivo}</p> : null}
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <AuditoriaValor titulo="Antes" valor={cambio.antes} />
-                  <AuditoriaValor titulo="Después" valor={cambio.despues} />
-                </div>
+      {tab && <BarraListado buscar={buscar} alBuscar={valor => { setBuscar(valor); setPage(1) }}
+        maxLength={150} activo={Boolean(estado)}
+        placeholder={tab === 'cobros' ? 'Forma, banco, referencia o comentario'
+          : tab === 'notas' ? 'Número de control o código de generación' : 'Usuario o motivo'}
+        limpiar={() => { setBuscar(''); setEstado(''); setPage(1) }}
+        filtros={<Field htmlFor={filtroId} label={tab === 'auditoria' ? 'Acción' : 'Estado'}>
+          <select id={filtroId} className={campoListado + ' sm:max-w-xs'} value={estado}
+            onChange={e => { setEstado(e.target.value); setPage(1) }}>
+            <option value="">Todos</option>
+            {Object.entries(tab === 'cobros' ? { vigente: 'Vigente', anulado: 'Anulado' }
+              : tab === 'notas' ? estadosNota : operaciones).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
+          </select>
+        </Field>} />}
+      {tab === 'cobros' && (cobros.data ? <>
+        <ListadoRegistros etiqueta="Cobros" total={cobros.data.total} actualizando={cobros.consultando}
+          encabezados={['Identificador', 'Forma e importe', 'Datos del cobro', 'Estado']}
+          vacio={<EmptyState title={buscar || estado ? 'No encontramos cobros con esos filtros.' : 'Todavía no hay cobros registrados.'} />}
+          filas={cobros.data.items.map(cobro => ({
+            id: cobro.id, codigo: cobro.id, titulo: monto(cobro.importe, moneda) + ' · ' + cobro.formaNombre,
+            estado: <Badge tone={cobro.anuladoEn ? 'neutral' : 'teal'}>{cobro.anuladoEn ? 'Anulado' : 'Vigente'}</Badge>,
+            datos: <>
+              <p>{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
+                {cobro.institucionBancaria && ' · ' + cobro.institucionBancaria}
+                {cobro.cuentaOrigen && ' · Cuenta origen ' + cobro.cuentaOrigen}
+                {cobro.referencia && ' · Referencia ' + cobro.referencia}
+                {cobro.otroMedio && ' · ' + cobro.otroMedio}</p>
+              {cobro.comentario && <p>{cobro.comentario}</p>}
+              {cobro.anuladoEn && <p className="text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p>}
+            </>,
+            acciones: soloConsulta || cobro.anuladoEn ? undefined : <>
+              <Button size="sm" variant="secondary" onClick={() => setEditor(cobro)}>Editar</Button>
+              <Button size="sm" variant="danger" disabled={anulando} onClick={() => void anular(cobro, info)}>Anular</Button>
+            </>,
+          }))} />
+        {cobros.data.total > 0 && pagina(cobros.data)}
+      </> : <Lectura mensaje={cobros.error} reintentar={cobros.recargar} />)}
+      {tab === 'notas' && (notas.data ? <>
+        <ListadoRegistros etiqueta="Notas de crédito" total={notas.data.total} actualizando={notas.consultando}
+          encabezados={['Número de control', 'Importe', 'Motivo', 'Estado']}
+          vacio={<EmptyState title={buscar || estado ? 'No encontramos notas con esos filtros.' : 'No hay notas vinculadas a este CCF.'} />}
+          filas={notas.data.items.map(nota => ({
+            id: nota.notaId, codigo: nota.numeroControl, titulo: monto(nota.importe, moneda),
+            datos: nota.motivo, estado: <Badge tone="neutral">{estadosNota[nota.estado]}</Badge>,
+            acciones: soloConsulta ? undefined : <Button size="sm" variant="secondary" onClick={() => setNotaAbierta(nota.notaId)}>Ver nota</Button>,
+          }))} />
+        {notas.data.total > 0 && pagina(notas.data)}
+      </> : <Lectura mensaje={notas.error} reintentar={notas.recargar} />)}
+      {tab === 'auditoria' && (auditoria.data ? <>
+        <ListadoRegistros etiqueta="Auditoría financiera" total={auditoria.data.total} actualizando={auditoria.consultando}
+          encabezados={['Fecha', 'Acción', 'Usuario y cambios', 'Estado']}
+          vacio={<EmptyState title={buscar || estado ? 'No encontramos cambios con esos filtros.' : 'Todavía no hay cambios financieros.'} />}
+          filas={auditoria.data.items.map(cambio => ({
+            id: cambio.revision, codigo: new Date(cambio.fechaUtc).toLocaleString(),
+            titulo: operaciones[cambio.operacion] ?? cambio.operacion,
+            datos: <>
+              <p>{cambio.usuarioId}</p>
+              {cambio.motivo && <p>{cambio.motivo}</p>}
+              <details className="mt-1">
+                <summary className="cursor-pointer font-semibold text-ink">Ver cambios</summary>
+                <AuditoriaValor titulo="Antes" valor={cambio.antes} />
+                <AuditoriaValor titulo="Después" valor={cambio.despues} />
               </details>
-            ))}
-            {auditoria.data.total > 0 ? pagina(auditoria.data) : null}
-          </>
-        ) : <Lectura mensaje={auditoria.error} reintentar={auditoria.recargar} />}
-      </div> : null}
+            </>,
+          }))} />
+        {auditoria.data.total > 0 && pagina(auditoria.data)}
+      </> : <Lectura mensaje={auditoria.error} reintentar={auditoria.recargar} />)}
       {editor ? <CobroDialog resumen={info} cobro={editor === 'nuevo' ? undefined : editor}
         cerrar={() => setEditor(null)} alGuardar={guardado} actualizar={recargar} /> : null}
       {modoRetencion ? <RetencionDialog resumen={info} modo={modoRetencion} cerrar={() => setModoRetencion(null)}

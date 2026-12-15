@@ -85,7 +85,7 @@ export function ComprasPanel() {
   }
 
   return <section className="space-y-4">
-    <PageHeader title="Compras" />
+    <PageHeader title="Registro de compras" />
     <Card className="space-y-4 p-4">
       {compra ? <Resumen compra={compra} /> : revision ? <Resumen compra={revision} /> : <Field label="Archivo JSON de compra" htmlFor="archivo-compra">
         <input id="archivo-compra" type="file" accept=".json,application/json" disabled={ocupado} className="max-w-full"

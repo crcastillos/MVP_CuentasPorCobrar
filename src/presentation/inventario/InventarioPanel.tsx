@@ -8,6 +8,7 @@ import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzas
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 
@@ -17,17 +18,16 @@ const textoBusqueda = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').t
 const hoy = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/El_Salvador' }).format(new Date())
 const leerExistencias = (signal: AbortSignal) => existencias({ productoId: '', estanteId: '' }, signal)
 
-export function InventarioPanel() {
-  const [vista, setVista] = useState<'ingreso' | 'existencias'>('existencias')
-  const [ingresoAbierto, setIngresoAbierto] = useState(false)
+export function InventarioPanel({ vista, cambiarVista }: {
+  vista: 'ingreso' | 'existencias'; cambiarVista: (vista: 'ingreso' | 'existencias') => void
+}) {
+  const [ingresoAbierto, setIngresoAbierto] = useState(vista === 'ingreso')
+  if (vista === 'ingreso' && !ingresoAbierto) setIngresoAbierto(true)
   const consulta = useLecturaFinanciera(ingresoAbierto ? opcionesIngreso : null)
   return <section className="space-y-4">
     <PageHeader title="Inventario" actions={<>
-      <Button variant={vista === 'ingreso' ? 'primary' : 'secondary'} onClick={() => {
-        setIngresoAbierto(true)
-        setVista('ingreso')
-      }}>Nuevo ingreso</Button>
-      <Button variant={vista === 'existencias' ? 'primary' : 'secondary'} onClick={() => setVista('existencias')}>Consultar existencias</Button>
+      <Button variant={vista === 'ingreso' ? 'primary' : 'secondary'} onClick={() => cambiarVista('ingreso')}>Nuevo ingreso</Button>
+      <Button variant={vista === 'existencias' ? 'primary' : 'secondary'} onClick={() => cambiarVista('existencias')}>Consultar existencias</Button>
     </>} />
     {ingresoAbierto && <div hidden={vista !== 'ingreso'}>
       {consulta.error ? <ErrorState message="No pudimos abrir el formulario de ingreso." onRetry={consulta.recargar} />
@@ -291,7 +291,7 @@ function IngresoLinea({ linea: l, numero, opciones, cambiar, quitar, error, otra
   </Card>
 }
 
-function IngresoGuardado({ id }: { id: number }) {
+export function IngresoGuardado({ id }: { id: number }) {
   const leer = useCallback((signal: AbortSignal) => consultarIngreso(id, signal), [id])
   const info = useLecturaFinanciera(leer)
   if (info.error) return <ErrorState message="No pudimos abrir el ingreso." onRetry={info.recargar} />
@@ -317,17 +317,20 @@ function ExistenciasPanel() {
   const [estanteId, setEstante] = useState('')
   const [detalle, setDetalle] = useState<{ productoId: number; estanteId: number }>()
   const [ingresoId, setIngresoId] = useState<number>()
-  const leer = useCallback((signal: AbortSignal) => existencias({ productoId, estanteId }, signal), [productoId, estanteId])
   const leerDetalle = useCallback((signal: AbortSignal) => detalleExistencias(detalle!.productoId, detalle!.estanteId, signal), [detalle])
   const todas = useLecturaFinanciera(leerExistencias)
-  const hayFiltro = Boolean(productoId || estanteId)
-  const filtradas = useLecturaFinanciera(hayFiltro ? leer : null)
-  const info = hayFiltro ? filtradas : todas
   const lineas = useLecturaFinanciera(detalle ? leerDetalle : null)
   const productos = new Map(todas.data?.map(x => [x.productoId, x.codigo + ' · ' + x.producto]))
   const estantes = new Map(todas.data?.map(x => [x.estanteId, x.bodega + ' · ' + x.estante]))
   return <div className="space-y-4">
-    <Card className="grid gap-3 p-4 sm:grid-cols-2">
+    {todas.error ? <ErrorState message="No pudimos consultar las existencias." onRetry={todas.recargar} />
+      : !todas.data ? <LoadingState label="Consultando existencias…" />
+      : <ListadoLocal etiqueta="Existencias" placeholder="Producto, código, bodega o estante"
+        encabezados={['Código', 'Producto', 'Ubicación y saldo', 'Estado']}
+        vacio={<EmptyState title="No hay existencias para esta selección." />}
+        claveFiltro={productoId || estanteId ? productoId + ':' + estanteId : ''}
+        limpiarExtra={() => { setProducto(''); setEstante(''); setDetalle(undefined); setIngresoId(undefined) }}
+        filtrosExtra={<div className="grid gap-3 sm:grid-cols-2">
       <Campo id="stock-producto" etiqueta="Producto"><select id="stock-producto" className={campo} value={productoId}
         onChange={e => { setProducto(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los productos</option>
         {[...productos].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
@@ -336,15 +339,13 @@ function ExistenciasPanel() {
         onChange={e => { setEstante(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los estantes</option>
         {[...estantes].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
       </select></Campo>
-    </Card>
-    {info.error ? <ErrorState message="No pudimos consultar las existencias." onRetry={info.recargar} />
-      : !info.data ? <LoadingState label="Consultando existencias…" />
-      : !info.data.length ? <EmptyState title="No hay existencias para esta selección." />
-      : <div className="grid gap-3 sm:grid-cols-2">{info.data.map(x => <Card key={x.productoId + ':' + x.estanteId} className="space-y-2 p-4">
-        <h2 className="font-semibold">{x.codigo} · {x.producto}</h2>
-        <p>{x.bodega} · {x.estante}</p><p>Existencia física <strong>{x.cantidad}</strong></p>
-        <Button variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>
-      </Card>)}</div>}
+    </div>} filas={todas.data.filter(x => (!productoId || String(x.productoId) === productoId)
+      && (!estanteId || String(x.estanteId) === estanteId)).map(x => ({
+      id: x.productoId + ':' + x.estanteId, codigo: x.codigo, titulo: x.producto,
+      texto: `${x.codigo} ${x.producto} ${x.bodega} ${x.estante}`,
+      datos: <><p>{x.bodega} · {x.estante}</p><p>Existencia física <strong>{x.cantidad}</strong></p></>,
+      acciones: <Button size="sm" variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>,
+    }))} />}
     {detalle && <Card className="space-y-3 p-4">
       {ingresoId === undefined ? <>
         <h2 className="font-semibold">Detalle de existencias</h2>
@@ -361,13 +362,18 @@ function ExistenciasPanel() {
 }
 
 function Detalle({ lineas, verIngreso }: { lineas: DetalleIngreso[]; verIngreso?: (id: number) => void }) {
-  return <ul className="divide-y divide-line text-sm [overflow-wrap:anywhere]">{lineas.map(l => <li key={l.id} className="space-y-1 py-2">
-    <strong>{l.codigo} · {l.producto}</strong>
-    <p>{l.bodega} · {l.estante} · Cantidad {l.cantidad} · Costo unitario USD {l.costoUnitario}</p>
-    <p>Ingreso {l.ingresoId} · {fecha(l.fechaRecepcion)}{l.compraId && ` · Compra ${l.compraId}`}</p>
-    {l.lote && <p>Lote {l.lote} · Caducidad {l.caducidad && fecha(l.caducidad)}</p>}
-    {l.serie && <p>Serie {l.serie}</p>}
-    {(l.lote || l.serie) && <p>País de origen {l.pais ?? 'Sin indicar'}</p>}
-    {verIngreso && <Button size="sm" variant="secondary" onClick={() => verIngreso(l.ingresoId)}>Ver ingreso {l.ingresoId}</Button>}
-  </li>)}</ul>
+  return <ListadoLocal etiqueta="Líneas del ingreso" placeholder="Producto, ubicación, lote o serie"
+    encabezados={['Código', 'Producto', 'Detalle del ingreso', 'Estado']}
+    filas={lineas.map(l => ({
+      id: l.id, codigo: l.codigo, titulo: l.producto,
+      texto: [l.codigo, l.producto, l.bodega, l.estante, l.lote, l.serie, l.pais].join(' '),
+      datos: <>
+        <p>{l.bodega} · {l.estante} · Cantidad {l.cantidad} · Costo unitario USD {l.costoUnitario}</p>
+        <p>Ingreso {l.ingresoId} · {fecha(l.fechaRecepcion)}{l.compraId && ' · Compra ' + l.compraId}</p>
+        {l.lote && <p>Lote {l.lote} · Caducidad {l.caducidad && fecha(l.caducidad)}</p>}
+        {l.serie && <p>Serie {l.serie}</p>}
+        {(l.lote || l.serie) && <p>País de origen {l.pais ?? 'Sin indicar'}</p>}
+      </>,
+      acciones: verIngreso && <Button size="sm" variant="secondary" onClick={() => verIngreso(l.ingresoId)}>Ver ingreso {l.ingresoId}</Button>,
+    }))} />
 }
