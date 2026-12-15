@@ -85,7 +85,7 @@ function AppShell({ email }: { email: string }) {
   }
 
   return (
-    <div className={`flex min-h-screen flex-col ${vistaActual === 'presupuestos' ? 'bg-[#FAFAF9]' : 'app-backdrop'}`}>
+    <div className={`flex min-h-screen flex-col ${vistaActual === 'presupuestos' ? 'bg-stitch-page' : 'app-backdrop'}`}>
       <AppHeader email={email} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
 
       {!acceso || error ? (

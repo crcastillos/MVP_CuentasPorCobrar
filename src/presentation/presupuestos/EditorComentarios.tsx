@@ -8,7 +8,7 @@ import { Text } from '@tiptap/extension-text'
 import { UndoRedo } from '@tiptap/extensions'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { BloqueComentario } from '../../infrastructure/http/presupuestos'
-import { Card } from '../ui/Card'
+import { PanelPresupuesto } from './presupuestosUi'
 
 const ItemLista = ListItem.extend({
   addKeyboardShortcuts() {
@@ -72,7 +72,7 @@ export function EditorComentarios({ bloques, cambiar, contador, ocupado, error }
     editorProps: {
       attributes: {
         id: 'presupuesto-comentarios', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': titulo, 'aria-describedby': ayuda,
-        class: 'min-h-28 w-full min-w-0 rounded-lg px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-navy [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5',
+        class: 'min-h-28 w-full min-w-0 px-3 py-2 text-sm leading-5 text-stitch-ink whitespace-pre-wrap [overflow-wrap:anywhere] [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5',
       },
       handleDOMEvents: {
         paste(view, evento) {
@@ -107,9 +107,9 @@ export function EditorComentarios({ bloques, cambiar, contador, ocupado, error }
     } } })
   }, [editor, ayuda, error, errorId])
 
-  const boton = 'min-h-10 rounded-md border border-line px-3 text-sm text-navy aria-pressed:bg-sky-soft focus-visible:outline-2 focus-visible:outline-navy disabled:opacity-50'
-  return <Card className="space-y-3 p-4">
-    <h2 id={titulo} className="font-semibold">Comentarios generales</h2>
+  const boton = 'inline-flex h-9 items-center rounded-lg border border-stitch-line-strong bg-white px-3 text-sm text-stitch-navy transition-colors hover:bg-stitch-surface-soft aria-pressed:border-stitch-teal aria-pressed:bg-stitch-teal-soft aria-pressed:text-stitch-teal-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stitch-teal disabled:opacity-50'
+  return <PanelPresupuesto className="space-y-4 p-5 sm:p-6">
+    <h2 id={titulo} className="text-base font-semibold text-stitch-navy">Condiciones y comentarios generales</h2>
     <div role="group" aria-label="Formato de comentarios" className="flex flex-wrap gap-2">
       <button type="button" className={boton} aria-pressed={formato?.negrita ?? false} disabled={!editor || ocupado}
         onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
@@ -118,10 +118,11 @@ export function EditorComentarios({ bloques, cambiar, contador, ocupado, error }
       <button type="button" className={boton} aria-pressed={formato?.numero ?? false} disabled={!editor || ocupado}
         onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
     </div>
-    <EditorContent editor={editor} className="min-w-0 rounded-lg border border-line" />
-    <p id={ayuda} className={contador > 150 ? 'text-xs text-danger' : 'text-xs text-slate'}>
+    <EditorContent editor={editor}
+      className="min-w-0 rounded-lg border border-stitch-line-strong bg-white focus-within:border-stitch-teal focus-within:ring-2 focus-within:ring-stitch-teal/15" />
+    <p id={ayuda} className={contador > 150 ? 'text-xs text-danger' : 'text-xs text-stitch-muted'}>
       {contador} de 150 caracteres{contador > 150 && !error && ' · Reduce el texto para guardar.'}
     </p>
     {error && <p id={errorId} role="alert" className="text-xs text-danger">{error}</p>}
-  </Card>
+  </PanelPresupuesto>
 }

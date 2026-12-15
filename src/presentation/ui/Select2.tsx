@@ -16,7 +16,7 @@ const instalarSelect2 = (moduloSelect2 as unknown as {
   default: (ventana: Window, jquery: JQueryStatic) => void
 }).default
 
-export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar, disabled = false, requerido, errorId }: {
+export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar, disabled = false, requerido, errorId, className = '' }: {
   id: string
   etiqueta: string
   placeholder: string
@@ -26,6 +26,7 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar, d
   disabled?: boolean
   requerido?: boolean
   errorId?: string
+  className?: string
 }) {
   const campo = useRef<HTMLSelectElement>(null)
   const acciones = useRef({ alCambiar, buscar })
@@ -125,7 +126,7 @@ export function Select2({ id, etiqueta, placeholder, valor, alCambiar, buscar, d
   }, [requerido, errorId, etiqueta, placeholder])
 
   return (
-    <div className="filtro-select2 min-w-0">
+    <div className={`filtro-select2 min-w-0 ${className}`}>
       <select ref={campo} id={id} className="w-full" aria-label={etiqueta} disabled={disabled}>
         <option value="">{placeholder}</option>
       </select>

@@ -38,6 +38,24 @@
   --color-danger-soft: #fef3f2;
   --color-warn: #b54708;
   --color-warn-soft: #fffaeb;
+
+  /* Sistema visual de Stitch · INNOVASAL Finanzas */
+  --color-stitch-page: #f7f9fb;
+  --color-stitch-surface: #ffffff;
+  --color-stitch-surface-soft: #f2f4f6;
+  --color-stitch-surface-muted: #eceef0;
+  --color-stitch-line: #e2e8f0;
+  --color-stitch-line-strong: #c4c6cf;
+  --color-stitch-navy: #0b2241;
+  --color-stitch-navy-deep: #000b20;
+  --color-stitch-teal: #007078;
+  --color-stitch-teal-soft: #e3f5f6;
+  --color-stitch-teal-ink: #004f55;
+  --color-stitch-ink: #0f172a;
+  --color-stitch-muted: #64748b;
+  --color-stitch-outline: #74777f;
+  --color-stitch-primary-soft: #d6e3ff;
+  --color-stitch-primary-soft-ink: #334768;
 }
 
 @layer base {

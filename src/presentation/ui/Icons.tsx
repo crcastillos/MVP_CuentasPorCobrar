@@ -168,6 +168,32 @@ export const SearchIcon = (props: IconProps) => (
   </svg>
 )
 
+export const PlusIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
+export const MinusIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M5 12h14" />
+  </svg>
+)
+
+export const SendIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M20.5 3.5 10.2 13.8" />
+    <path d="m20.5 3.5-6.6 17-3.7-6.7-6.7-3.7Z" />
+  </svg>
+)
+
+export const MessageIcon = (props: IconProps) => (
+  <svg {...base} {...props}>
+    <path d="M5 5.8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7.4a2 2 0 0 1-2 2H9.6l-4.6 3.3Z" />
+    <path d="M8.5 8.5h7M8.5 11.2h4.5" />
+  </svg>
+)
+
 export const FilterIcon = (props: IconProps) => (
   <svg {...base} {...props}>
     <path d="M4.2 5.4h15.6l-6.1 7.3v5.2l-3.4 1.8v-7Z" />
@@ -252,4 +278,3 @@ export const BankIcon = (props: IconProps) => (
     <path d="M3.6 20.1h16.8" />
   </svg>
 )
-

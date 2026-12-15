@@ -22,6 +22,7 @@ export type DetallePresupuesto = Omit<CapturaPresupuesto, 'clienteId' | 'lineas'
   }
   lineas: (CapturaPresupuesto['lineas'][number] & {
     codigo: string | null; nombre: string | null; tipoItemCodigo: string | null; saldo: string | null
+    subtotal: string; iva: string; total: string
   })[]
 }
 const raiz = '/api/presupuestos'

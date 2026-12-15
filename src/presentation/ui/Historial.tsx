@@ -11,13 +11,14 @@ const campo = 'w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 t
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Recibe todas las entradas ya autorizadas, en el orden que debe conservar la lista. */
-export function Historial({ entradas, zonaHoraria, contexto, actualizar, actualizando, errorActualizacion }: {
+export function Historial({ entradas, zonaHoraria, contexto, actualizar, actualizando, errorActualizacion, titulo = 'Historial' }: {
   entradas: EntradaHistorial[]
   zonaHoraria: string
   contexto?: ReactNode
   actualizar: () => void
   actualizando: boolean
   errorActualizacion: boolean
+  titulo?: string
 }) {
   const id = useId()
   const [buscar, setBuscar] = useState('')
@@ -67,7 +68,7 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
 
   return <Card className="min-w-0 space-y-3 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-semibold">Historial</h2>
+      <h2 className="font-semibold">{titulo}</h2>
       <Button variant="secondary" size="sm" aria-disabled={actualizando} onClick={recargar}>
         {actualizando ? 'Actualizando…' : 'Actualizar'}
       </Button>

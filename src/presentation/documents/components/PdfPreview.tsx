@@ -22,6 +22,8 @@ export type PdfPreviewVariant = 'estandar' | 'institucional'
 type PdfPreviewProps = {
   title: string
   subtitle: string
+  /** Oculta la identidad del documento cuando el contenedor ya la muestra en su cabecera. */
+  mostrarInfo?: boolean
 } & ({
   variants: Record<PdfPreviewVariant, PdfVariant>
   fileName: string
@@ -42,7 +44,7 @@ const DISEÑOS: Array<{ id: PdfPreviewVariant; label: string }> = [
 ]
 
 export function PdfPreview(props: PdfPreviewProps) {
-  const { title, subtitle } = props
+  const { title, subtitle, mostrarInfo = true } = props
   const [vista, setVista] = useState<PdfPreviewVariant>('institucional')
   const unico = 'archivo' in props
   const activo = unico ? props.archivo : props.variants[vista]
@@ -159,7 +161,7 @@ export function PdfPreview(props: PdfPreviewProps) {
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+        {mostrarInfo && <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy/5 text-navy">
             <FileIcon className="h-4.5 w-4.5" />
           </span>
@@ -167,7 +169,7 @@ export function PdfPreview(props: PdfPreviewProps) {
             <p className="truncate font-display text-[13px] font-semibold text-navy">{title}</p>
             <p className="truncate text-xs text-slate">{subtitle}</p>
           </div>
-        </div>
+        </div>}
 
         <div className="flex flex-wrap items-center gap-2">
           {!unico && <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
