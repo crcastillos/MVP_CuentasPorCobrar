@@ -21,12 +21,14 @@ export function useDialogFocus<T extends HTMLElement>({
   onClose,
   saving = false,
   returnFocusTo = null,
+  focusTitle = false,
 }: {
   open: boolean
   onClose: () => void
   saving?: boolean
   /** Elemento o referencia que abrió el diálogo; recibe el foco al cerrar. */
   returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
+  focusTitle?: boolean
 }) {
   const dialogRef = useRef<T | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -53,6 +55,13 @@ export function useDialogFocus<T extends HTMLElement>({
       )
 
     const frame = window.requestAnimationFrame(() => {
+      const titleId = dialogRef.current?.getAttribute('aria-labelledby')
+      const title = focusTitle && titleId ? document.getElementById(titleId) : null
+      if (title) {
+        title.tabIndex = -1
+        title.focus()
+        return
+      }
       const first = getFocusable()[0]
       if (first) first.focus()
       else dialogRef.current?.focus()
@@ -75,7 +84,7 @@ export function useDialogFocus<T extends HTMLElement>({
 
       const first = items[0]
       const last = items[items.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      if (event.shiftKey && (document.activeElement === first || (focusTitle && document.activeElement?.id === dialogRef.current?.getAttribute('aria-labelledby')))) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -102,7 +111,7 @@ export function useDialogFocus<T extends HTMLElement>({
       }
       previousFocusRef.current?.focus()
     }
-  }, [open, returnFocusTo])
+  }, [open, returnFocusTo, focusTitle])
 
   return dialogRef
 }

@@ -10,8 +10,8 @@ import { Field } from '../ui/Field'
 import { controlFinanciero, mensajeError } from './finanzasUi'
 
 const estados = {
-  nuevo: { texto: 'Agregar', tono: 'teal' },
-  actualizar: { texto: 'Actualizar', tono: 'sky' },
+  nuevo: { texto: 'Registro nuevo', tono: 'sky' },
+  actualizar: { texto: 'Con cambios', tono: 'sky' },
   sinCambios: { texto: 'Sin cambios', tono: 'neutral' },
   pendiente: { texto: 'Departamento pendiente', tono: 'warn' },
 } as const

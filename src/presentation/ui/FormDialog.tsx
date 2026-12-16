@@ -16,6 +16,7 @@ export function FormDialog({
   permitirDesplegables = false,
   onClose,
   returnFocusTo = null,
+  focusTitle = false,
   footer,
   children,
 }: {
@@ -28,10 +29,11 @@ export function FormDialog({
   permitirDesplegables?: boolean
   onClose: () => void
   returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
+  focusTitle?: boolean
   footer?: ReactNode
   children: ReactNode
 }) {
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, saving, returnFocusTo })
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, saving, returnFocusTo, focusTitle })
   return (
     <DialogShell
       open={open}

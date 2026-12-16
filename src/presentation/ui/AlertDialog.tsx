@@ -7,7 +7,7 @@ export function AlertDialog({
   open,
   title,
   message,
-  buttonLabel = 'Aceptar',
+  buttonLabel = 'Cerrar',
   secondaryAction,
   illustration,
   onClose,

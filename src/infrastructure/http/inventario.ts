@@ -1,4 +1,5 @@
 import { apiFetch } from './client'
+import type { EstadoRecepcion, OrigenCompra } from './compras'
 
 export interface ProductoIngreso { id: number; codigo: string; nombre: string; control: 'NINGUNO' | 'LOTE' | 'SERIE' }
 export interface EstanteIngreso { id: number; codigo: string; nombre: string | null; bodega: string }
@@ -6,12 +7,16 @@ export interface OpcionesIngreso {
   productos: ProductoIngreso[]
   estantes: EstanteIngreso[]
   paises: { codigo: string; nombre: string }[]
-  compras: { id: number; tipo: string; numeroControl: string; proveedor: string; fechaEmision: string }[]
+  compras: { id: number; tipo: string; numeroControl: string | null; numeroDocumento?: string; proveedor: string; fechaEmision: string;
+    origen?: OrigenCompra; estadoRecepcion?: EstadoRecepcion;
+    lineas: { id: number; numero: number; descripcion: string; cantidad?: number; unidad?: string | null;
+      recibida?: number | null; pendiente?: number | null }[] }[]
   proveedores: { id: number; nombre: string }[]
 }
 export interface LineaIngreso {
-  productoId: number; estanteId: number; cantidad: string; costoUnitario: string
+  productoId: number; estanteId: number; cantidad: string; costoUnitario: string; compraLineaId?: number
   control: ProductoIngreso['control']; lote?: string; caducidad?: string; series?: string[]; paisCodigo?: string
+  unidad?: string
 }
 export interface CapturaIngreso {
   clave: string; fechaRecepcion: string; compraId?: number; proveedorId?: number; lineas: LineaIngreso[]; aprobacion?: string
@@ -26,7 +31,9 @@ export interface SaldoIngreso {
 }
 export interface DetalleIngreso {
   id: number; ingresoId: number; fechaRecepcion: string; compraId: number | null; codigo: string; producto: string; bodega: string
-  estante: string; cantidad: number; costoUnitario: string; lote: string | null; caducidad: string | null; serie: string | null; pais: string | null
+  estante: string; cantidad: number; costoUnitario: string; compraLineaNumero?: number | null; lote: string | null; caducidad: string | null; serie: string | null; pais: string | null
+  unidad?: string | null
+  compensada?: boolean
 }
 
 interface IngresoRegistrado {
@@ -36,6 +43,39 @@ interface IngresoRegistrado {
 }
 
 const raiz = '/api/inventario'
+
+export interface LineaIngresoHistorico {
+  id: number; producto: string; bodega: string; estante: string; cantidad: number; unidad: string | null
+  costoUnitario: string | number; lote: string | null; serie: string | null
+}
+export interface IngresoHistorico {
+  ingresoId: number; fechaRecepcion: string; tipoDocumentoRespaldo: string | null; numeroDocumentoRespaldo: string | null
+  proveedor?: string | null
+  coincidencia: 'exacta' | 'probable'; lineas: LineaIngresoHistorico[]
+}
+export interface AsignacionHistorica { ingresoLineaId: number; compraLineaId: number; unidad: string }
+export type AccionConciliacion = 'conciliar' | 'descartar' | 'corregir'
+export interface RegistroConciliacion {
+  id: number; ingresoId: number; actor: string; fecha: string; estado: string; activo?: boolean
+  motivo: string | null; evidencia: string | null
+  asignaciones: (AsignacionHistorica & { cantidad?: number; activa?: boolean })[]
+}
+export interface ConciliacionesCompra {
+  candidatos: IngresoHistorico[]
+  historial: RegistroConciliacion[]
+  recepciones: { ingresoId: number; fechaRecepcion: string }[]
+}
+export interface CapturaConciliacion {
+  clave: string; ingresoId: number; accion: AccionConciliacion
+  asignaciones?: AsignacionHistorica[]; motivo?: string; evidencia?: string
+}
+const rutaConciliaciones = (compraId: number) => `${raiz}/compras/${compraId}/conciliaciones`
+export const consultarConciliaciones = (compraId: number, signal: AbortSignal) =>
+  apiFetch<ConciliacionesCompra>(rutaConciliaciones(compraId), {}, signal)
+export const resolverConciliacion = (compraId: number, captura: CapturaConciliacion) =>
+  apiFetch<{ id: number }>(rutaConciliaciones(compraId), {
+    method: 'POST', body: JSON.stringify(captura),
+  }, AbortSignal.timeout(20000))
 export const opcionesIngreso = (signal: AbortSignal) => apiFetch<OpcionesIngreso>(raiz + '/opciones', {}, signal)
 export const recibirInventario = (captura: CapturaIngreso) =>
   apiFetch<{ id: number } | RevisionIngreso>(raiz + '/ingresos', { method: 'POST', body: JSON.stringify(captura) }, AbortSignal.timeout(20000))
@@ -48,7 +88,9 @@ export const consultarIngreso = (id: number, signal: AbortSignal) =>
 
 type OpcionKardex = { id: number; codigo: string; nombre: string | null }
 export type FiltroKardex = { productoId: string; bodegaId: string; estanteId: string; desde: string; hasta: string }
-type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & { cantidad: string; saldo: string }
+type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & {
+  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna'; valeId?: number
+}
 export const filtrosKardex = (signal: AbortSignal) =>
   apiFetch<{ productos: OpcionKardex[]; bodegas: OpcionKardex[]; estantes: (OpcionKardex & { bodegaId: number })[] }>(
     raiz + '/kardex/filtros', {}, signal)
@@ -60,3 +102,24 @@ export function consultarKardex(filtro: FiltroKardex, despuesDe: number | undefi
   return apiFetch<{ saldoInicial: string; saldoCierre: string; movimientos: MovimientoKardex[]; siguiente: number | null; total: number }>(
     raiz + '/kardex?' + parametros, {}, signal)
 }
+
+export type OrigenSalidaInterna = {
+  id: number; ingresoId: number; productoId: number; codigo: string; producto: string; estanteId: number;
+  estante: string; bodega: string; fechaRecepcion: string; control: string; unidad: string | null;
+  lote: string | null; caducidad: string | null; serie: string | null; costoUnitario: string; disponible: string
+}
+export type CapturaSalidaInterna = {
+  clave: string; equipo: string; ordenTrabajo: string; motivo: string; responsable: string;
+  lineas: { ingresoLineaId: number; cantidad: string }[]
+}
+type ValeSalidaInterna = Omit<CapturaSalidaInterna, 'clave' | 'lineas'> & {
+  id: number; fecha: string; confirmadoPor: string | null;
+  lineas: (Pick<OrigenSalidaInterna, 'codigo' | 'producto' | 'bodega' | 'estante' | 'costoUnitario' | 'unidad' | 'serie' | 'lote' | 'caducidad'>
+    & { id: number; ingresoId: number; cantidad: string })[]
+}
+export const origenesSalidaInterna = (signal: AbortSignal) =>
+  apiFetch<OrigenSalidaInterna[]>(raiz + '/salidas-internas/origenes', {}, signal)
+export const guardarSalidaInterna = (captura: CapturaSalidaInterna) =>
+  apiFetch<{ id: number }>(raiz + '/salidas-internas', { method: 'POST', body: JSON.stringify(captura) }, AbortSignal.timeout(20000))
+export const consultarValeSalida = (id: number, signal: AbortSignal) =>
+  apiFetch<ValeSalidaInterna>(raiz + '/salidas-internas/' + id, {}, signal)

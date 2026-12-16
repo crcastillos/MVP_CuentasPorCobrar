@@ -8,7 +8,8 @@ import { ListadoLocal } from '../ui/ListadoRegistros'
 import { filtroActivos } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
-import { PageHeader } from '../ui/Layout'
+import { InfoNote, PageHeader } from '../ui/Layout'
+import { EditIcon, PlusIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 
 type Ubicacion = Bodega | Estante
@@ -41,7 +42,7 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
   const [mensaje, setMensaje] = useState('')
   const tipo = bodega ? 'estante' : 'bodega'
   const plural = bodega ? 'estantes' : 'bodegas'
-  const nuevo = bodega ? 'Nuevo estante' : 'Nueva bodega'
+  const nuevo = bodega ? 'Crear estante' : 'Crear bodega'
 
   async function estado(item: Ubicacion) {
     if (ocupado) return
@@ -67,9 +68,9 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
   return <section className="space-y-4">
     <PageHeader title={bodega ? 'Estantes' : 'Bodegas'} description={bodega ? `${bodega.codigo} · ${bodega.nombre}` : undefined}
       actions={<>{volver && <Button variant="secondary" onClick={volver}>Volver a bodegas</Button>}
-        <Button disabled={bodega?.activo === false} onClick={() => setEditor('nuevo')}>{nuevo}</Button></>} />
-    {bodega?.activo === false && <p>La bodega está inactiva. Actívala para agregar o reactivar estantes.</p>}
-    <div role="status" aria-atomic="true">{mensaje}</div>
+        <Button icon={PlusIcon} disabled={bodega?.activo === false} onClick={() => setEditor('nuevo')}>{nuevo}</Button></>} />
+    {bodega?.activo === false && <InfoNote tone="warning">La bodega está inactiva. Actívala para agregar o reactivar estantes.</InfoNote>}
+    <div role="status" aria-atomic="true">{mensaje && <InfoNote tone="success">{mensaje}</InfoNote>}</div>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {consulta.error ? <ErrorState message={`No pudimos cargar los datos de ${plural}.`} onRetry={consulta.recargar} />
       : !consulta.data ? <LoadingState label={`Cargando ${plural}…`} />
@@ -77,14 +78,14 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
         encabezados={['Código', 'Nombre', 'Disponibilidad', 'Estado']} vacio={<EmptyState title={`Todavía no hay ${plural}.`} />}
         filas={consulta.data.map(item => ({
           id: item.id, codigo: item.codigo, titulo: item.nombre || item.codigo, texto: `${item.codigo} ${item.nombre ?? ''}`,
-          filtro: String(item.activo), estado: <Badge tone={item.activo ? 'teal' : 'neutral'}>{bodega
+          filtro: String(item.activo), estado: <Badge tone={item.activo ? 'success' : 'neutral'}>{bodega
               ? item.activo ? 'Activo' : 'Inactivo'
               : item.activo ? 'Activa' : 'Inactiva'}</Badge>,
           datos: 'operativo' in item && item.activo && !item.operativo ? 'Estante no disponible porque la bodega está inactiva.' : undefined,
           acciones: <>
               {abrir && <Button variant="secondary" size="sm" onClick={() => abrir(item.id)}>Ver estantes</Button>}
-              <Button variant="secondary" size="sm" onClick={() => setEditor(item)}>{`Editar ${tipo}`}</Button>
-              <Button variant="secondary" size="sm" disabled={ocupado || (!item.activo && bodega?.activo === false)}
+              <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => setEditor(item)}>{`Editar ${tipo}`}</Button>
+              <Button variant="ghost" size="sm" disabled={ocupado || (!item.activo && bodega?.activo === false)}
                 onClick={() => void estado(item)}>{item.activo ? 'Desactivar' : 'Reactivar'}</Button>
           </>,
         }))} />}

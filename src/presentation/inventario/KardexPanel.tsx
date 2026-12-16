@@ -2,11 +2,13 @@ import { useCallback, useState } from 'react'
 import { consultarKardex, filtrosKardex, type FiltroKardex } from '../../infrastructure/http/inventario'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
+import { Badge, Card } from '../ui/Card'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
+import { RefreshIcon, SearchIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { ValeSalidaGuardado } from './SalidaInternaPanel'
 import { IngresoGuardado } from './InventarioPanel'
 import { formatMoney } from '../../shared/format'
 
@@ -25,7 +27,7 @@ export function KardexPanel() {
   }
 
   return <section className="space-y-4">
-    <PageHeader title="Kardex" description="Consulta las entradas confirmadas y el saldo de un producto por ubicación." />
+    <PageHeader title="Kardex" description="Consulta los movimientos confirmados y el saldo de un producto por ubicación." />
     {opciones.error ? <ErrorState message="No pudimos cargar los filtros." onRetry={opciones.recargar} />
       : !opciones.data ? <LoadingState label="Cargando filtros…" />
       : <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e => {
@@ -65,7 +67,7 @@ export function KardexPanel() {
           <input id="kardex-hasta" className={campo} type="date" value={filtro.hasta} onChange={e => cambiar({ hasta: e.target.value })} />
         </Field>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-full">
-          <Button type="submit">Consultar</Button>
+          <Button type="submit" icon={SearchIcon}>Consultar Kardex</Button>
           {(filtro.productoId || consulta) && <Button type="button" variant="secondary" onClick={() => {
             setFiltro(vacio)
             setConsulta(undefined)
@@ -89,7 +91,7 @@ function Resultados({ filtro }: { filtro: FiltroKardex }) {
   const cursor = cursores.at(-1)
   return <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3">
-      <Button variant="secondary" onClick={reiniciar}>Actualizar</Button>
+      <Button variant="secondary" icon={RefreshIcon} onClick={reiniciar}>Actualizar movimientos</Button>
       <div className="flex items-center gap-2 text-sm">
         <label htmlFor="kardex-por-pagina">Por página</label>
         <select id="kardex-por-pagina" className={controlFinanciero} value={tamano} onChange={e => {
@@ -110,6 +112,7 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
   const leer = useCallback((signal: AbortSignal) => consultarKardex(filtro, cursor, signal, tamano), [filtro, cursor, tamano])
   const consulta = useLecturaFinanciera(leer)
   const [ingreso, setIngreso] = useState<number>()
+  const [vale, setVale] = useState<number>()
   if (consulta.error) return <ErrorState message="No pudimos consultar el Kardex. Vuelve a intentarlo." onRetry={consulta.recargar} />
   if (!consulta.data) return <LoadingState label="Consultando Kardex…" />
   const datos = consulta.data
@@ -124,13 +127,19 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
       filas={datos.movimientos.map(x => ({
         id: x.id, codigo: x.codigo, titulo: x.producto, datos: <>
           <p>{fecha(x.fechaRecepcion)} · {x.bodega} · {x.estante}</p>
-          <p>Entrada <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
+          <p>{x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'salida_interna' ? 'Salida' : 'Entrada'} <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
           <p>Costo unitario <strong>{formatMoney(x.costoUnitario)}</strong></p>
           {x.lote && <p>Lote {x.lote}{x.caducidad && ' · Caducidad ' + fecha(x.caducidad)}</p>}
           {x.serie && <p>Serie {x.serie}</p>}
         </>,
-        acciones: <Button size="sm" variant="secondary" onClick={() => setIngreso(x.ingresoId)}>Ver ingreso {x.ingresoId}</Button>,
+        estado: x.valeId ? <Badge tone="warn">Salida por uso interno</Badge> : x.tipoMovimiento === 'compensacion' ? <Badge tone="warn">Salida por cambio de destino</Badge> : <Badge>Ingreso</Badge>,
+        acciones: x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId) }}>Ver vale {x.valeId}</Button>
+            : <Button size="sm" variant="secondary" onClick={() => { setVale(undefined); setIngreso(x.ingresoId) }}>Ver ingreso {x.ingresoId}</Button>,
       }))} />
+    {vale !== undefined && <div className="space-y-2">
+      <Button size="sm" variant="secondary" onClick={() => setVale(undefined)}>Cerrar vale</Button>
+      <ValeSalidaGuardado key={vale} id={vale} />
+    </div>}
     {ingreso !== undefined && <Card className="space-y-3 p-4">
       <h2 className="font-semibold">Detalle del ingreso {ingreso}</h2>
       <Button size="sm" variant="secondary" onClick={() => setIngreso(undefined)}>Cerrar detalle</Button>

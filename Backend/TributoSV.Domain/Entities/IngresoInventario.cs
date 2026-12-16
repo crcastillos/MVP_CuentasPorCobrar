@@ -22,6 +22,10 @@ public sealed class IngresoInventario
 
 public sealed class LineaIngresoInventario
 {
+    public List<LineaSalidaInterna> SalidasInternas { get; set; } = [];
+    public CompensacionCompra? Compensacion { get; set; }
+    public long? CompraLineaId { get; set; }
+    public LineaCompra? CompraLinea { get; set; }
     public long Id { get; set; }
     public long EmpresaId { get; set; }
     public long IngresoId { get; set; }
@@ -33,6 +37,7 @@ public sealed class LineaIngresoInventario
     public Estante Estante { get; set; } = null!;
     public required string Control { get; set; }
     public decimal Cantidad { get; set; }
+    public string? Unidad { get; set; }
     public decimal CostoUnitario { get; set; }
     public string? Lote { get; set; }
     public DateOnly? Caducidad { get; set; }

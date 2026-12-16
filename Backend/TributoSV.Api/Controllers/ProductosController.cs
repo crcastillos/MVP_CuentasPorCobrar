@@ -99,7 +99,7 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         if (request.Codigo is not null && request.Codigo != producto.Codigo)
             throw Error("codigo", "El código del producto se conserva al editar.");
         var control = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
-        if (control != producto.TipoControlInventario && await db.Existencias(empresa).AnyAsync(x => x.ProductoId == id, ct))
+        if (control != producto.TipoControlInventario && await db.ConSaldo(empresa).AnyAsync(x => x.ProductoId == id, ct))
             throw new ConflictException("Este producto tiene existencias. Conserva su tipo de control.");
         producto.TipoControlInventario = control;
         if (datos.Codigo != producto.TipoItemCodigo)

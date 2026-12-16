@@ -52,13 +52,19 @@ export class ApiError extends Error {
   readonly codigo?: string
   readonly campo?: string
   readonly recursoId?: number
+  readonly errors?: Record<string, string[]>
+  readonly compra?: { tipo: string; numeroDocumento: string; fechaEmision: string; moneda: string; total: number | string; totalExacto?: string
+    origen: 'json' | 'manual'; seriePeriodo?: string | null }
 
-  constructor(message: string, status: number, codigo?: string, campo?: string, recursoId?: number) {
+  constructor(message: string, status: number, codigo?: string, campo?: string, recursoId?: number, errors?: Record<string, string[]>,
+    compra?: ApiError['compra']) {
     super(message)
     this.status = status
     this.codigo = codigo
     this.campo = campo
     this.recursoId = recursoId
+    this.errors = errors
+    this.compra = compra
   }
 }
 
@@ -130,16 +136,23 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
     let codigo: string | undefined
     let campo: string | undefined
     let recursoId: number | undefined
+    let errors: Record<string, string[]> | undefined
+    let compra: ApiError['compra']
     try {
-      const problem = (await res.json()) as { detail?: string; title?: string; codigo?: string; campo?: string; recursoId?: number }
+      const problem = (await res.json()) as {
+        detail?: string; title?: string; codigo?: string; campo?: string; recursoId?: number; errors?: Record<string, string[]>
+        compra?: ApiError['compra']
+      }
       message = problem.detail ?? problem.title ?? message
       codigo = problem.codigo ?? undefined
       campo = problem.campo ?? undefined
       recursoId = problem.recursoId
+      errors = problem.errors
+      compra = problem.compra
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new ApiError(message, res.status, codigo, campo, recursoId)
+    throw new ApiError(message, res.status, codigo, campo, recursoId, errors, compra)
   }
 
   return res

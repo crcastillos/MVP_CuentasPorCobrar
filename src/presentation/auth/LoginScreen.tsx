@@ -2,13 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
-import { ShieldIcon } from '../ui/Icons'
+import { CloseIcon, InfoIcon, LockIcon, ShieldIcon } from '../ui/Icons'
+import { InfoNote } from '../ui/Layout'
 import { Tabs } from '../ui/Tabs'
 import { controlClassName } from '../ui/controls'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
 import { OtpInput } from './OtpInput'
+import './LoginScreen.css'
 
 const inputClass = controlClassName
 
@@ -43,6 +44,18 @@ export function LoginScreen() {
   }, [sent])
 
   const mmss = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  const title = view === 'recovery'
+    ? 'Recuperar contraseña'
+    : sent && method === 'otp' ? 'Ingresar código' : 'Iniciar sesión'
+  const intro = view === 'recovery'
+    ? sent
+      ? 'Escribe el código y define tu nueva contraseña.'
+      : 'Ingresa tu correo y te enviaremos un código de recuperación.'
+    : method === 'otp'
+      ? sent
+        ? 'Escribe el código de 8 dígitos que enviamos a tu correo.'
+        : 'Te enviaremos un código de un solo uso a tu correo.'
+      : 'Accede con tu cuenta de INNOVASAL.'
 
   const resetFeedback = () => {
     setError(null)
@@ -139,36 +152,38 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="app-backdrop flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-[440px]">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.08)]">
-            <ShieldIcon className="h-7 w-7" />
-          </span>
-          <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
-          <p className="mt-1 max-w-[320px] text-[12px] leading-relaxed text-slate">
-            Accede para registrar DTE, gestionar cobros y consultar reportes.
-          </p>
+    <div className="login-screen">
+      <aside className="login-brand-panel" aria-label="INNOVASAL Finanzas">
+        <div className="login-brand">
+          <span className="login-mark" aria-hidden="true"><ShieldIcon className="h-6 w-6" /></span>
+          <span className="login-wordmark">INNOVASAL <span>Finanzas</span></span>
         </div>
-
-        <Card className="p-6">
-          {sessionNotice ? (
-            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
-              <p>{sessionNotice}</p>
-              <button
-                type="button"
-                onClick={clearNotice}
-                className="shrink-0 text-link hover:text-link/80"
-                aria-label="Cerrar aviso"
-              >
-                ✕
-              </button>
-            </div>
-          ) : null}
+        <div className="login-brand-message">
+          <span className="login-brand-rule" aria-hidden="true" />
+          <p className="login-brand-statement">Claridad y control<br />en cada acceso.</p>
+        </div>
+        <div className="login-brand-footer">
+          <span className="login-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
+        </div>
+      </aside>
+      <main className="login-form-panel">
+        <section className="login-form" aria-labelledby="login-title">
+          <div className="login-form-inner">
+            <h1 id="login-title" className="login-title">{title}</h1>
+            <p className="login-intro">{intro}</p>
+            {sessionNotice ? (
+              <div role="status" className="login-session-notice">
+                <InfoIcon className="login-session-icon" aria-hidden="true" />
+                <p>{sessionNotice}</p>
+                <button type="button" onClick={clearNotice} aria-label="Cerrar aviso">
+                  <CloseIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ) : null}
 
           {view === 'login' ? (
             <>
-              <Tabs className="mb-4" ariaLabel="Método de acceso" value={method}
+              <Tabs className="login-method-tabs" ariaLabel="Método de acceso" value={method}
                 onChange={valor => changeMethod(valor)}
                 items={[
                   { id: 'password', label: 'Contraseña' },
@@ -182,6 +197,7 @@ export function LoginScreen() {
                       id="login-email"
                       className={inputClass}
                       type="email"
+                      autoComplete="username"
                       placeholder="usuario@ejemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -193,7 +209,8 @@ export function LoginScreen() {
                       id="login-password"
                       className={inputClass}
                       type="password"
-                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      placeholder="Ingresa tu contraseña"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
@@ -215,6 +232,7 @@ export function LoginScreen() {
                       id="otp-email"
                       className={inputClass}
                       type="email"
+                      autoComplete="username"
                       placeholder="usuario@ejemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -239,12 +257,12 @@ export function LoginScreen() {
                     <input id="otp-email-readonly" className={inputClass} value={email} readOnly />
                   </Field>
                   <Field label="Código de 8 dígitos" htmlFor="otp-codigo" labelStyle="plain">
-                    <OtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
+                    <OtpInput id="otp-codigo" className="login-otp" value={otp} onChange={setOtp} disabled={busy} />
                   </Field>
                   <p className="text-center text-xs text-slate">
                     Vence en <span className="font-medium text-navy">{mmss}</span>
                   </p>
-                  <SubmitButton busy={busy} idle="Ingresar" />
+                  <SubmitButton busy={busy} idle="Iniciar sesión" />
                   <button
                     type="button"
                     onClick={() => {
@@ -262,14 +280,12 @@ export function LoginScreen() {
             </>
           ) : !sent ? (
             <form onSubmit={requestReset} className="flex flex-col gap-4">
-              <p className="text-[12px] text-slate">
-                Recupera tu contraseña con un código enviado a tu correo.
-              </p>
               <Field label="Correo electrónico" htmlFor="recovery-email" labelStyle="plain">
                 <input
                   id="recovery-email"
                   className={inputClass}
                   type="email"
+                  autoComplete="email"
                   placeholder="usuario@ejemplo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -291,7 +307,7 @@ export function LoginScreen() {
           ) : (
             <form onSubmit={submitReset} className="flex flex-col gap-4">
               <Field label="Código de 8 dígitos" htmlFor="recovery-otp" labelStyle="plain">
-                <OtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
+                <OtpInput id="recovery-otp" className="login-otp" value={otp} onChange={setOtp} disabled={busy} />
               </Field>
               <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain"
                 hint="Mínimo 8 caracteres, con mayúscula, minúscula y número.">
@@ -299,6 +315,7 @@ export function LoginScreen() {
                   id="recovery-password"
                   className={inputClass}
                   type="password"
+                  autoComplete="new-password"
                   placeholder="Mínimo 8 caracteres"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -319,14 +336,12 @@ export function LoginScreen() {
             </form>
           )}
 
-          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-sky-deep">{notice}</p> : null}
-        </Card>
-
-        <p className="mt-5 text-center text-xs text-slate">
-          El Salvador · Facturación electrónica · Acceso restringido
-        </p>
-      </div>
+            {error ? <InfoNote tone="danger" role="alert" className="login-feedback">{error}</InfoNote> : null}
+            {notice ? <InfoNote role="status" className="login-feedback">{notice}</InfoNote> : null}
+          </div>
+        </section>
+        <span className="login-mobile-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
+      </main>
     </div>
   )
 }

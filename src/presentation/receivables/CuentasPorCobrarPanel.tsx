@@ -13,6 +13,7 @@ import { KpiStrip } from '../ui/Layout'
 import { BarraListado, ListadoRegistros } from '../ui/ListadoRegistros'
 import { campoListado } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
+import { AlertIcon, CashIcon, CheckIcon, EditIcon } from '../ui/Icons'
 import { FormDialog } from '../ui/FormDialog'
 import { CobroDialog } from './CobroDialog'
 import { RetencionCampos } from './RetencionCampos'
@@ -132,7 +133,9 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
           <p className="mt-0.5 text-xs text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-surface-muted px-2.5 py-1 text-xs font-semibold text-navy">{estados[info.estado]}</span>
+          <Badge tone={info.estado === 'LIQUIDADO' ? 'success' : 'neutral'}>
+            {info.estado === 'LIQUIDADO' && <CheckIcon className="size-3.5 shrink-0" />}{estados[info.estado]}
+          </Badge>
           {info.vencido ? <span className="rounded-full bg-warn-soft-strong px-2.5 py-1 text-xs font-semibold text-warn-deep">Vencido</span> : null}
         </div>
       </div>
@@ -175,7 +178,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
         {soloConsulta ? null : info.condicionPago === null ? (
           <Button size="sm" onClick={asignar}>Asignar condición</Button>
         ) : (
-          <Button size="sm" disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>
+          <Button size="sm" icon={CashIcon} disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>
         )}
         {!soloConsulta && (info.tieneRetencion || info.saldo > 0) ? (
           <Button size="sm" variant="secondary" aria-haspopup="dialog"
@@ -183,11 +186,11 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
             {info.tieneRetencion ? 'Gestionar retención' : 'Registrar retención de renta'}
           </Button>
         ) : null}
-        <Button size="sm" variant={tab === 'cobros' ? 'info' : 'ghost'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
+        <Button size="sm" variant={tab === 'cobros' ? 'selected' : 'ghost'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
           {soloConsulta ? 'Abonos y pagos' : 'Cobros'}
         </Button>
-        {tipo === '03' ? <Button size="sm" variant={tab === 'notas' ? 'info' : 'ghost'} aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
-        <Button size="sm" variant={tab === 'auditoria' ? 'info' : 'ghost'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
+        {tipo === '03' ? <Button size="sm" variant={tab === 'notas' ? 'selected' : 'ghost'} aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
+        <Button size="sm" variant={tab === 'auditoria' ? 'selected' : 'ghost'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
       </div>
       {resumen.error ? <Lectura mensaje={resumen.error} reintentar={resumen.recargar} /> : null}
       {tab && <BarraListado buscar={buscar} alBuscar={valor => { setBuscar(valor); setPage(1) }}
@@ -209,7 +212,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
           vacio={<EmptyState title={buscar || estado ? 'No encontramos cobros con esos filtros.' : 'Todavía no hay cobros registrados.'} />}
           filas={cobros.data.items.map(cobro => ({
             id: cobro.id, codigo: cobro.id, titulo: monto(cobro.importe, moneda) + ' · ' + cobro.formaNombre,
-            estado: <Badge tone={cobro.anuladoEn ? 'neutral' : 'teal'}>{cobro.anuladoEn ? 'Anulado' : 'Vigente'}</Badge>,
+            estado: <Badge tone={cobro.anuladoEn ? 'neutral' : 'success'}>{cobro.anuladoEn ? 'Anulado' : 'Vigente'}</Badge>,
             datos: <>
               <p>{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
                 {cobro.institucionBancaria && ' · ' + cobro.institucionBancaria}
@@ -220,8 +223,8 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
               {cobro.anuladoEn && <p className="text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p>}
             </>,
             acciones: soloConsulta || cobro.anuladoEn ? undefined : <>
-              <Button size="sm" variant="secondary" onClick={() => setEditor(cobro)}>Editar</Button>
-              <Button size="sm" variant="danger" disabled={anulando} onClick={() => void anular(cobro, info)}>Anular</Button>
+              <Button size="sm" variant="secondary" icon={EditIcon} onClick={() => setEditor(cobro)}>Editar cobro</Button>
+              <Button size="sm" variant="danger" icon={AlertIcon} disabled={anulando} onClick={() => void anular(cobro, info)}>Anular cobro</Button>
             </>,
           }))} />
         {cobros.data.total > 0 && pagina(cobros.data)}
@@ -359,7 +362,7 @@ function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, 
   return <FormDialog open title={titulo} saving={saving} onClose={cerrar} size="lg" footer={
     <>
       <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
-      <Button type="submit" form="form-retencion-edicion" disabled={saving || estadoCambio}>Revisar y confirmar</Button>
+      <Button type="submit" form="form-retencion-edicion" disabled={saving || estadoCambio}>Revisar retención</Button>
     </>
   }>
     <form id="form-retencion-edicion" className="space-y-3" onSubmit={(e) => void guardar(e)}>

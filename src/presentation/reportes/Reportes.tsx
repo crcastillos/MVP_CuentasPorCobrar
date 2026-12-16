@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { MarcoReporte } from './MarcoReporte'
-import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon } from '../ui/Icons'
+import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon, SearchIcon } from '../ui/Icons'
 import { ListaAbonos } from './ListaAbonos'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
 import { LibroVentasContribuyentes } from './LibroVentasContribuyentes'
@@ -59,15 +59,15 @@ export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <ActionCard title="Resumen de venta" description="Saldo, cobros y retenciones de una venta."
-          Icon={ReporteVentaIcon} onClick={() => setAbierto('venta')} ctaLabel="Abrir reporte" variant="vertical" tone="sky" />
+          Icon={ReporteVentaIcon} onClick={() => setAbierto('venta')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
         <ActionCard title="Resumen general de ventas" description="Ingresos, clientes e indicadores fiscales por período."
-          Icon={ResumenGeneralIcon} onClick={() => setAbierto('general')} ctaLabel="Abrir reporte" variant="vertical" tone="navy" />
+          Icon={ResumenGeneralIcon} onClick={() => setAbierto('general')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
         {permiteLibro && <ActionCard title="Libro de ventas a contribuyentes" description="Detalle mensual por fecha de emisión."
-          Icon={ReporteVentaIcon} onClick={() => setAbierto('libro')} ctaLabel="Abrir reporte" variant="vertical" tone="teal" />}
+          Icon={ReporteVentaIcon} onClick={() => setAbierto('libro')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />}
         <ActionCard title="DTE con retenciones de renta" description="Retenciones de ventas por documento y total del período."
-          Icon={RetencionesIcon} onClick={() => setAbierto('retenciones')} ctaLabel="Abrir reporte" variant="vertical" tone="teal" />
+          Icon={RetencionesIcon} onClick={() => setAbierto('retenciones')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
         <ActionCard title="Cuentas por cobrar" description="Saldos, vencimientos, abonos y ajustes por documento."
-          Icon={CashIcon} onClick={() => setAbierto('cartera')} ctaLabel="Abrir reporte" variant="vertical" tone="sky" />
+          Icon={CashIcon} onClick={() => setAbierto('cartera')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
       </div>
     </>
   )
@@ -152,8 +152,8 @@ function SelectorVenta({ filtros, aplicar, elegir }: {
             </Field>
           </div>
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-6">
-            <Button size="sm" variant="secondary" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar</Button>
-            <Button size="sm" type="submit">Buscar ventas</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar filtros</Button>
+            <Button size="sm" icon={SearchIcon} type="submit">Buscar ventas</Button>
           </div>
         </form>
       </CollapsibleSection>
@@ -203,7 +203,7 @@ function VistaReporte({ id }: { id: number }) {
 
   const r = reporte.resumen
   const moneda = r.moneda
-  const tonoEstado = r.vencido ? 'warn' : r.estado === 'LIQUIDADO' ? 'teal' : 'sky'
+  const tonoEstado = r.vencido ? 'warn' : r.estado === 'LIQUIDADO' ? 'success' : 'neutral'
 
   async function descargar(formato: 'pdf' | 'xlsx') {
     if (!reporte || descarga) return

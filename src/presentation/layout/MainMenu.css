@@ -1,0 +1,88 @@
+.menu-masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(28px, 6vw, 72px);
+  margin-bottom: 30px;
+  padding: 4px 0 28px 26px;
+  border-left: 3px solid var(--color-teal);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.menu-masthead-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.menu-masthead-copy > header {
+  margin-bottom: 0;
+}
+
+.menu-masthead-meta {
+  display: grid;
+  flex: 0 1 340px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.menu-masthead-meta-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.menu-masthead-meta dt {
+  color: var(--color-navy-soft);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.menu-masthead-meta dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--color-navy);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .menu-masthead {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 22px;
+  }
+
+  .menu-masthead-meta {
+    flex-basis: auto;
+    max-width: 420px;
+  }
+}
+
+@media (max-width: 639px) {
+  .menu-masthead {
+    margin-bottom: 24px;
+    padding: 2px 0 22px 18px;
+    border-left-width: 2px;
+  }
+
+  .menu-masthead-meta {
+    max-width: none;
+  }
+
+  .menu-masthead-meta-row {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 12px;
+    padding: 8px 0;
+  }
+}

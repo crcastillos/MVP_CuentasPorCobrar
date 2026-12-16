@@ -21,7 +21,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone="navy">DTE-{identificacion.tipoDte}</Badge>
             <Badge tone="sky">Ver. {identificacion.version}</Badge>
-            {template ? <Badge tone="teal">{template.layout}</Badge> : <Badge tone="danger">Sin plantilla</Badge>}
+            {template ? <Badge tone="neutral">{template.layout}</Badge> : <Badge tone="danger">Sin plantilla</Badge>}
             <Badge tone="neutral">Ambiente {identificacion.ambiente}</Badge>
           </div>
           <h2 className="mt-1.5 font-display text-[16px] font-semibold leading-tight tracking-[-0.015em] text-navy">

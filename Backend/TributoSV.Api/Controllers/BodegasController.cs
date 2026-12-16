@@ -68,7 +68,7 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
         var bodega = await db.BloquearBodegaAsync(empresa, id, ct);
         if (bodega is null) return NotFound();
-        if (!request.Activo && await db.Existencias(empresa).AnyAsync(x => x.BodegaId == id, ct))
+        if (!request.Activo && await db.ConSaldo(empresa).AnyAsync(x => x.BodegaId == id, ct))
             throw new ConflictException("Esta bodega tiene existencias en uno o más estantes.");
         bodega.Activo = request.Activo;
         await db.SaveChangesAsync(ct);
@@ -112,7 +112,7 @@ public sealed class BodegasController(AppDbContext db, AccesoCuenta acceso) : Co
         if (bodega is null) return NotFound();
         var estante = await db.BloquearEstanteAsync(id, estanteId, ct);
         if (estante is null) return NotFound();
-        if (!request.Activo && await db.Existencias(empresa).AnyAsync(x => x.EstanteId == estanteId, ct))
+        if (!request.Activo && await db.ConSaldo(empresa).AnyAsync(x => x.EstanteId == estanteId, ct))
             throw new ConflictException("Este estante tiene existencias.");
         if (request.Activo && !bodega.Activo)
             throw new ConflictException("Activa la bodega para reactivar este estante.");

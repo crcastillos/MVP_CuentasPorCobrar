@@ -111,10 +111,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
           {filtrado ? <Button variant="secondary" size="md" onClick={limpiar}>
             <CloseIcon className="h-[18px] w-[18px]" />
             Limpiar filtros
-          </Button> : !soloRevision && <Button variant="primary" size="md" onClick={() => setEditor('nuevo')}>
-            <PlusIcon className="h-[18px] w-[18px]" />
-            Crear presupuesto
-          </Button>}
+          </Button> : null}
         </div>
       </Card>
       : <>

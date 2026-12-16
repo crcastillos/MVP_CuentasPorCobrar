@@ -1,144 +1,113 @@
-import { useState } from 'react'
-import { ApiError } from '../../infrastructure/http/client'
-import { confirmarCompra, consultarCompra, previsualizarCompra, type ResumenCompra, type RevisionCompra } from '../../infrastructure/http/compras'
-import { FlujoProveedor } from '../proveedores/ProveedoresPanel'
+import { useCallback, useRef, useState } from 'react'
+import { listarCompras, type FiltrosCompras } from '../../infrastructure/http/compras'
+import { Pagination } from '../documents/components/Pagination'
+import { useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
+import { controlClassName } from '../ui/controls'
 import { Field } from '../ui/Field'
+import { EditIcon, FileIcon, UploadIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
+import { BarraListado, ListadoRegistros } from '../ui/ListadoRegistros'
+import { Money } from '../ui/Money'
+import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { CargaCompraJson } from './CargaCompraJson'
+import { CompraManual } from './CompraManual'
+import { DetalleCompra } from './DetalleCompra'
+import { OrigenCompra, RecepcionCompra } from './compraUi'
+import { fechaCompra } from './formatCompra'
 
-type Resultado = { tipo: 'registrada' | 'repetida'; id: number }
-const formatoTotal = new Intl.NumberFormat('es-SV', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const sinFiltros: FiltrosCompras = { buscar: '', desde: '', hasta: '', origen: '' }
 
-export function ComprasPanel() {
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const [revision, setRevision] = useState<RevisionCompra | null>(null)
-  const [receptorConfirmado, setReceptorConfirmado] = useState(false)
-  const [proveedor, setProveedor] = useState(false)
-  const [ocupado, setOcupado] = useState(false)
-  const [guardando, setGuardando] = useState(false)
-  const [incierto, setIncierto] = useState(false)
-  const [conflicto, setConflicto] = useState(false)
-  const [error, setError] = useState('')
-  const [resultado, setResultado] = useState<Resultado | null>(null)
-  const [compra, setCompra] = useState<ResumenCompra | null>(null)
-
-  function reiniciar() {
-    setRevision(null)
-    setReceptorConfirmado(false)
-    setResultado(null)
-    setCompra(null)
-    setError('')
-    setConflicto(false)
-    setIncierto(false)
+export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
+  recibir?: (compraId: number) => void; enRecepcion?: boolean; detalleInicial?: number
+}) {
+  const [captura, setCaptura] = useState<'json' | 'manual'>()
+  const [detalle, setDetalle] = useState(detalleInicial)
+  const [filtros, setFiltros] = useState(sinFiltros)
+  const [pagina, setPagina] = useState(1)
+  const [tamano, setTamano] = useState(20)
+  const retorno = useRef<HTMLElement | null>(null)
+  const titulo = useRef<HTMLHeadingElement>(null)
+  const leer = useCallback((signal: AbortSignal) => listarCompras(filtros, pagina, tamano, signal), [filtros, pagina, tamano])
+  const lista = useLecturaFinanciera(leer)
+  const datos = lista.data
+  const filtrar = (campo: keyof FiltrosCompras, valor: string) => {
+    setFiltros(actual => ({ ...actual, [campo]: valor })); setPagina(1)
   }
 
-  async function revisar() {
-    if (!archivo || ocupado) return
-    reiniciar()
-    setOcupado(true)
-    try {
-      setRevision(await previsualizarCompra(archivo))
-    } catch (causa) {
-      setError(causa instanceof ApiError && causa.status === 400 ? causa.message
-        : causa instanceof ApiError && causa.status === 413 ? 'El archivo supera el tamaño máximo admitido de 6 MB.'
-        : 'No pudimos leer el archivo. Selecciona el JSON original.')
-    } finally { setOcupado(false) }
+  function ver(id: number) {
+    retorno.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setDetalle(id)
   }
 
-  async function guardar() {
-    if (ocupado || !revision?.comprobante || (revision.requiereConfirmarReceptor && !receptorConfirmado)) return
-    setOcupado(true)
-    setGuardando(true)
-    setError('')
-    setIncierto(false)
-    try {
-      const { compraId } = await confirmarCompra(revision.comprobante, receptorConfirmado)
-      setResultado({ tipo: 'registrada', id: compraId })
-    } catch (causa) {
-      if (causa instanceof ApiError && causa.codigo === 'COMPRA_REGISTRADA' && causa.recursoId) {
-        setResultado({ tipo: 'repetida', id: causa.recursoId })
-      } else if (causa instanceof ApiError && causa.codigo === 'COMPRA_DATOS_DISTINTOS') {
-        setConflicto(true)
-        setError(causa.message)
-      } else if (causa instanceof ApiError && causa.status === 400) {
-        setError(causa.message)
-        if (causa.campo === 'comprobante') setRevision(null)
-      } else if (causa instanceof ApiError && causa.status === 403) {
-        setError('Tu cuenta no puede registrar compras en esta empresa.')
-      } else {
-        setIncierto(true)
-        setError('No pudimos confirmar si se guardó la compra. Vuelve a intentarlo.')
-      }
-    } finally {
-      setGuardando(false)
-      setOcupado(false)
-    }
+  function volver() {
+    setDetalle(undefined)
+    setCaptura(undefined)
+    lista.recargar()
+    requestAnimationFrame(() => {
+      const accion = captura && document.getElementById('compras-abrir-' + captura)
+      if (accion) accion.focus()
+      else titulo.current?.focus()
+    })
   }
 
-  async function verCompra(id: number) {
-    setOcupado(true)
-    setError('')
-    try { setCompra(await consultarCompra(id)) }
-    catch { setError('No pudimos abrir la compra. Vuelve a intentarlo.') }
-    finally { setOcupado(false) }
-  }
-
-  return <section className="space-y-4">
-    <PageHeader title="Registro de compras" />
-    <Card className="space-y-4 p-4">
-      {compra ? <Resumen compra={compra} /> : revision ? <Resumen compra={revision} /> : <Field label="Archivo JSON de compra" htmlFor="archivo-compra">
-        <input id="archivo-compra" type="file" accept=".json,application/json" disabled={ocupado} className="max-w-full"
-          onChange={e => { setArchivo(e.target.files?.[0] ?? null); reiniciar() }} />
-        {archivo && <p className="text-sm [overflow-wrap:anywhere]">Archivo seleccionado: {archivo.name}</p>}
-      </Field>}
-      {revision && !resultado && !conflicto && <>
-        {revision.requiereConfirmarReceptor && <div className="space-y-2">
-          <p>El documento no identifica a la empresa receptora. Confirma que corresponde a {revision.empresa}.</p>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" checked={receptorConfirmado} disabled={ocupado} onChange={e => setReceptorConfirmado(e.target.checked)} />
-            Confirmar que corresponde a esta empresa
-          </label>
-        </div>}
-        {!revision.proveedor && <p>Registra al proveedor para continuar con la compra.</p>}
-      </>}
-      <div role="status" aria-atomic="true">
-        {guardando ? 'Guardando compra…' : resultado?.tipo === 'registrada' ? 'Compra registrada.'
-          : resultado?.tipo === 'repetida' ? 'Esta compra ya está registrada.' : ''}
-      </div>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        {resultado ? <>
-          {!compra && <Button onClick={() => void verCompra(resultado.id)} disabled={ocupado}>Ver compra</Button>}
-          <Button variant="secondary" onClick={() => { setArchivo(null); reiniciar() }}>Cargar otro archivo</Button>
-        </> : revision ? <>
-          {conflicto ? <Button onClick={reiniciar}>Revisar documento</Button>
-            : revision.comprobante ? <Button disabled={ocupado || (revision.requiereConfirmarReceptor && !receptorConfirmado)}
-              onClick={() => void guardar()}>{incierto ? 'Volver a intentar' : 'Confirmar compra'}</Button>
-            : <Button disabled={ocupado} onClick={() => setProveedor(true)}>Registrar proveedor</Button>}
-          <Button variant="secondary" disabled={ocupado} onClick={() => { setArchivo(null); reiniciar() }}>Cancelar</Button>
-        </> : <Button disabled={!archivo || ocupado} onClick={() => void revisar()}>
-        {ocupado ? 'Revisando…' : error && !revision && archivo && error.includes('Vuelve a cargar') ? 'Volver a cargar' : 'Previsualizar'}
-        </Button>}
-      </div>
-    </Card>
-    {proveedor && archivo && <FlujoProveedor modo="json" archivoInicial={archivo} cerrar={() => setProveedor(false)}
-      guardado={() => { setProveedor(false); void revisar() }} />}
-  </section>
-}
-
-function Resumen({ compra }: { compra: ResumenCompra }) {
-  const { datos } = compra
-  return <dl className="grid gap-3 text-sm [overflow-wrap:anywhere] sm:grid-cols-2">
-    {[
-      ['Empresa receptora', compra.empresa], ['Proveedor', compra.proveedor ?? 'Por registrar'],
-      ['Documento', `DTE-${compra.tipo} v${compra.version}`], ['Número de control', datos.numeroControl],
-      ['Código de generación', datos.codigoGeneracion.toUpperCase()],
-      ['Fecha de emisión', datos.fechaEmision.split('-').reverse().join('/')],
-      ['Ambiente', datos.ambiente === '00' ? 'Pruebas' : 'Producción'],
-      ['Total', `${datos.moneda} ${formatoTotal.format(datos.total)}`],
-    ].map(([etiqueta, valor]) => <div key={etiqueta}>
-      <dt className="font-semibold">{etiqueta}</dt><dd>{valor}</dd>
-    </div>)}
-  </dl>
+  return <div className="min-w-0 space-y-4">
+    <section hidden={Boolean(captura) || detalle !== undefined} className="space-y-4">
+      <PageHeader title="Registro de compras" titleRef={titulo} actions={<>
+        <Button id="compras-abrir-json" onClick={() => setCaptura('json')}><UploadIcon className="size-4" />Cargar JSON</Button>
+        <Button id="compras-abrir-manual" variant="secondary" onClick={() => setCaptura('manual')}>
+          <EditIcon className="size-4" />Registrar sin JSON
+        </Button>
+      </>} />
+      <BarraListado buscar={filtros.buscar} alBuscar={valor => filtrar('buscar', valor)}
+        etiqueta="Buscar compra" placeholder="Número de documento o proveedor" maxLength={250}
+        limpiar={() => { setFiltros(sinFiltros); setPagina(1) }} activo={Boolean(filtros.desde || filtros.hasta || filtros.origen)}
+        filtros={<div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Fecha de emisión desde" htmlFor="compras-desde">
+            <input id="compras-desde" className={controlClassName + ' w-full min-w-0'} type="date"
+              max={filtros.hasta || undefined} value={filtros.desde} onChange={e => filtrar('desde', e.target.value)} />
+          </Field>
+          <Field label="Fecha de emisión hasta" htmlFor="compras-hasta">
+            <input id="compras-hasta" className={controlClassName + ' w-full min-w-0'} type="date"
+              min={filtros.desde || undefined} value={filtros.hasta} onChange={e => filtrar('hasta', e.target.value)} />
+          </Field>
+          <Field label="Origen" htmlFor="compras-origen">
+            <select id="compras-origen" className={controlClassName + ' w-full min-w-0'} value={filtros.origen}
+              onChange={e => filtrar('origen', e.target.value)}>
+              <option value="">Todos</option><option value="json">JSON</option><option value="manual">Captura manual</option>
+            </select>
+          </Field>
+        </div>} />
+      {!lista.consultando && lista.error ? <ErrorState message="No pudimos consultar el registro de compras." onRetry={lista.recargar} />
+        : !datos ? <LoadingState label="Cargando compras…" /> : <>
+          <ListadoRegistros etiqueta="Compras registradas" total={datos.total} actualizando={lista.consultando}
+            encabezados={['Documento', 'Proveedor', 'Fecha, total y origen', 'Recepción']}
+            vacio={<EmptyState title={Object.values(filtros).some(Boolean) ? 'No encontramos compras con esos filtros.' : 'Todavía no hay compras registradas.'}
+              description={Object.values(filtros).some(Boolean) ? 'Ajusta la búsqueda o limpia los filtros.' : 'Carga un JSON o captura los datos de una factura.'}
+              icon={<FileIcon className="size-6 text-slate" />} />}
+            filas={datos.items.map(c => ({
+              id: c.id, codigo: <><span className="block font-medium text-navy">{c.numeroDocumento}</span>
+                <span>{c.origen === 'json' ? 'DTE-' + c.tipo : c.tipo}</span></>,
+              titulo: c.proveedor,
+              datos: <div className="space-y-1"><p>{fechaCompra(c.fechaEmision)}</p>
+                <p className="font-semibold"><Money value={c.totalExacto ?? c.total} moneda={c.moneda} /></p>
+                <OrigenCompra manual={c.origen === 'manual'} /></div>,
+              estado: <RecepcionCompra estado={c.estadoRecepcion} />,
+              acciones: <Button size="sm" variant="secondary" aria-label={'Ver compra ' + c.numeroDocumento}
+                onClick={() => ver(c.id)}>Ver compra</Button>,
+            }))} />
+          {datos.total > 0 && <nav aria-label="Páginas de compras">
+            <Pagination page={datos.page} pageSize={datos.pageSize} total={datos.total} onPageChange={setPagina}
+              onPageSizeChange={valor => { setTamano(valor); setPagina(1) }} />
+          </nav>}
+        </>}
+    </section>
+    {captura && <div hidden={detalle !== undefined}>
+      {captura === 'json' ? <CargaCompraJson volver={volver} verCompra={ver} /> : <CompraManual volver={volver} verCompra={ver} />}
+    </div>}
+    {detalle !== undefined && !enRecepcion && <DetalleCompra key={detalle} id={detalle} recibir={recibir} alEditar={lista.recargar} volver={() => {
+      setDetalle(undefined)
+      requestAnimationFrame(() => (retorno.current ?? titulo.current)?.focus())
+    }} />}
+  </div>
 }

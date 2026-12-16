@@ -9,7 +9,8 @@ import { Button } from '../ui/Button'
 import { Badge, Card, CardHeader } from '../ui/Card'
 import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
-import { ChevronLeftIcon } from '../ui/Icons'
+import { ChevronLeftIcon, EditIcon, PlusIcon, TrashIcon } from '../ui/Icons'
+import { InfoNote } from '../ui/Layout'
 import { ImportarCatalogoForm, SelectDepartamento } from './ImportarCatalogoForm'
 import { confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera } from './finanzasUi'
 
@@ -100,7 +101,7 @@ function EditarEncabezado({ catalogo, ocupado, setOcupado, cancelar, guardado }:
           value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
       </Field>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-      <AccionesFormulario ocupado={ocupado} cancelar={cancelar} />
+      <AccionesFormulario ocupado={ocupado} cancelar={cancelar} guardar="Guardar encabezado" />
     </form>
   )
 }
@@ -147,14 +148,14 @@ function CatalogoDetalle({ catalogo, ocupado, setOcupado, volver }: EstadoGuarda
         <CardHeader title={catalogo.titulo} description={catalogo.descripcion}
           action={datos && !modo ? (
             <>
-              <Button size="sm" disabled={ocupado} onClick={() => { setMensaje(''); setModo('alta') }}>Agregar registro</Button>
+              <Button size="sm" icon={PlusIcon} disabled={ocupado} onClick={() => { setMensaje(''); setModo('alta') }}>Agregar registro</Button>
               <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => { setMensaje(''); setModo('importacion') }}>
                 Importar Markdown
               </Button>
             </>
           ) : undefined} />
         <div className="space-y-3 px-4 py-3 sm:px-5">
-          {mensaje ? <p role="status" className="rounded-lg bg-teal-soft p-3 text-sm text-ink">{mensaje}</p> : null}
+          {mensaje ? <InfoNote role="status" tone="success">{mensaje}</InfoNote> : null}
           {consulta.error || !datos ? <EstadoLectura error={consulta.error} reintentar={consulta.recargar} /> : null}
           {datos && (modo === 'alta' || registroEdicion) ? (
             <RegistroCatalogoForm catalogo={catalogo} departamentos={datos.departamentos} ocupado={ocupado}
@@ -194,12 +195,12 @@ function TablaRegistros({ catalogo, registros, departamentos, ocupado, editar, e
         datos: catalogo.territorial ? nombreDepartamento : undefined,
         texto: [registro.codigo, registro.nombre, departamento, nombreDepartamento].join(' '),
         filtro: String(registro.activo),
-        estado: <Badge tone={registro.activo ? 'teal' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge>,
+        estado: <Badge tone={registro.activo ? 'success' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge>,
         acciones: <>
-          <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => editar(registro)}
+          <Button size="sm" variant="secondary" icon={EditIcon} disabled={ocupado} onClick={() => editar(registro)}
             aria-label={'Editar registro ' + registro.codigo + (departamento ? ' del departamento ' + departamento : '')}>Editar</Button>
           {registro.motivoBloqueo ? <p className="text-xs text-slate">{registro.motivoBloqueo}</p> :
-            <Button size="sm" variant="danger" disabled={ocupado} onClick={() => eliminar(registro)}
+            <Button size="sm" variant="danger" icon={TrashIcon} disabled={ocupado} onClick={() => eliminar(registro)}
               aria-label={'Eliminar registro ' + registro.codigo}>Eliminar</Button>}
         </>,
       }
@@ -270,15 +271,15 @@ function RegistroCatalogoForm({ catalogo, departamentos, registro, ocupado, setO
         </Field>
       ) : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-      <AccionesFormulario ocupado={ocupado} cancelar={cancelar} />
+      <AccionesFormulario ocupado={ocupado} cancelar={cancelar} guardar={registro ? 'Guardar cambios' : 'Guardar registro'} />
     </form>
   )
 }
 
-function AccionesFormulario({ ocupado, cancelar }: { ocupado: boolean; cancelar: () => void }) {
+function AccionesFormulario({ ocupado, cancelar, guardar }: { ocupado: boolean; cancelar: () => void; guardar: string }) {
   return (
-    <div className="flex gap-2">
-      <Button type="submit" size="sm" disabled={ocupado}>Guardar</Button>
+    <div className="flex flex-wrap gap-2">
+      <Button type="submit" size="sm" disabled={ocupado}>{guardar}</Button>
       <Button type="button" size="sm" variant="secondary" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
     </div>
   )

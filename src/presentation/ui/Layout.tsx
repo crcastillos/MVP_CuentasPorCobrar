@@ -9,6 +9,7 @@ export function PageHeader({
   titleRef,
   description,
   actions,
+  size = 'default',
 }: {
   badge?: ReactNode
   eyebrow?: string
@@ -16,7 +17,12 @@ export function PageHeader({
   titleRef?: Ref<HTMLHeadingElement>
   description?: string
   actions?: ReactNode
+  size?: 'default' | 'display'
 }) {
+  const titleSize = size === 'display'
+    ? 'text-[44px] font-semibold leading-[1.04] tracking-[-0.045em] max-sm:text-[31px] max-sm:leading-[1.08]'
+    : 'text-[28px] font-bold leading-9 tracking-[-0.02em] max-sm:text-[22px] max-sm:leading-7'
+
   return (
     <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1.5">
@@ -25,7 +31,7 @@ export function PageHeader({
           <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-teal-deep">{eyebrow}</p>
         ) : null}
         <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined}
-          className="text-[28px] font-bold leading-9 tracking-[-0.02em] text-navy max-sm:text-[22px] max-sm:leading-7 [overflow-wrap:anywhere]">
+          className={`${titleSize} text-navy [overflow-wrap:anywhere]`}>
           {title}
         </h1>
         {description ? (
@@ -154,23 +160,27 @@ export function InfoNote({
   tone = 'info',
   children,
   action,
+  role,
+  className = '',
 }: {
   tone?: 'info' | 'success' | 'warning' | 'danger'
   children: ReactNode
   action?: ReactNode
+  role?: 'status' | 'alert'
+  className?: string
 }) {
   const tones = {
     info: 'border-sky-line bg-sky-soft text-sky-deep',
-    success: 'border-teal-line bg-teal-soft text-teal-deep',
-    warning: 'border-warn-line bg-warn-soft text-warn',
+    success: 'border-success-line bg-success-soft text-success',
+    warning: 'border-warn-line bg-warn-soft text-warn-deep',
     danger: 'border-danger-line bg-danger-soft text-danger',
   }
   const Icon = tone === 'info' ? InfoIcon : tone === 'success' ? CheckIcon : AlertIcon
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-xs leading-relaxed ${tones[tone]}`}>
-      <Icon className="h-4 w-4 shrink-0" />
-      <div className="min-w-0 flex-1">{children}</div>
+    <div className={`flex flex-wrap items-start gap-2 rounded-lg border px-3 py-2 text-sm leading-relaxed ${tones[tone]} ${className}`}>
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <div role={role} className="min-w-0 flex-1 wrap-anywhere">{children}</div>
       {action}
     </div>
   )

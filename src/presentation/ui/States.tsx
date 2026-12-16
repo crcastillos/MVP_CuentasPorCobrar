@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button'
+import { AlertIcon, RefreshIcon } from './Icons'
 
 type Tamano = 'sm' | 'md'
 type Variante = 'inline' | 'boxed'
@@ -44,11 +45,12 @@ export function ErrorState({
 }) {
   const contenido = (
     <>
-      <p role="alert" className={`${texto[size]} text-danger`}>
-        {message}
+      <p role="alert" className={`flex min-w-0 items-start gap-2 ${texto[size]} text-danger`}>
+        <AlertIcon className="mt-0.5 size-4 shrink-0" />
+        <span className="wrap-anywhere">{message}</span>
       </p>
       {onRetry ? (
-        <Button size="sm" variant="secondary" onClick={onRetry}>
+        <Button size="sm" variant="secondary" icon={RefreshIcon} onClick={onRetry}>
           {retryLabel}
         </Button>
       ) : null}

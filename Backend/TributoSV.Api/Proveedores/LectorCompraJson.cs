@@ -8,11 +8,13 @@ using TributoSV.Infrastructure.Proveedores;
 
 namespace TributoSV.Api.Proveedores;
 
-internal sealed record DatosDteCompra(Guid CodigoGeneracion, string Ambiente, string NumeroControl,
+internal sealed record DatosDteCompra(Guid? CodigoGeneracion, string? Ambiente, string NumeroControl,
     DateOnly FechaEmision, string Moneda, decimal Total);
 
+internal sealed record ItemDteCompra(int Numero, string Descripcion, decimal Cantidad, string Unidad, decimal Importe);
+
 internal sealed record CompraLeida(string Tipo, int Version, string Huella, DatosDteCompra Datos, string? TipoReceptor, string? NumeroReceptor,
-    string? NrcReceptor, string IdentificadorEmisor, string NrcEmisor, AltaProveedorRequest Ficha);
+    string? NrcReceptor, string IdentificadorEmisor, string NrcEmisor, AltaProveedorRequest Ficha, ItemDteCompra[] Lineas);
 
 internal static class LectorCompraJson
 {
@@ -96,7 +98,12 @@ internal static class LectorCompraJson
             Texto(id, "ambiente")!, Texto(id, "numeroControl")!,
             DateOnly.ParseExact(Texto(id, "fecEmi")!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             Texto(id, "tipoMoneda")!, raiz.GetProperty("resumen").GetProperty("totalPagar").GetDecimal());
-        return new(tipo!, version, huella, datos, tipoReceptor, numeroReceptor, Texto(receptor, "nrc"), identificador, nrc, ficha);
+        return new(tipo!, version, huella, datos, tipoReceptor, numeroReceptor, Texto(receptor, "nrc"), identificador, nrc, ficha,
+            raiz.GetProperty("cuerpoDocumento").EnumerateArray().Select(x => new ItemDteCompra(
+                x.GetProperty("numItem").GetInt32(), Texto(x, "descripcion")!, x.GetProperty("cantidad").GetDecimal(),
+                x.GetProperty("uniMedida").GetDecimal().ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                x.GetProperty("ventaNoSuj").GetDecimal()
+                    + x.GetProperty("ventaExenta").GetDecimal() + x.GetProperty("ventaGravada").GetDecimal())).ToArray());
     }
 
     private static JsonSchema Cargar(string archivo)

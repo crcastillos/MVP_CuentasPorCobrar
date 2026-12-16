@@ -40,6 +40,7 @@ public sealed class LineaIngresoInventarioConfiguration : IEntityTypeConfigurati
 
     public void Configure(EntityTypeBuilder<LineaIngresoInventario> b)
     {
+        b.HasOne(x => x.CompraLinea).WithMany().HasForeignKey(x => x.CompraLineaId).OnDelete(DeleteBehavior.Restrict);
         b.ToTable("lineas_ingreso_inventario", t =>
         {
             t.HasCheckConstraint("ck_ingreso_cantidad", "cantidad > 0 AND cantidad < 100000000000000 AND scale(cantidad) <= 4");
@@ -51,6 +52,7 @@ public sealed class LineaIngresoInventarioConfiguration : IEntityTypeConfigurati
                 """);
         });
         b.Property(x => x.Control).HasMaxLength(10);
+        b.Property(x => x.Unidad).HasMaxLength(60);
         b.Property(x => x.Lote).HasMaxLength(100);
         b.Property(x => x.Serie).HasMaxLength(100);
         b.Property(x => x.PaisCodigo).HasMaxLength(20);

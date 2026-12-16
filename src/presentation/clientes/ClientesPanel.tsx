@@ -7,6 +7,7 @@ import { Badge } from '../ui/Card'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
+import { EditIcon, PlusIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 import { confirmarCambio, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { ClienteDialog } from './ClienteDialog'
@@ -47,7 +48,7 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
 
   return <section className="space-y-4">
     <PageHeader title="Clientes" description="Consulta y administra las fichas de clientes."
-      actions={<Button onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>} />
+      actions={<Button icon={PlusIcon} onClick={() => setEditor('nuevo')}>Crear cliente</Button>} />
     <div className="space-y-2">
       <FiltrosListadoFichas id="clientes" etiqueta="Buscar" placeholder="Nombre, identificación o NRC"
         buscar={buscar} estado={activo} alBuscar={valor => { setBuscar(valor); setPage(1) }}
@@ -62,10 +63,10 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
         filas={datos.items.map(cliente => ({
           id: cliente.id, codigo: cliente.datos.numeroDocumento ?? '—', titulo: cliente.datos.nombre ?? '',
           datos: [cliente.datos.nombreComercial, cliente.datos.nrc && `NRC ${cliente.datos.nrc}`].filter(Boolean).join(' · ') || '—',
-          estado: <Badge tone={cliente.activo ? 'teal' : 'neutral'}>{cliente.activo ? 'Activo' : 'Inactivo'}</Badge>,
+          estado: <Badge tone={cliente.activo ? 'success' : 'neutral'}>{cliente.activo ? 'Activo' : 'Inactivo'}</Badge>,
           acciones: <>
-              <Button variant="secondary" size="sm" onClick={() => setEditor(cliente)}>Abrir ficha</Button>
-              {admin ? <Button variant="secondary" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
+              <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => setEditor(cliente)}>Editar cliente</Button>
+              {admin ? <Button variant="ghost" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
                 {cliente.activo ? 'Desactivar' : 'Reactivar'}
               </Button> : null}
           </>,
@@ -73,7 +74,6 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
         <EmptyState
           title={buscar || activo ? 'No se encontraron clientes.' : 'Todavía no hay clientes.'}
           description={buscar || activo ? 'Ajusta la búsqueda o el filtro de estado.' : 'Crea el primer cliente para asociarlo a tus ventas.'}
-          action={buscar || activo ? undefined : <Button size="sm" onClick={() => setEditor('nuevo')}>Nuevo cliente</Button>}
         />
       } />
       <nav aria-label="Paginación inferior">{paginacion}</nav>

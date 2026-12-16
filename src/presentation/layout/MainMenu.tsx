@@ -1,19 +1,21 @@
-import type { ComponentType, ReactNode, SVGProps } from 'react'
+import { useEffect, useRef, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { CartIcon, CashIcon, FileIcon, FolderIcon, GearIcon, ReporteVentaIcon, ResumenGeneralIcon, ShieldIcon, UploadIcon } from '../ui/Icons'
-import { ActionCard } from '../ui/ActionCard'
+import { ActionCard, type ActionCardTone } from '../ui/ActionCard'
 import { PageHeader } from '../ui/Layout'
+import { EmptyState } from '../ui/States'
+import './MainMenu.css'
 
-type VistaModulo = 'ventas' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
+export type VistaModulo = 'ventas' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
 type VistaCompras = 'proveedores' | 'registroCompras'
-type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex'
+type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
 
 interface DatosTarjeta {
   id: string
   titulo: string
   descripcion?: string
   Icono: ComponentType<SVGProps<SVGSVGElement>>
-  acento: 'navy' | 'sky' | 'neutral'
+  tone?: ActionCardTone
 }
 
 type Modulo = DatosTarjeta & { id: VistaModulo }
@@ -24,35 +26,35 @@ const modulos: Modulo[] = [
     titulo: 'Ventas',
     descripcion: 'Clientes y presupuestos.',
     Icono: ReporteVentaIcon,
-    acento: 'sky',
+    tone: 'teal',
   },
   {
     id: 'cobros',
     titulo: 'Cuentas por cobrar',
-    descripcion: 'Registra DTE, consulta saldos, cobros, retenciones, notas de crédito y genera reportes.',
+    descripcion: 'Consulta saldos y registra cobros.',
     Icono: CashIcon,
-    acento: 'navy',
+    tone: 'success',
   },
   {
     id: 'compras',
     titulo: 'Compras',
-    descripcion: 'Proveedores, órdenes de compra y registro de compras.',
+    descripcion: 'Registro de compras y proveedores.',
     Icono: CartIcon,
-    acento: 'neutral',
+    tone: 'sky',
   },
   {
     id: 'bodega',
     titulo: 'Bodega',
-    descripcion: 'Productos, ubicaciones y control de inventario.',
+    descripcion: 'Productos, ubicaciones e inventario.',
     Icono: FolderIcon,
-    acento: 'sky',
+    tone: 'warn',
   },
   {
     id: 'configuraciones',
     titulo: 'Configuraciones',
-    descripcion: 'Administra formas de pago, instituciones bancarias y catálogos maestros.',
+    descripcion: 'Formas de pago, bancos y catálogos maestros.',
     Icono: GearIcon,
-    acento: 'sky',
+    tone: 'neutral',
   },
 ]
 
@@ -61,12 +63,27 @@ const empresas: Modulo = {
   titulo: 'Administración INNOVASAL',
   descripcion: 'Registra empresas y asigna su primera cuenta administradora.',
   Icono: ShieldIcon,
-  acento: 'navy',
+  tone: 'navy',
 }
 
-const cuadricula = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
+const cuadricula = 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4'
+const cuadriculaTrabajo = 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 xl:grid-cols-4'
 
-export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect: (vista: VistaModulo) => void }) {
+function useFocoMenu(enfocar?: string) {
+  const navegacion = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (enfocar) {
+      navegacion.current?.querySelector<HTMLButtonElement>(`[data-modulo-menu="${enfocar}"] button`)?.focus()
+    }
+  }, [enfocar])
+  return navegacion
+}
+
+export function MainMenu({ acceso, onSelect, enfocarModulo }: {
+  acceso: AccesoCuenta; onSelect: (vista: VistaModulo) => void; enfocarModulo?: VistaModulo
+}) {
+  const navegacion = useFocoMenu(enfocarModulo)
+
   const visibles: Modulo[] = acceso.soloRevisionPresupuestos
     ? (acceso.presupuestos ? [{ ...presupuestos, id: 'presupuestos', descripcion: 'Revisa las versiones enviadas.' }] : [])
     : [empresas, ...modulos].filter(modulo => {
@@ -78,19 +95,64 @@ export function MainMenu({ acceso, onSelect }: { acceso: AccesoCuenta; onSelect:
       default: return acceso.legado || acceso.carteraEmpresa
     }
   })
-  const descripcion = acceso.empresa
-    ? acceso.empresa.nit ? `NIT ${acceso.empresa.nit}` : undefined
-    : 'Selecciona un módulo para comenzar a trabajar.'
+  const trabajo = visibles.filter(modulo => modulo.id !== 'empresas' && modulo.id !== 'configuraciones')
+  const administracion = visibles.filter(modulo => modulo.id === 'empresas' || modulo.id === 'configuraciones')
+  const claseTrabajo = trabajo.length <= 1
+    ? 'grid gap-3 sm:max-w-sm'
+    : trabajo.length === 2
+      ? 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 lg:max-w-3xl'
+      : trabajo.length === 3
+        ? 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 xl:grid-cols-3'
+        : cuadriculaTrabajo
+
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-      <PageHeader
-        eyebrow="Menú principal"
-        title={acceso.empresa?.razonSocial ?? '¿Qué deseas gestionar hoy?'}
-        description={visibles.length || acceso.empresa ? descripcion : 'Esta cuenta no tiene módulos disponibles.'}
-      />
-      <div className={cuadricula}>
-        {visibles.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+    <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-10 pt-7 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8">
+      <div className="menu-masthead">
+        <div className="menu-masthead-copy">
+          <PageHeader eyebrow="Inicio" title="Menú principal" size="display" />
+        </div>
+        {acceso.empresa ? (
+          <dl className="menu-masthead-meta" aria-label="Datos de la cuenta">
+            <div className="menu-masthead-meta-row">
+              <dt>Titular</dt>
+              <dd>{acceso.empresa.razonSocial}</dd>
+            </div>
+            {acceso.empresa.nit ? (
+              <div className="menu-masthead-meta-row">
+                <dt>NIT</dt>
+                <dd className="tabular-nums">{acceso.empresa.nit}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
       </div>
+      {visibles.length > 0 ? (
+        <nav ref={navegacion} aria-label="Módulos del menú principal" className="space-y-8">
+          {trabajo.length > 0 && (
+            <section aria-labelledby="menu-trabajo" className="space-y-3">
+              <div className="flex items-center gap-3">
+                <h2 id="menu-trabajo" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-soft">Operación</h2>
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+              </div>
+              <div className={claseTrabajo}>
+                {trabajo.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} variant="vertical"
+                  onSelect={() => onSelect(modulo.id)} />)}
+              </div>
+            </section>
+          )}
+          {administracion.length > 0 && (
+            <section aria-labelledby="menu-administracion" className="space-y-3">
+              <div className="flex items-center gap-3">
+                <h2 id="menu-administracion" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-soft">Administración</h2>
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+              </div>
+              <div className={cuadricula}>
+                {administracion.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+              </div>
+            </section>
+          )}
+        </nav>
+      ) : <EmptyState title="Esta cuenta no tiene módulos disponibles." />}
     </main>
   )
 }
@@ -100,60 +162,84 @@ const clientes: DatosTarjeta = {
   titulo: 'Clientes',
   descripcion: 'Consulta y administra las fichas de clientes.',
   Icono: ResumenGeneralIcon,
-  acento: 'sky',
+  tone: 'teal',
 }
 
 const presupuestos: DatosTarjeta = {
   id: 'presupuestos',
   titulo: 'Presupuestos',
+  descripcion: 'Prepara cotizaciones y da seguimiento a sus versiones.',
   Icono: FileIcon,
-  acento: 'neutral',
+  tone: 'teal',
 }
 
-export function MenuVentas({ abrirClientes, abrirPresupuestos }: { abrirClientes: () => void; abrirPresupuestos?: () => void }) {
+export function MenuVentas({ abrirClientes, abrirPresupuestos, enfocar }: {
+  abrirClientes: () => void; abrirPresupuestos?: () => void; enfocar?: string
+}) {
   return (
-    <MenuGrupo titulo="Ventas">
-      <TarjetaModulo modulo={clientes} onSelect={abrirClientes} />
-      <TarjetaModulo modulo={presupuestos} onSelect={abrirPresupuestos} />
+    <MenuGrupo titulo="Ventas" enfocar={enfocar}>
+      <div className={cuadricula}>
+        <TarjetaModulo modulo={clientes} onSelect={abrirClientes} />
+        {abrirPresupuestos && <TarjetaModulo modulo={presupuestos} onSelect={abrirPresupuestos} />}
+      </div>
     </MenuGrupo>
   )
 }
 
 const accesosCompras: (DatosTarjeta & { id: VistaCompras })[] = [
-  { id: 'proveedores', titulo: 'Proveedores', descripcion: 'Consulta y registra proveedores de tu empresa.', Icono: ResumenGeneralIcon, acento: 'sky' },
-  { id: 'registroCompras', titulo: 'Registro de compras', descripcion: 'Registra DTE de compra y consulta el detalle del registro.', Icono: FileIcon, acento: 'navy' },
+  { id: 'proveedores', titulo: 'Proveedores', descripcion: 'Consulta y registra proveedores de tu empresa.', Icono: ResumenGeneralIcon, tone: 'sky' },
+  { id: 'registroCompras', titulo: 'Registro de compras', descripcion: 'Registra compras con JSON o mediante captura manual.', Icono: FileIcon, tone: 'sky' },
 ]
 
-const ordenesCompra: DatosTarjeta = { id: 'ordenesCompra', titulo: 'Órdenes de compra', Icono: CartIcon, acento: 'neutral' }
+const otrasOperacionesCompras: DatosTarjeta[] = [
+  { id: 'ordenesCompra', titulo: 'Órdenes de compra', Icono: CartIcon },
+]
 
-export function MenuCompras({ onSelect }: { onSelect: (vista: VistaCompras) => void }) {
+export function MenuCompras({ onSelect, enfocar }: { onSelect: (vista: VistaCompras) => void; enfocar?: string }) {
   return (
-    <MenuGrupo titulo="Compras">
-      {accesosCompras.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
-      <TarjetaModulo modulo={ordenesCompra} />
+    <MenuGrupo titulo="Compras" enfocar={enfocar} otrasOperaciones={otrasOperacionesCompras}>
+      <div className={cuadricula}>
+        {accesosCompras.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+      </div>
     </MenuGrupo>
   )
 }
 
-const accesosBodega: (DatosTarjeta & { id: VistaBodega })[] = [
-  { id: 'productos', titulo: 'Productos', descripcion: 'Registra productos y su clasificación fiscal.', Icono: ResumenGeneralIcon, acento: 'sky' },
-  { id: 'bodegas', titulo: 'Bodegas y estantes', descripcion: 'Administra bodegas y sus estantes.', Icono: FolderIcon, acento: 'sky' },
-  { id: 'inventario', titulo: 'Existencias', descripcion: 'Consulta saldos por producto y estante.', Icono: ResumenGeneralIcon, acento: 'navy' },
-  { id: 'ingresos', titulo: 'Ingresos', descripcion: 'Registra recepciones de productos.', Icono: UploadIcon, acento: 'navy' },
-  { id: 'kardex', titulo: 'Kardex', descripcion: 'Consulta entradas y saldos por producto y ubicación.', Icono: FileIcon, acento: 'navy' },
+const catalogosBodega: (DatosTarjeta & { id: VistaBodega })[] = [
+  { id: 'productos', titulo: 'Productos', descripcion: 'Registra productos y su clasificación fiscal.', Icono: ResumenGeneralIcon, tone: 'warn' },
+  { id: 'bodegas', titulo: 'Bodegas y estantes', descripcion: 'Administra las ubicaciones de inventario.', Icono: FolderIcon, tone: 'warn' },
 ]
 
-const operacionesBodega: DatosTarjeta[] = [
-  { id: 'traslados', titulo: 'Traslados', Icono: FolderIcon, acento: 'neutral' },
-  { id: 'devoluciones', titulo: 'Devoluciones', Icono: CartIcon, acento: 'neutral' },
-  { id: 'conteosAjustes', titulo: 'Conteos y ajustes', Icono: ResumenGeneralIcon, acento: 'neutral' },
+const operacionesBodega: (DatosTarjeta & { id: VistaBodega })[] = [
+  { id: 'ingresos', titulo: 'Ingresos', descripcion: 'Registra la recepción física de productos.', Icono: UploadIcon, tone: 'warn' },
+  { id: 'inventario', titulo: 'Existencias', descripcion: 'Consulta la cantidad disponible por producto y estante.', Icono: ResumenGeneralIcon, tone: 'warn' },
+  { id: 'salidaInterna', titulo: 'Salida por uso interno', descripcion: 'Registra un vale para un equipo y una orden de trabajo.', Icono: FileIcon, tone: 'warn' },
+  { id: 'kardex', titulo: 'Kardex', descripcion: 'Consulta el historial de movimientos y saldos.', Icono: FileIcon, tone: 'warn' },
 ]
 
-export function MenuBodega({ onSelect }: { onSelect: (vista: VistaBodega) => void }) {
+const otrasOperacionesBodega: DatosTarjeta[] = [
+  { id: 'traslados', titulo: 'Traslados', Icono: FolderIcon },
+  { id: 'devoluciones', titulo: 'Devoluciones', Icono: CartIcon },
+  { id: 'conteosAjustes', titulo: 'Conteos y ajustes', Icono: ResumenGeneralIcon },
+]
+
+const accesosBodega = [...catalogosBodega, ...operacionesBodega]
+
+export function MenuBodega({ onSelect, enfocar }: { onSelect: (vista: VistaBodega) => void; enfocar?: string }) {
   return (
-    <MenuGrupo titulo="Bodega">
-      {accesosBodega.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
-      {operacionesBodega.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} />)}
+    <MenuGrupo titulo="Bodega" enfocar={enfocar} otrasOperaciones={otrasOperacionesBodega}>
+      <section aria-labelledby="catalogos-bodega" className="space-y-3">
+        <h2 id="catalogos-bodega" className="text-base font-semibold text-navy">Productos y ubicaciones</h2>
+        <div className={cuadricula}>
+          {catalogosBodega.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+        </div>
+      </section>
+      <section aria-labelledby="operaciones-bodega" className="space-y-3 border-t border-line pt-5">
+        <h2 id="operaciones-bodega" className="text-base font-semibold text-navy">Inventario</h2>
+        <div className={cuadricula + ' lg:grid-cols-3'}>
+          {operacionesBodega.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+        </div>
+      </section>
     </MenuGrupo>
   )
 }
@@ -180,16 +266,39 @@ export function AtajosModulo({ grupo, actual, acceso, onSelect }: {
   </nav>
 }
 
-function MenuGrupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+function MenuGrupo({ titulo, enfocar, otrasOperaciones, children }: {
+  titulo: string; enfocar?: string; otrasOperaciones?: DatosTarjeta[]; children: ReactNode
+}) {
+  const navegacion = useFocoMenu(enfocar)
   return (
-    <section>
+    <section className="mx-auto max-w-[1136px]">
       <PageHeader title={titulo} />
-      <div className={cuadricula}>{children}</div>
+      <nav ref={navegacion} aria-label={'Accesos de ' + titulo} className="space-y-5">
+        {children}
+      </nav>
+      {otrasOperaciones && (
+        <section className="mt-5 space-y-3 border-t border-line pt-5">
+          <h2 className="text-base font-semibold text-navy">Otras operaciones</h2>
+          <div className={cuadricula + ' lg:grid-cols-3'}>
+            {otrasOperaciones.map(({ id, titulo, Icono }) => (
+              <ActionCard key={id} title={titulo} Icon={Icono} className="bg-surface-soft! shadow-none!" />
+            ))}
+          </div>
+        </section>
+      )}
     </section>
   )
 }
 
-function TarjetaModulo({ modulo, onSelect }: { modulo: DatosTarjeta; onSelect?: () => void }) {
-  return <ActionCard title={modulo.titulo} description={modulo.descripcion} Icon={modulo.Icono} onClick={onSelect}
-    disabled={!onSelect} ctaLabel="Entrar" tone={modulo.acento} />
+function TarjetaModulo({ modulo, onSelect, variant = 'horizontal' }: {
+  modulo: DatosTarjeta
+  onSelect: () => void
+  variant?: 'horizontal' | 'vertical'
+}) {
+  return (
+    <div data-modulo-menu={modulo.id} className="min-w-0">
+      <ActionCard title={modulo.titulo} description={modulo.descripcion} Icon={modulo.Icono}
+        onClick={onSelect} tone={modulo.tone} variant={variant} className="w-full wrap-anywhere" />
+    </div>
+  )
 }

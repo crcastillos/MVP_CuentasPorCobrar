@@ -1,6 +1,6 @@
 import type { EstadoPresupuesto } from '../../infrastructure/http/presupuestos'
 import { Badge } from '../ui/Card'
-import { CheckIcon } from '../ui/Icons'
+import { AlertIcon, CheckIcon } from '../ui/Icons'
 import { estadosPresupuesto, tonoEstadoPresupuesto } from './estadosPresupuesto'
 
 export function EstadoPresupuestoBadge({ estado }: { estado: EstadoPresupuesto }) {
@@ -13,5 +13,5 @@ export function EstadoPresupuestoBadge({ estado }: { estado: EstadoPresupuesto }
 }
 
 export function BadgeVencido() {
-  return <Badge tone="warn">Vencido</Badge>
+  return <Badge tone="warn"><AlertIcon className="size-3.5 shrink-0" />Vencido</Badge>
 }

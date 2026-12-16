@@ -71,16 +71,12 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
     ) : (
       <Badge tone="neutral">Archivo</Badge>
     )}
-    {item.condicionPago !== undefined ? (
-      registered && item.condicionPago === 'CREDITO'
-        ? <Badge tone="warn">Crédito</Badge>
-        : <PaymentConditionBadge condition={item.condicionPago} />
-    ) : null}
-    {item.alreadyStored ? <Badge tone="teal">Registrado</Badge> : null}
+    <PaymentConditionBadge condition={item.condicionPago} />
+    {item.alreadyStored ? <Badge tone="success">Registrado</Badge> : null}
   </>
   const acciones = <>
     {onSave && !item.alreadyStored ? (
-      <IconButton label="Guardar en servidor" onClick={onSave} disabled={saving} tone="teal" revealTone={registered}>
+      <IconButton label={`Guardar DTE ${item.identificador}`} onClick={onSave} disabled={saving} tone="teal" revealTone={registered}>
         {saving ? <SpinnerIcon className="size-4" /> : <SaveIcon className="size-4" />}
       </IconButton>
     ) : null}
@@ -101,7 +97,7 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
       <span className="min-w-0 wrap-anywhere">Total <strong className={registered ? 'whitespace-nowrap' : undefined}>{item.importe != null ? importe(item.importe) : '—'}</strong></span>
     </Badge>
     {item.retencion != null ? (
-      <Badge tone="warn" className="min-h-8 min-w-0 rounded-lg">
+      <Badge tone="neutral" className="min-h-8 min-w-0 rounded-lg">
         <RetencionesIcon className="size-3.5 shrink-0" />
         <span className="min-w-0 wrap-anywhere">Retención <strong className={registered ? 'whitespace-nowrap' : undefined}>{importe(item.retencion)}</strong></span>
       </Badge>

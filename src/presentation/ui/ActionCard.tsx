@@ -1,20 +1,26 @@
 import { useId, type ComponentType, type SVGProps } from 'react'
 import { ChevronRightIcon } from './Icons'
 
-type Tone = 'navy' | 'sky' | 'teal' | 'neutral'
+export type ActionCardTone = 'navy' | 'sky' | 'teal' | 'neutral' | 'success' | 'warn' | 'danger'
 
-const iconTones: Record<Tone, string> = {
-  navy: 'bg-navy/5 text-navy',
-  sky: 'bg-sky-soft text-sky-deep',
-  teal: 'bg-teal-soft text-teal-deep',
-  neutral: 'bg-surface-muted text-slate',
+const iconTones: Record<ActionCardTone, string> = {
+  navy: 'border border-navy/10 bg-navy/8 text-navy',
+  sky: 'border border-sky-line bg-sky-soft text-sky-deep',
+  teal: 'border border-teal-line bg-teal-soft text-teal-deep',
+  neutral: 'border border-line bg-surface-muted text-slate',
+  success: 'border border-success-line bg-success-soft text-success',
+  warn: 'border border-warn-line bg-warn-soft text-warn-deep',
+  danger: 'border border-danger-line bg-danger-soft text-danger',
 }
 
-const ctaTones: Record<Tone, string> = {
+const ctaTones: Record<ActionCardTone, string> = {
   navy: 'text-navy',
   sky: 'text-link',
   teal: 'text-teal-deep',
   neutral: 'text-slate',
+  success: 'text-success',
+  warn: 'text-warn-deep',
+  danger: 'text-danger',
 }
 
 export function ActionCard({
@@ -35,7 +41,7 @@ export function ActionCard({
   disabled?: boolean
   ctaLabel?: string
   variant?: 'horizontal' | 'vertical'
-  tone?: Tone
+  tone?: ActionCardTone
   className?: string
 }) {
   const titleId = useId()
@@ -71,7 +77,7 @@ export function ActionCard({
   }
 
   return <button type="button" {...common} onClick={onClick} aria-disabled={disabled || undefined}
-    className={`group ${base} ${layout} ${className} transition-colors hover:border-navy/40 hover:bg-surface-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy`}>
+    className={`group ${base} ${layout} ${className} transition-[border-color,background-color,box-shadow] hover:border-navy/40 hover:bg-surface-soft hover:shadow-[0_18px_32px_-24px_rgba(15,23,42,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy`}>
     {body}
   </button>
 }

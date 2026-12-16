@@ -13,7 +13,7 @@ import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { CatalogosMaestrosPanel } from './CatalogosMaestrosPanel'
 import {
-  BankIcon, CashIcon, CreditCardIcon, FileIcon, InfoIcon, SparkIcon,
+  BankIcon, CashIcon, CreditCardIcon, EditIcon, FileIcon, InfoIcon, PlusIcon, SparkIcon, TrashIcon,
 } from '../ui/Icons'
 import { ActionCard } from '../ui/ActionCard'
 import {
@@ -27,7 +27,6 @@ interface DefinicionSeccion {
   titulo: string
   descripcion: string
   Icono: typeof CreditCardIcon
-  acento: 'navy' | 'sky' | 'teal'
 }
 
 const secciones: DefinicionSeccion[] = [
@@ -36,21 +35,18 @@ const secciones: DefinicionSeccion[] = [
     titulo: 'Formas de pago',
     descripcion: 'Activa o desactiva las formas de pago disponibles al registrar cobros.',
     Icono: CreditCardIcon,
-    acento: 'navy',
   },
   {
     id: 'bancos',
     titulo: 'Instituciones bancarias',
     descripcion: 'Administra el catálogo de bancos que se usan en los cobros.',
     Icono: BankIcon,
-    acento: 'sky',
   },
   {
     id: 'maestros',
     titulo: 'Catálogos maestros',
     descripcion: 'Consulta y administra los catálogos de referencia del receptor DTE.',
     Icono: FileIcon,
-    acento: 'teal',
   },
 ]
 
@@ -81,15 +77,13 @@ export function ConfiguracionesCobros() {
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader
-        eyebrow="Configuración"
         title="Configuraciones"
-        description="Selecciona una tarjeta para administrar sus opciones en una ventana independiente."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {secciones.map(({ id, titulo, descripcion, Icono, acento }) => (
+        {secciones.map(({ id, titulo, descripcion, Icono }) => (
           <ActionCard key={id} title={titulo} description={descripcion} Icon={Icono}
-            onClick={() => setSeccion(id)} ctaLabel="Abrir configuración" tone={acento} />
+            onClick={() => setSeccion(id)} ctaLabel="Administrar" tone="sky" />
         ))}
       </div>
 
@@ -185,8 +179,8 @@ function FormasPanel({ datos, ocupado, cambiar }: {
           return {
             id: forma.id, codigo: forma.codigo, titulo: <span className="inline-flex items-center gap-2"><Icono className="size-4 shrink-0" />{forma.nombre}</span>,
             texto: forma.codigo + ' ' + forma.nombre, filtro: String(forma.activo),
-            estado: <Badge tone={forma.activo ? 'teal' : 'neutral'}>{forma.activo ? 'Activa' : 'Inactiva'}</Badge>,
-            acciones: <Button size="sm" variant={forma.activo ? 'secondary' : 'info'} disabled={ocupado}
+            estado: <Badge tone={forma.activo ? 'success' : 'neutral'}>{forma.activo ? 'Activa' : 'Inactiva'}</Badge>,
+            acciones: <Button size="sm" variant="secondary" disabled={ocupado}
               aria-label={(forma.activo ? 'Desactivar ' : 'Activar ') + forma.nombre}
               onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>{forma.activo ? 'Desactivar' : 'Activar'}</Button>,
           }
@@ -205,17 +199,18 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
 }) {
   const editado = editor?.tipo === 'editar' ? editor.banco : undefined
   return <div className="space-y-3">
-    <Button size="sm" onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>Agregar institución</Button>
+    <Button size="sm" icon={PlusIcon} variant={editor ? 'secondary' : 'primary'}
+      onClick={() => setEditor({ tipo: 'nuevo' })} disabled={editor?.tipo === 'nuevo'}>Agregar institución</Button>
     {editor && <FormBanco key={editado?.id ?? 'nuevo'} banco={editado} onGuardado={guardado} onCancelar={() => setEditor(null)} />}
     <ListadoLocal etiqueta="Instituciones bancarias" placeholder="Nombre de la institución" filtro={filtroActivos}
       filas={datos.bancos.map(banco => ({
         id: banco.id, codigo: banco.id, titulo: <span className="inline-flex items-center gap-2"><BankIcon className="size-4 shrink-0" />{banco.nombre}</span>,
         texto: banco.nombre, filtro: String(banco.activo),
         datos: banco.enUso ? 'En uso: no se puede eliminar' : undefined,
-        estado: <Badge tone={banco.activo ? 'teal' : 'neutral'}>{banco.activo ? 'Activa' : 'Inactiva'}</Badge>,
+        estado: <Badge tone={banco.activo ? 'success' : 'neutral'}>{banco.activo ? 'Activa' : 'Inactiva'}</Badge>,
         acciones: <>
-          <Button size="sm" variant="secondary" onClick={() => setEditor({ tipo: 'editar', banco })}>Editar</Button>
-          {!banco.enUso && <Button size="sm" variant="danger" disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar</Button>}
+          <Button size="sm" variant="secondary" icon={EditIcon} onClick={() => setEditor({ tipo: 'editar', banco })}>Editar institución</Button>
+          {!banco.enUso && <Button size="sm" variant="danger" icon={TrashIcon} disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar institución</Button>}
         </>,
       }))} />
   </div>
@@ -259,7 +254,7 @@ function FormBanco({ banco, onGuardado, onCancelar }: {
       </label>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={saving}>Guardar</Button>
+        <Button type="submit" size="sm" disabled={saving}>{banco ? 'Guardar cambios' : 'Guardar institución'}</Button>
         <Button type="button" size="sm" variant="secondary" onClick={onCancelar} disabled={saving}>Cancelar</Button>
       </div>
     </form>

@@ -12,7 +12,7 @@ export function ListaAbonos({ cobros, moneda }: { cobros: ReporteCobro[]; moneda
     filas={cobros.map(cobro => ({
       id: cobro.id, codigo: horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos), titulo: cobro.otroMedio ?? cobro.forma,
       texto: [cobro.otroMedio, cobro.forma, cobro.banco, cobro.referencia, cobro.comentario].join(' '),
-      estado: cobro.anulado ? <Badge tone="danger">Anulado</Badge> : undefined,
+      estado: cobro.anulado ? <Badge>Anulado</Badge> : undefined,
       datos: <>
         <p><strong>{monto(cobro.importe, moneda)}</strong></p>
         {cobro.banco && <p>{cobro.banco}</p>}

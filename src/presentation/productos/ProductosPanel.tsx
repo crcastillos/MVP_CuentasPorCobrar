@@ -7,7 +7,8 @@ import { Badge } from '../ui/Card'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
-import { PageHeader } from '../ui/Layout'
+import { InfoNote, PageHeader } from '../ui/Layout'
+import { EditIcon, PlusIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 
 const pendiente = 'Pendiente de configurar'
@@ -23,8 +24,8 @@ export function ProductosPanel() {
   const [editor, setEditor] = useState<Producto | 'nuevo' | null>(null)
   const [mensaje, setMensaje] = useState('')
   return <section className="space-y-4">
-    <PageHeader title="Productos" actions={<Button onClick={() => { setMensaje(''); setEditor('nuevo') }}>Nuevo producto</Button>} />
-    <div role="status" aria-atomic="true">{mensaje}</div>
+    <PageHeader title="Productos" actions={<Button icon={PlusIcon} onClick={() => { setMensaje(''); setEditor('nuevo') }}>Crear producto</Button>} />
+    <div role="status" aria-atomic="true">{mensaje && <InfoNote tone="success">{mensaje}</InfoNote>}</div>
     {lista.error ? <ErrorState message="No pudimos cargar los productos." onRetry={lista.recargar} />
       : !lista.data ? <LoadingState label="Cargando productos…" />
       : <ListadoLocal etiqueta="Productos" placeholder="Código o nombre"
@@ -35,8 +36,8 @@ export function ProductosPanel() {
         filas={lista.data.map(p => ({
           id: p.id, codigo: p.codigo, titulo: p.nombre, texto: `${p.codigo} ${p.nombre} ${p.tipoItemNombre}`, filtro: p.tipoItemCodigo,
           datos: <>({p.tipoItemCodigo}) {p.tipoItemNombre}{!p.tipoItemActivo && ' · Inactiva'}</>,
-          estado: <Badge tone="neutral">{p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</Badge>,
-          acciones: <Button variant="secondary" size="sm" onClick={() => { setMensaje(''); setEditor(p) }}>Editar producto</Button>,
+          estado: <Badge tone={p.tipoControlInventario ? 'neutral' : 'warn'}>{p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</Badge>,
+          acciones: <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => { setMensaje(''); setEditor(p) }}>Editar producto</Button>,
         }))} />}
     {editor && <ProductoDialog producto={editor === 'nuevo' ? undefined : editor} cerrar={() => setEditor(null)}
       guardado={() => { setEditor(null); setMensaje('Producto guardado.'); lista.recargar() }} />}

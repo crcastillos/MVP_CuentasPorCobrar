@@ -230,7 +230,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
                 {lineas.length} {lineas.length === 1 ? 'ítem agregado' : 'ítems agregados'}
               </span>
             </div>
-            <Button id="agregar-producto" variant="success" size="md"
+            <Button id="agregar-producto" variant="secondary" size="md"
               aria-describedby={idError('agregar-producto', errores['agregar-producto'])}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
               disabled={lineas.length >= 200}>

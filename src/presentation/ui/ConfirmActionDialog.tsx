@@ -8,7 +8,7 @@ export function ConfirmActionDialog({
   open,
   title,
   message,
-  confirmLabel = 'Continuar',
+  confirmLabel,
   cancelLabel = 'Cancelar',
   onConfirm,
   onCancel,
@@ -16,7 +16,7 @@ export function ConfirmActionDialog({
   open: boolean
   title: string
   message: string
-  confirmLabel?: string
+  confirmLabel: string
   cancelLabel?: string
   onConfirm: () => void
   onCancel: () => void
@@ -42,7 +42,7 @@ export function ConfirmActionDialog({
       </span>
       <h2 id={`${id}-title`} className="mt-4 text-lg font-semibold text-navy">{title}</h2>
       <p id={`${id}-message`} className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
-      <div className="mt-5 flex items-center justify-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button variant="secondary" onClick={onCancel}>{cancelLabel}</Button>
         <Button onClick={onConfirm}>{confirmLabel}</Button>
       </div>

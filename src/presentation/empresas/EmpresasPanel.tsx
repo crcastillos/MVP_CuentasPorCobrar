@@ -9,6 +9,7 @@ import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
+import { PlusIcon, SendIcon } from '../ui/Icons'
 import { Select2 } from '../ui/Select2'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 
@@ -31,6 +32,9 @@ const estadosInvitacion: Record<EstadoInvitacion['estado'], string> = {
   aceptada: 'Invitación aceptada', vencida: 'Invitación vencida', falloEnvio: 'Falló el envío',
   pendiente: 'Invitación pendiente', envioSinConfirmar: 'Envío sin confirmar',
 }
+const tonoInvitacion = {
+  aceptada: 'success', vencida: 'warn', falloEnvio: 'danger', pendiente: 'sky', envioSinConfirmar: 'warn',
+} as const
 
 export function EmpresasPanel() {
   const consulta = useLecturaFinanciera(listarEmpresas)
@@ -57,8 +61,8 @@ export function EmpresasPanel() {
   return (
     <>
       <PageHeader eyebrow="Administración INNOVASAL" title="Empresas"
-        actions={<Button onClick={() => setAlta(true)}>Nueva empresa</Button>} />
-      {mensaje && <p className="mb-3 text-sm text-teal-deep" role="status">{mensaje}</p>}
+        actions={<Button icon={PlusIcon} onClick={() => setAlta(true)}>Registrar empresa</Button>} />
+      {mensaje && <p className="mb-3 text-sm text-navy" role="status">{mensaje}</p>}
       {error && <ErrorState message={error} />}
       {consulta.error
         ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
@@ -71,7 +75,7 @@ export function EmpresasPanel() {
             id: empresa.id, codigo: empresa.nit ?? '—', titulo: empresa.razonSocial,
             texto: [empresa.nit, empresa.razonSocial, ...(empresa.administradoresActuales ?? []), empresa.invitacion?.email].join(' '),
             filtro: empresa.invitacion?.estado,
-            estado: empresa.invitacion && <Badge tone={empresa.invitacion.estado === 'aceptada' ? 'teal' : 'neutral'}>
+            estado: empresa.invitacion && <Badge tone={tonoInvitacion[empresa.invitacion.estado]}>
               {estadosInvitacion[empresa.invitacion.estado]}</Badge>,
             datos: <>
               <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
@@ -83,7 +87,7 @@ export function EmpresasPanel() {
               {empresa.invitacion && <p className="text-xs text-slate">Destinatario de la invitación: {empresa.invitacion.email}</p>}
             </>,
             acciones: empresa.invitacion && empresa.invitacion.estado !== 'aceptada' ? (
-              <Button size="sm" variant="secondary" disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
+              <Button size="sm" variant="secondary" icon={SendIcon} disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
                 {reenviando === empresa.id ? 'Reenviando…' : 'Reenviar invitación'}
               </Button>
             ) : undefined,

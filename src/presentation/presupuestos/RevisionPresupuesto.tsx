@@ -135,12 +135,12 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       </>}
       title={`Presupuesto P-${flujo.referencia}`}
       titleRef={encabezado}
-      description={`Versión ${flujo.numeroVersion} · ${estadosPresupuesto[flujo.estado]}`}
+      description={`Versión ${flujo.numeroVersion}`}
       actions={<>
-        {!flujo.soloRevision && <Button size="md" variant="primary" disabled={cargando || ocupado}
+        {!flujo.soloRevision && <Button size="md" variant="secondary" disabled={cargando || ocupado}
           onClick={event => setVistaPrevia({ id: datos.id, origen: event.currentTarget })}>
           <EyeIcon className="h-[18px] w-[18px]" />
-          Vista previa
+          Previsualizar presupuesto
         </Button>}
         <Button size="md" variant="secondary" onClick={volver}>
           <ChevronLeftIcon className="h-[18px] w-[18px]" />
@@ -219,7 +219,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
         Editar borrador
       </Button>}
       {opciones.map(a => <Button key={a}
-        variant={a === 'versionar' ? 'success' : a === 'aprobar' ? 'primary' : 'secondary'}
+        variant={a === 'aprobar' || a === 'versionar' ? 'primary' : 'secondary'}
         size="md" disabled={ocupado || cargando} onClick={e => {
           botonOrigen.current = e.currentTarget
           anunciar(''); setError(undefined)
@@ -270,7 +270,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       contexto={<div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Versiones del presupuesto">
           {flujo.versiones.map(v => <Button key={v.id} size="sm"
-            variant={v.id === datos.id ? 'success' : 'secondary'}
+            variant={v.id === datos.id ? 'selected' : 'secondary'}
             disabled={v.id === datos.id || ocupado || cargando}
             aria-current={v.id === datos.id ? 'true' : undefined}
             onClick={() => abrirVersion(v.id)}>Versión {v.numeroVersion} · {

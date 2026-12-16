@@ -126,7 +126,7 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
     </Field>
   }
 
-  return <FormDialog open title={cliente ? 'Editar cliente' : 'Guardar como cliente'} size="lg"
+  return <FormDialog open title={cliente ? 'Editar cliente' : venta ? 'Guardar como cliente' : 'Crear cliente'} size="lg"
     onClose={cerrar} saving={ocupado}>
     {!consulta.data ? (consulta.error
       ? <ErrorState message={consulta.error} />

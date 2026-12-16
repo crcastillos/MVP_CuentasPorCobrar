@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ComponentType, ReactNode, SVGProps } from 'react'
 
 type Variant =
   | 'primary'
@@ -6,41 +6,43 @@ type Variant =
   | 'ghost'
   | 'danger'
   | 'dangerSolid'
-  | 'info'
-  | 'success'
+  | 'selected'
 type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-line-strong disabled:text-white disabled:shadow-none',
+    'bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-surface-muted disabled:text-navy-soft disabled:shadow-none',
   secondary:
     'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-surface-muted disabled:text-slate-soft disabled:hover:border-line-strong disabled:hover:bg-white',
   ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
-  danger: 'text-danger bg-danger-soft border border-danger-line hover:bg-[#ffe5e2] active:bg-[#ffd6d2]',
+  danger: 'text-danger bg-danger-soft border border-danger-line enabled:hover:bg-[#ffe5e2] enabled:active:bg-[#ffd6d2] disabled:bg-surface-muted disabled:text-navy-soft disabled:border-line',
   dangerSolid:
-    'bg-danger text-white border border-danger shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-line-strong disabled:border-line-strong disabled:text-white',
-  info: 'bg-sky-soft text-sky-deep border border-sky-line hover:bg-[#c9d9ff] active:bg-[#bccfff]',
-  success: 'bg-teal-soft text-teal-deep border border-teal-line hover:bg-[#d2eff1] active:bg-[#c2e8eb] disabled:text-slate-soft',
+    'bg-danger text-white border border-danger shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-surface-muted disabled:border-line disabled:text-navy-soft',
+  selected: 'bg-sky-soft text-sky-deep border border-sky-line enabled:hover:bg-[#c9d9ff] disabled:text-navy-soft',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold',
-  md: 'h-10 gap-2 rounded-lg px-4 text-sm font-semibold',
+  sm: 'min-h-8 gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold leading-tight',
+  md: 'min-h-10 gap-2 rounded-lg px-4 py-2 text-sm font-semibold leading-tight',
 }
 
 export function Button({
   variant = 'primary',
   size = 'md',
+  icon: Icon,
   className = '',
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; children?: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant; size?: Size; icon?: ComponentType<SVGProps<SVGSVGElement>>; children?: ReactNode
+}) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex min-w-0 items-center justify-center text-center transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
+      {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
       {children}
     </button>
   )

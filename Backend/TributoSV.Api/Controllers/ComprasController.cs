@@ -6,34 +6,35 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using TributoSV.Api.Proveedores;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Domain.Entities;
 using TributoSV.Infrastructure.Identity;
 using TributoSV.Infrastructure.Persistence;
-using TributoSV.Infrastructure.Persistence.Configurations;
 using TributoSV.Infrastructure.Proveedores;
 
 namespace TributoSV.Api.Controllers;
 
-public sealed record ConfirmarCompraRequest(string Comprobante, bool ConfirmarReceptor);
+public sealed record DestinoLineaCompra(int Numero, string? Destino);
+public sealed record ConfirmarCompraRequest(string Comprobante, bool ConfirmarReceptor, DestinoLineaCompra[]? Lineas,
+    string? EvidenciaDistincion = null);
 
 [ApiController]
 [Route("api/compras")]
 [Authorize(Policy = RequisitoAccesoCuenta.Compras)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ComprasController(AppDbContext db, AccesoCuenta acceso, ICurrentUserService usuario,
+public sealed partial class ComprasController(AppDbContext db, AccesoCuenta acceso, ICurrentUserService usuario,
     ProveedoresService proveedores, IDataProtectionProvider proteccion) : ControllerBase
 {
+    private const int MaxConfirmacion = 4 * LectorCompraJson.MaxBytes + 65536;
     private const string ReceptorAjeno = "Este documento no corresponde a la empresa seleccionada. Revisa el archivo.";
     private const string RevisionVencida = "La revisión venció. Vuelve a cargar el archivo.";
     private readonly ITimeLimitedDataProtector comprobantes =
-        proteccion.CreateProtector("TributoSV.Compras.Confirmacion.v1").ToTimeLimitedDataProtector();
+        proteccion.CreateProtector("TributoSV.Compras.Confirmacion.v3").ToTimeLimitedDataProtector();
 
     private sealed record Revision(long EmpresaId, string UsuarioId, string Tipo, int Version, DatosDteCompra Datos,
         string? TipoReceptor, string? NumeroReceptor, string? NrcReceptor, bool RequiereConfirmarReceptor,
-        string Emisor, string Nrc, long ProveedorId);
+        string Emisor, string Nrc, long ProveedorId, ItemDteCompra[] Lineas);
 
     [HttpPost("previsualizar")]
     [Consumes("application/json")]
@@ -49,21 +50,25 @@ public sealed class ComprasController(AppDbContext db, AccesoCuenta acceso, ICur
         var confirmar = AltaProveedorDesdeJson.ConfirmacionRequerida(empresa, dte.Tipo, dte.TipoReceptor,
             dte.NumeroReceptor, dte.NrcReceptor, ReceptorAjeno);
         var proveedor = await proveedores.ResolverDesdeDteAsync(empresa.Id, dte.IdentificadorEmisor, dte.NrcEmisor, ct);
+        if (dte.Lineas.Select(x => x.Numero).Distinct().Count() != dte.Lineas.Length)
+            throw Error("archivo", "El documento repite un número de línea. Revisa el archivo.");
         string? comprobante = null;
         if (proveedor is not null)
         {
             var revision = new Revision(empresa.Id, usuario.UserId!, dte.Tipo, dte.Version, dte.Datos,
                 dte.TipoReceptor, dte.NumeroReceptor, dte.NrcReceptor, confirmar,
-                dte.IdentificadorEmisor, dte.NrcEmisor, proveedor.Id);
+                dte.IdentificadorEmisor, dte.NrcEmisor, proveedor.Id, dte.Lineas);
             comprobante = comprobantes.Protect(JsonSerializer.Serialize(revision), TimeSpan.FromMinutes(15));
         }
 
         return Ok(new { comprobante, empresa = empresa.RazonSocial, proveedor = proveedor?.Nombre,
-            requiereConfirmarReceptor = confirmar, dte.Tipo, dte.Version, dte.Datos });
+            requiereConfirmarReceptor = confirmar, dte.Tipo, dte.Version, datos = DatosConTotalExacto(dte.Datos),
+            lineas = dte.Lineas.Select(l => new { l.Numero, l.Descripcion, l.Cantidad, l.Unidad, l.Importe,
+                importeExacto = DecimalExacto(l.Importe) }).ToArray() });
     }
 
     [HttpPost("confirmar")]
-    [RequestSizeLimit(8192)]
+    [RequestSizeLimit(MaxConfirmacion)]
     public async Task<IActionResult> Confirmar(ConfirmarCompraRequest request, CancellationToken ct)
     {
         var empresa = await EmpresaAsync(ct);
@@ -82,6 +87,15 @@ public sealed class ComprasController(AppDbContext db, AccesoCuenta acceso, ICur
         if (proveedor?.Id != revision.ProveedorId)
             throw Error("comprobante", "La ficha del proveedor cambió. Vuelve a cargar el archivo.");
 
+        var elecciones = request.Lineas;
+        if (elecciones is null || elecciones.Length != revision.Lineas.Length
+            || elecciones.Any(x => x is null || x.Destino is not (LineaCompra.Inventario or LineaCompra.Gasto))
+            || elecciones.Select(x => x.Numero).Distinct().Count() != elecciones.Length)
+            throw Error("lineas", "Selecciona el destino de cada línea de la compra.");
+        var destinos = elecciones.ToDictionary(x => x.Numero, x => x.Destino!);
+        if (revision.Lineas.Any(x => !destinos.ContainsKey(x.Numero)))
+            throw Error("lineas", "Las líneas no coinciden con el documento revisado. Vuelve a cargar el archivo.");
+
         var datos = revision.Datos;
         var compra = new Compra
         {
@@ -89,43 +103,20 @@ public sealed class ComprasController(AppDbContext db, AccesoCuenta acceso, ICur
             Tipo = revision.Tipo, Version = revision.Version, Ambiente = datos.Ambiente,
             NumeroControl = datos.NumeroControl, FechaEmision = datos.FechaEmision, Moneda = datos.Moneda,
             Total = datos.Total, IdentificadorEmisor = revision.Emisor, NrcEmisor = revision.Nrc,
-            ConfirmadoPor = revision.UsuarioId, ConfirmadoEnUtc = DateTime.UtcNow, ReceptorConfirmadoExpresamente = confirmar,
+            ConfirmadoPor = revision.UsuarioId, ReceptorConfirmadoExpresamente = confirmar,
+            Lineas = revision.Lineas.Select(x => new LineaCompra
+            {
+                Numero = x.Numero, Descripcion = x.Descripcion, Cantidad = x.Cantidad, Destino = destinos[x.Numero],
+                Unidad = x.Unidad, Importe = x.Importe,
+            }).ToList(),
         };
-        db.Compras.Add(compra);
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: CompraConfiguration.CodigoUnico })
-        {
-            db.Entry(compra).State = EntityState.Detached;
-            var previa = await db.Compras.AsNoTracking().SingleAsync(x =>
-                x.EmpresaId == empresa.Id && x.CodigoGeneracion == datos.CodigoGeneracion, ct);
-            var coincide = previa.ProveedorId == compra.ProveedorId && previa.IdentificadorEmisor == compra.IdentificadorEmisor
-                && previa.NrcEmisor == compra.NrcEmisor && previa.Tipo == compra.Tipo && previa.Version == compra.Version
-                && previa.Ambiente == compra.Ambiente && previa.NumeroControl == compra.NumeroControl
-                && previa.FechaEmision == compra.FechaEmision && previa.Moneda == compra.Moneda && previa.Total == compra.Total;
-
-            if (coincide)
-                return Conflict(new { codigo = "COMPRA_REGISTRADA", detail = "Esta compra ya está registrada.", recursoId = previa.Id });
-            return Conflict(new { codigo = "COMPRA_DATOS_DISTINTOS",
-                detail = "Ya hay una compra con este código, pero los datos no coinciden. Revisa el documento." });
-        }
-        return CreatedAtAction(nameof(Consultar), new { id = compra.Id }, new { compraId = compra.Id });
-    }
-
-    [HttpGet("{id:long}")]
-    public async Task<IActionResult> Consultar(long id, CancellationToken ct)
-    {
-        var empresa = await EmpresaAsync(ct);
-        var compra = await db.Compras.AsNoTracking().Where(x => x.EmpresaId == empresa.Id && x.Id == id)
-            .Select(x => new { x.Id, empresa = empresa.RazonSocial, proveedor = x.Proveedor.Nombre, x.Tipo, x.Version,
-                datos = new DatosDteCompra(x.CodigoGeneracion, x.Ambiente, x.NumeroControl, x.FechaEmision, x.Moneda, x.Total) })
-            .SingleOrDefaultAsync(ct);
-        return compra is null ? NotFound() : Ok(compra);
+        compra.EvidenciaDistincion = TextoCompra(request.EvidenciaDistincion, "evidenciaDistincion", 500);
+        return await GuardarCompraAsync(compra, ct);
     }
 
     private Revision LeerRevision(string comprobante)
     {
-        if (string.IsNullOrEmpty(comprobante) || comprobante.Length > 4096) throw Error("comprobante", RevisionVencida);
+        if (string.IsNullOrEmpty(comprobante) || comprobante.Length > MaxConfirmacion) throw Error("comprobante", RevisionVencida);
         try
         {
             return JsonSerializer.Deserialize<Revision>(comprobantes.Unprotect(comprobante))

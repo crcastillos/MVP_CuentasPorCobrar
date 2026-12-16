@@ -33,15 +33,16 @@ export function CardHeader({
   )
 }
 
-type Tone = 'navy' | 'sky' | 'teal' | 'neutral' | 'danger' | 'warn'
+type Tone = 'navy' | 'sky' | 'teal' | 'neutral' | 'success' | 'danger' | 'warn'
 
 const tones: Record<Tone, string> = {
   navy: 'bg-navy/8 text-navy border-navy/10',
   sky: 'bg-sky-soft text-sky-deep border-sky-line',
   teal: 'bg-teal-soft text-teal-deep border-teal-line',
-  neutral: 'bg-surface-muted text-slate border-line',
+  neutral: 'bg-surface-muted text-navy-soft border-line',
+  success: 'bg-success-soft text-success border-success-line',
   danger: 'bg-danger-soft text-danger border-danger-line',
-  warn: 'bg-warn-soft text-warn border-warn-line',
+  warn: 'bg-warn-soft text-warn-deep border-warn-line',
 }
 
 export function Badge({

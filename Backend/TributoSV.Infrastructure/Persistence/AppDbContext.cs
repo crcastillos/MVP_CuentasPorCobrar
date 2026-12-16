@@ -103,7 +103,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
             .ToListAsync(ct)).SingleOrDefault();
 
     public IQueryable<LineaIngresoInventario> Existencias(long empresa) =>
-        LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa);
+        LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.Compensacion == null);
+
+    public IQueryable<LineaIngresoInventario> ConSaldo(long empresa) =>
+        Existencias(empresa).Where(x => x.Cantidad > x.SalidasInternas.Sum(s => s.Cantidad));
 
     public async Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct)
     {

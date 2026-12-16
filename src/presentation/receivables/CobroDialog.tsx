@@ -136,7 +136,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
     <FormDialog open title={cobro ? 'Editar cobro' : 'Registrar cobro'} size="lg" onClose={cerrar} saving={saving} footer={
       <>
         <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
-        <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar y confirmar</Button>
+        <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar cobro</Button>
       </>
     }>
       <form id="form-cobro" className="space-y-4" onSubmit={(e) => void guardar(e)}>
