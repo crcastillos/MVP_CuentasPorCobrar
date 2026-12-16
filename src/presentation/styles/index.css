@@ -249,3 +249,16 @@
     font-size: 0.54rem;
   }
 }
+
+/* Animaciones mínimas para Sheet y menús (sin tw-animate-css); respetan prefers-reduced-motion. */
+@keyframes sheet-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes sheet-out-left { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='sheet-content'][data-state='open'] { animation: sheet-in-left 0.25s ease-out; }
+  [data-slot='sheet-content'][data-state='closed'] { animation: sheet-out-left 0.2s ease-in; }
+  [data-slot='sheet-overlay'][data-state='open'] { animation: overlay-in 0.2s ease-out; }
+  [data-slot='sheet-overlay'][data-state='closed'] { animation: overlay-out 0.2s ease-in; }
+}

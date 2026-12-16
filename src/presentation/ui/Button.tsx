@@ -7,11 +7,14 @@ type Variant =
   | 'danger'
   | 'dangerSolid'
   | 'selected'
+  | 'success'
+  | 'info'
+  | 'warning'
 type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   primary:
-    'bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-surface-muted disabled:text-navy-soft disabled:shadow-none',
+    'bg-primary text-primary-foreground shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-primary-hover active:bg-primary-hover disabled:bg-surface-muted disabled:text-navy-soft disabled:shadow-none',
   secondary:
     'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-surface-muted disabled:text-slate-soft disabled:hover:border-line-strong disabled:hover:bg-white',
   ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
@@ -19,6 +22,11 @@ const variants: Record<Variant, string> = {
   dangerSolid:
     'bg-danger text-white border border-danger shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-surface-muted disabled:border-line disabled:text-navy-soft',
   selected: 'bg-sky-soft text-sky-deep border border-sky-line enabled:hover:bg-[#c9d9ff] disabled:text-navy-soft',
+  success:
+    'bg-success text-success-foreground border border-success shadow-[0_1px_2px_0_rgba(15,23,42,0.05)] enabled:hover:bg-success/90 disabled:bg-surface-muted disabled:border-line disabled:text-navy-soft',
+  info: 'bg-info-soft text-sky-deep border border-sky-line enabled:hover:bg-sky-soft disabled:bg-surface-muted disabled:border-line disabled:text-navy-soft',
+  warning:
+    'bg-warning-soft text-warning border border-warn-line enabled:hover:bg-warn-soft-strong disabled:bg-surface-muted disabled:border-line disabled:text-navy-soft',
 }
 
 const sizes: Record<Size, string> = {
