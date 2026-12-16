@@ -1,4 +1,6 @@
 import { useId, type ComponentType, type SVGProps } from 'react'
+import { Button } from '@/presentation/shadcn/ui/button'
+import { Card } from '@/presentation/shadcn/ui/card'
 import { ChevronRightIcon } from './Icons'
 
 export type ActionCardTone = 'navy' | 'sky' | 'teal' | 'neutral' | 'success' | 'warn' | 'danger'
@@ -32,6 +34,7 @@ export function ActionCard({
   ctaLabel = 'Entrar',
   variant = 'horizontal',
   tone = 'neutral',
+  appearance = 'default',
   className = '',
 }: {
   title: string
@@ -42,6 +45,7 @@ export function ActionCard({
   ctaLabel?: string
   variant?: 'horizontal' | 'vertical'
   tone?: ActionCardTone
+  appearance?: 'default' | 'shadcn'
   className?: string
 }) {
   const titleId = useId()
@@ -74,6 +78,17 @@ export function ActionCard({
 
   if (!onClick || disabled) {
     return <article {...common} className={`${base} ${layout} ${className}`}>{body}</article>
+  }
+
+  if (appearance === 'shadcn') {
+    return (
+      <Card className="h-full gap-0 rounded-2xl py-0 shadow-xs hover:border-navy/25">
+        <Button unstyled onClick={onClick} {...common}
+          className={`group flex h-full rounded-[inherit] p-5 text-left transition-colors hover:bg-surface-soft/60 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal motion-reduce:transition-none ${layout} ${className}`}>
+          {body}
+        </Button>
+      </Card>
+    )
   }
 
   return <button type="button" {...common} onClick={onClick} aria-disabled={disabled || undefined}

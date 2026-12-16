@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getCaptcha } from '../../infrastructure/http/auth'
-import { RefreshIcon } from '../ui/Icons'
-import { controlClassName } from '../ui/controls'
+import { Button } from '@/presentation/shadcn/ui/button'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Alert, AlertDescription } from '@/presentation/shadcn/ui/alert'
+import { AlertIcon, RefreshIcon } from '../ui/Icons'
 
 export interface CaptchaValue {
   challengeId: string
@@ -53,26 +55,31 @@ export function CaptchaBox({
             <span className="text-xs text-slate">Cargando…</span>
           )}
         </div>
-        <button
+        <Button variant="outline" size="icon"
           type="button"
           onClick={() => void load()}
           disabled={loading || disabled}
           aria-label="Generar nuevo CAPTCHA"
-          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-navy transition-colors hover:bg-surface-soft disabled:opacity-60"
+          className="rounded-lg text-navy shadow-none"
         >
           <RefreshIcon className="h-4 w-4" />
-        </button>
+        </Button>
       </div>
-      <input
+      <Input
         id={inputId}
-        className={controlClassName}
+        aria-describedby={error && inputId ? `${inputId}-aviso` : undefined}
         placeholder="Escribe los caracteres de la imagen"
         value={value.answer}
         onChange={(event) => onChange({ ...value, answer: event.target.value })}
         disabled={disabled}
         autoComplete="off"
       />
-      {error ? <p className="text-xs text-danger">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive" id={inputId ? `${inputId}-aviso` : undefined} className="border-danger-line px-3 py-2">
+          <AlertIcon />
+          <AlertDescription>{error} Genera una imagen nueva para continuar.</AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   )
 }

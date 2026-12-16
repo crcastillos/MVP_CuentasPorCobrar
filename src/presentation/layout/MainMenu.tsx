@@ -135,7 +135,7 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
                 <span aria-hidden="true" className="h-px flex-1 bg-line" />
               </div>
               <div className={claseTrabajo}>
-                {trabajo.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} variant="vertical"
+                {trabajo.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} variant="vertical" appearance="shadcn"
                   onSelect={() => onSelect(modulo.id)} />)}
               </div>
             </section>
@@ -147,7 +147,7 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
                 <span aria-hidden="true" className="h-px flex-1 bg-line" />
               </div>
               <div className={cuadricula}>
-                {administracion.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+                {administracion.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} appearance="shadcn" onSelect={() => onSelect(modulo.id)} />)}
               </div>
             </section>
           )}
@@ -290,15 +290,16 @@ function MenuGrupo({ titulo, enfocar, otrasOperaciones, children }: {
   )
 }
 
-function TarjetaModulo({ modulo, onSelect, variant = 'horizontal' }: {
+function TarjetaModulo({ modulo, onSelect, variant = 'horizontal', appearance }: {
   modulo: DatosTarjeta
   onSelect: () => void
   variant?: 'horizontal' | 'vertical'
+  appearance?: 'shadcn'
 }) {
   return (
     <div data-modulo-menu={modulo.id} className="min-w-0">
       <ActionCard title={modulo.titulo} description={modulo.descripcion} Icon={modulo.Icono}
-        onClick={onSelect} tone={modulo.tone} variant={variant} className="w-full wrap-anywhere" />
+        onClick={onSelect} tone={modulo.tone} variant={variant} appearance={appearance} className="w-full wrap-anywhere" />
     </div>
   )
 }
