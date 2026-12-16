@@ -21,6 +21,9 @@ import {
   centavos, confirmarCambio, confirmarConMotivo, controlFinanciero, esConflicto, importeSeleccionado,
   mensajeError, monto, notificarFinanzas, seleccionVacia, useClaveOperacion, useLecturaFinanciera,
 } from './finanzasUi'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Plegable } from '../ui/Plegable'
 
 const estados = { PENDIENTE: 'Pendiente', PARCIAL: 'Parcialmente pagado', LIQUIDADO: 'Liquidado' }
 const estadosNota = { PENDIENTE: 'Pendiente de aplicación', APLICADA: 'Aplicada', RETIRADA: 'Retirada' }
@@ -163,8 +166,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
           <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
         </dl>
       ) : (
-        <details className="rounded-lg border border-line px-3 py-2">
-          <summary className="cursor-pointer text-xs font-medium text-link">Detalle financiero</summary>
+        <Plegable titulo="Detalle financiero" className="rounded-lg border border-line px-3 py-2" tituloClassName="text-xs font-medium text-link">
           <dl className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Dato titulo="Cobros vigentes" valor={monto(info.totalCobrado, moneda)} />
             <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
@@ -172,7 +174,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
             <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
             <Dato titulo="Último pago" valor={info.ultimoPagoUtc ? horaCapturada(info.ultimoPagoUtc, info.ultimoPagoDesfase ?? 0) : '—'} />
           </dl>
-        </details>
+        </Plegable>
       )}
       <div className="flex flex-wrap gap-1.5">
         {soloConsulta ? null : info.condicionPago === null ? (
@@ -199,12 +201,12 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
           : tab === 'notas' ? 'Número de control o código de generación' : 'Usuario o motivo'}
         limpiar={() => { setBuscar(''); setEstado(''); setPage(1) }}
         filtros={<Field htmlFor={filtroId} label={tab === 'auditoria' ? 'Acción' : 'Estado'}>
-          <select id={filtroId} className={campoListado + ' sm:max-w-xs'} value={estado}
+          <SelectInput id={filtroId} className={campoListado + ' sm:max-w-xs'} value={estado}
             onChange={e => { setEstado(e.target.value); setPage(1) }}>
             <option value="">Todos</option>
             {Object.entries(tab === 'cobros' ? { vigente: 'Vigente', anulado: 'Anulado' }
               : tab === 'notas' ? estadosNota : operaciones).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
-          </select>
+          </SelectInput>
         </Field>} />}
       {tab === 'cobros' && (cobros.data ? <>
         <ListadoRegistros etiqueta="Cobros" total={cobros.data.total} actualizando={cobros.consultando}
@@ -250,11 +252,10 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
             datos: <>
               <p>{cambio.usuarioId}</p>
               {cambio.motivo && <p>{cambio.motivo}</p>}
-              <details className="mt-1">
-                <summary className="cursor-pointer font-semibold text-ink">Ver cambios</summary>
+              <Plegable titulo="Ver cambios" className="mt-1" tituloClassName="font-semibold text-ink">
                 <AuditoriaValor titulo="Antes" valor={cambio.antes} />
                 <AuditoriaValor titulo="Después" valor={cambio.despues} />
-              </details>
+              </Plegable>
             </>,
           }))} />
         {auditoria.data.total > 0 && pagina(auditoria.data)}
@@ -371,7 +372,7 @@ function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, 
         <>
           <Button size="sm" variant="secondary" onClick={() => setSeleccion(seleccionVacia)}>Quitar todos los ítems</Button>
           <Field label="Motivo de la corrección" htmlFor="motivo-retencion" required>
-            <textarea className={controlFinanciero} id="motivo-retencion" required maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <Textarea className={controlFinanciero} id="motivo-retencion" required maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </Field>
         </>
       ) : null}

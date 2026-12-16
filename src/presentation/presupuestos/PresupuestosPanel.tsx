@@ -13,6 +13,9 @@ import { EditorPresupuesto } from './EditorPresupuesto'
 import { RevisionPresupuesto } from './RevisionPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
 import { BadgeVencido, EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/presentation/shadcn/ui/table'
 
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 const fechaCorta = (valor: string) => valor.slice(0, 10).split('-').reverse().join('/')
@@ -52,7 +55,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
             </label>
             <div className="relative">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate" />
-              <input id={idBuscar} type="search" value={buscar}
+              <Input id={idBuscar} type="search" value={buscar}
                 placeholder="Buscar por referencia (ej. P-11351) o nombre del cliente"
                 onChange={e => { setBuscar(e.target.value); setPagina(1) }}
                 className={`${controlClassName} pl-10`} />
@@ -75,12 +78,12 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
             <label htmlFor={idEstado} className="mb-2 block text-xs font-semibold text-slate">
               Estado
             </label>
-            <select id={idEstado} value={estado} className={controlClassName}
+            <SelectInput id={idEstado} value={estado} className={controlClassName}
               onChange={e => { setEstado(e.target.value); setPagina(1) }}>
               <option value="">Todos</option>
               {Object.entries(estadosPresupuesto).filter(([clave]) => !soloRevision || clave !== 'borrador')
                 .map(([clave, texto]) => <option key={clave} value={clave}>{texto}</option>)}
-            </select>
+            </SelectInput>
           </div>
         </div>
       </div>
@@ -117,70 +120,65 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
       : <>
         <Card className="overflow-hidden">
           <div className="hidden overflow-x-auto md:block">
-            <table aria-label="Presupuestos" className="w-full min-w-[860px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-line">
-                  <th scope="col" className="px-5 py-3.5 text-xs font-semibold text-slate">Referencia</th>
-                  <th scope="col" className="px-5 py-3.5 text-xs font-semibold text-slate">Cliente</th>
-                  <th scope="col" className="px-5 py-3.5 text-xs font-semibold text-slate">Documento y monto</th>
-                  <th scope="col" className="px-5 py-3.5 text-xs font-semibold text-slate">Estado</th>
-                  <th scope="col" className="px-5 py-3.5 text-right text-xs font-semibold text-slate">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {listado.data.items.map(p => <tr key={p.id} className="transition-colors hover:bg-surface-soft/60">
-                  <td className="whitespace-nowrap px-5 py-4 align-top text-sm tabular-nums text-slate">P-{p.referencia}</td>
-                  <th scope="row" className="px-5 py-4 align-top text-sm font-semibold text-navy [overflow-wrap:anywhere]">
-                    {p.cliente}
-                  </th>
-                  <td className="px-5 py-4 align-top text-sm">
-                    <p className="text-ink tabular-nums">
-                      {p.tipo && tipos[p.tipo]}{p.tipo ? ' · ' : ''}<Money value={p.total} className="font-semibold" />
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate tabular-nums">
-                      Actualizado {fechaCorta(p.actualizadoEn)}
-                      {p.validoHasta && ` · Válido hasta ${fechaCorta(p.validoHasta)}`}
-                    </p>
-                  </td>
-                  <td className="px-5 py-4 align-top">
+            <Table aria-label="Presupuestos" className="w-full min-w-[860px] border-collapse text-left">
+              <TableHeader className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableRow className="border-b border-border">
+                  <TableHead scope="col" className="px-5 py-3">Cliente y referencia</TableHead>
+                  <TableHead scope="col" className="px-5 py-3">Documento y vigencia</TableHead>
+                  <TableHead scope="col" className="px-5 py-3 text-right">Monto</TableHead>
+                  <TableHead scope="col" className="px-5 py-3">Estado</TableHead>
+                  <TableHead scope="col" className="px-5 py-3 text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-border">
+                {listado.data.items.map(p => <TableRow key={p.id} className="transition-colors hover:bg-muted/50">
+                  <TableHead scope="row" className="px-5 py-4 text-left align-top font-normal [overflow-wrap:anywhere]">
+                    <p className="text-[15px] font-semibold leading-snug text-foreground">{p.cliente}</p>
+                    <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">P-{p.referencia} · Versión {p.numeroVersion}</p>
+                  </TableHead>
+                  <TableCell className="px-5 py-4 align-top">
+                    <p className="text-[13px] text-foreground">{p.tipo ? tipos[p.tipo] : '—'}</p>
+                    {p.validoHasta && <p className="text-xs tabular-nums text-muted-foreground">Válido hasta {fechaCorta(p.validoHasta)}</p>}
+                    <p className="text-xs tabular-nums text-muted-foreground">Actualizado {fechaCorta(p.actualizadoEn)}</p>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-5 py-4 text-right align-top tabular-nums">
+                    <Money value={p.total} className="text-lg font-bold text-foreground" />
+                  </TableCell>
+                  <TableCell className="px-5 py-4 align-top">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <EstadoPresupuestoBadge estado={p.estado} />
                       {p.vencido && <BadgeVencido />}
                     </div>
-                    <p className="mt-1.5 text-xs text-slate">Versión {p.numeroVersion}</p>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-4 text-right align-top">
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap px-5 py-3 text-right align-top">
                     <Button variant="secondary" size="sm" onClick={() => setEditor(p.id)}>
                       <EyeIcon className="h-4 w-4" />
                       Ver presupuesto
                     </Button>
-                  </td>
-                </tr>)}
-              </tbody>
-            </table>
+                  </TableCell>
+                </TableRow>)}
+              </TableBody>
+            </Table>
           </div>
           <ul aria-label="Presupuestos" className="divide-y divide-line md:hidden">
-            {listado.data.items.map(p => <li key={p.id} className="space-y-3 p-4">
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-sm tabular-nums text-slate">P-{p.referencia}</span>
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  <EstadoPresupuestoBadge estado={p.estado} />
-                  {p.vencido && <BadgeVencido />}
-                </div>
+            {listado.data.items.map(p => <li key={p.id} className="space-y-2.5 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                <h2 className="min-w-40 flex-1 text-[15px] font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">{p.cliente}</h2>
+                <Money value={p.total} className="ml-auto text-lg font-bold tabular-nums text-foreground" />
               </div>
-              <h2 className="text-sm font-semibold text-navy [overflow-wrap:anywhere]">{p.cliente}</h2>
-              <div className="space-y-0.5">
-                <p className="text-sm text-ink tabular-nums">
-                  {p.tipo && tipos[p.tipo]}{p.tipo ? ' · ' : ''}<Money value={p.total} className="font-semibold" />
-                </p>
-                <p className="text-xs text-slate tabular-nums">
+              <div className="space-y-0.5 text-xs tabular-nums text-muted-foreground">
+                <p>P-{p.referencia} · Versión {p.numeroVersion}{p.tipo ? ' · ' + tipos[p.tipo] : ''}</p>
+                <p>
                   Actualizado {fechaCorta(p.actualizadoEn)}
                   {p.validoHasta && ` · Válido hasta ${fechaCorta(p.validoHasta)}`}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-slate">Versión {p.numeroVersion}</span>
-                <Button variant="secondary" size="sm" onClick={() => setEditor(p.id)}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <EstadoPresupuestoBadge estado={p.estado} />
+                  {p.vencido && <BadgeVencido />}
+                </div>
+                <Button variant="secondary" size="sm" className="ml-auto" onClick={() => setEditor(p.id)}>
                   <EyeIcon className="h-4 w-4" />
                   Ver presupuesto
                 </Button>

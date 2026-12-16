@@ -10,6 +10,7 @@ import { type DteCardData } from './DteCard'
 import { FolderIcon, SpinnerIcon, UploadIcon, FileIcon } from '../../ui/Icons'
 import { removeFromListConfirmText } from '../deleteMessages'
 import type { DteFileEntry } from '../../../domain/documents/dte'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 interface UploadPanelProps {
   entries: DteFileEntry[]
@@ -160,7 +161,7 @@ export function UploadPanel({
           </div>
         </div>
 
-        <input
+        <Input
           ref={fileInput}
           type="file"
           accept=".json,application/json"
@@ -172,7 +173,7 @@ export function UploadPanel({
             if (files.length) setPendingFiles(files)
           }}
         />
-        <input
+        <Input
           ref={folderInput}
           type="file"
           multiple

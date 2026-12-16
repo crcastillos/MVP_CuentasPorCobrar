@@ -10,8 +10,12 @@ import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
 import { PlusIcon, SendIcon } from '../ui/Icons'
-import { Select2 } from '../ui/Select2'
+import { Combobox } from '../ui/Combobox'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const catalogosObligatorios = {
   tipoPersona: 'Tipo de persona',
@@ -60,7 +64,7 @@ export function EmpresasPanel() {
 
   return (
     <>
-      <PageHeader eyebrow="Administración INNOVASAL" title="Empresas"
+      <PageHeader eyebrow="Administración INNOVASAL" title="Empresas" description="Empresas dadas de alta y sus administradores."
         actions={<Button icon={PlusIcon} onClick={() => setAlta(true)}>Registrar empresa</Button>} />
       {mensaje && <p className="mb-3 text-sm text-navy" role="status">{mensaje}</p>}
       {error && <ErrorState message={error} />}
@@ -145,7 +149,7 @@ function AltaEmpresa({ cerrar, guardada }: {
 
   function texto(campo: keyof typeof fiscal, label: string, maxLength: number, required = false, type = 'text') {
     return <Field label={label} htmlFor={id + campo} required={required}>
-      <input id={id + campo} className={controlFinanciero} type={type} maxLength={maxLength}
+      <Input id={id + campo} className={controlFinanciero} type={type} maxLength={maxLength}
         required={required} disabled={ocupado} value={fiscal[campo]} onChange={e => cambiar(campo, e.target.value)} />
     </Field>
   }
@@ -155,7 +159,7 @@ function AltaEmpresa({ cerrar, guardada }: {
     const label = catalogosObligatorios[campo]
     const resultados = opciones.map(x => ({ id: x.codigo, text: `(${x.codigo}) ${x.nombre}` }))
     return <Field label={label} htmlFor={id + campo} required>
-      <Select2 id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
+      <Combobox id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
         disabled={ocupado || disabled} valor={resultados.find(x => x.id === fiscal[campo]) ?? null}
         alCambiar={opcion => cambiar(campo, opcion?.id ?? '')}
         buscar={async texto => {
@@ -240,12 +244,12 @@ function AltaEmpresa({ cerrar, guardada }: {
               {natural && texto('dui', 'DUI', 32, !fiscal.nit)}
               {texto('nrc', 'NRC', 32, juridica)}
               <Field label="Identificador fiscal registrado" htmlFor={id + 'identificadorFiscal'}>
-                <select id={id + 'identificadorFiscal'} className={controlFinanciero} disabled={ocupado}
+                <SelectInput id={id + 'identificadorFiscal'} className={controlFinanciero} disabled={ocupado}
                   value={fiscal.identificadorFiscal} onChange={e => cambiar('identificadorFiscal', e.target.value)}>
                   <option value="">Sin confirmar</option>
                   {fiscal.nit.trim() && <option value="NIT">NIT ingresado</option>}
                   {natural && fiscal.dui.trim() && <option value="DUI">DUI ingresado</option>}
-                </select>
+                </SelectInput>
               </Field>
               {selector('actividad', datos.actividades)}
               {texto('nombreComercial', 'Nombre comercial', 500)}
@@ -257,14 +261,14 @@ function AltaEmpresa({ cerrar, guardada }: {
               {selector('distrito', distritos, !fiscal.municipio)}
               <div className="sm:col-span-2">
                 <Field label="Domicilio fiscal" htmlFor={id + 'complemento'} required>
-                  <textarea id={id + 'complemento'} className={controlFinanciero + ' w-full resize-y'} rows={3}
+                  <Textarea id={id + 'complemento'} className={controlFinanciero + ' w-full resize-y'} rows={3}
                     maxLength={500} required disabled={ocupado} value={fiscal.complemento}
                     onChange={e => cambiar('complemento', e.target.value)} />
                 </Field>
               </div>
               {texto('telefono', 'Teléfono', 50, true, 'tel')}
               <Field label="Correo fiscal" htmlFor={id + 'correoFiscal'} required error={errorCorreo} errorId={id + '-errorCorreo'}>
-                <input id={id + 'correoFiscal'} className={controlFinanciero} type="email" maxLength={250} required
+                <Input id={id + 'correoFiscal'} className={controlFinanciero} type="email" maxLength={250} required
                   disabled={ocupado} value={fiscal.correoFiscal} aria-invalid={errorCorreo ? true : undefined}
                   aria-describedby={errorCorreo ? id + '-errorCorreo' : undefined}
                   onChange={e => {
@@ -283,7 +287,7 @@ function AltaEmpresa({ cerrar, guardada }: {
           </>}
         <Field label="Correo del administrador" htmlFor={id + '-correo'} required
           error={errorAdministrador} errorId={id + '-errorAdministrador'}>
-          <input id={id + '-correo'} type="email" className={controlFinanciero}
+          <Input id={id + '-correo'} type="email" className={controlFinanciero}
             maxLength={256} required disabled={ocupado} value={correo}
             aria-invalid={errorAdministrador ? true : undefined}
             aria-describedby={errorAdministrador ? id + '-errorAdministrador' : undefined}
@@ -295,7 +299,7 @@ function AltaEmpresa({ cerrar, guardada }: {
             }} />
         </Field>
         {administrador && <label className="flex items-start gap-2 rounded-lg border border-line bg-surface-alt p-3 text-sm text-ink">
-          <input type="checkbox" className="mt-1" autoFocus required checked={confirmado} disabled={ocupado}
+          <CheckboxInput className="mt-1" autoFocus required checked={confirmado} disabled={ocupado}
             onChange={(evento) => setConfirmado(evento.target.checked)} />
           <span className="min-w-0 break-words">
             {administrador.id === null

@@ -1,8 +1,6 @@
-import { useId } from 'react'
 import { Button } from './Button'
 import { DeleteIllustration } from './DeleteIllustration'
 import { DialogShell } from './DialogShell'
-import { useDialogFocus } from './useDialogFocus'
 
 export function ConfirmDialog({
   open,
@@ -23,16 +21,13 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const id = useId()
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose: onCancel, saving: loading })
 
   return (
     <DialogShell
       open={open}
-      dialogRef={dialogRef}
       role="alertdialog"
-      titleId={`${id}-title`}
-      describedBy={`${id}-message`}
+      title={title}
+      description={message}
       hideHeader
       onClose={onCancel}
       saving={loading}
@@ -42,8 +37,8 @@ export function ConfirmDialog({
     >
       <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
         <div className="min-w-0 flex-1 text-center sm:text-left">
-          <h2 id={`${id}-title`} className="text-lg font-semibold leading-snug text-navy">{title}</h2>
-          <p id={`${id}-message`} className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
+          <h2 aria-hidden="true" className="text-lg font-semibold leading-snug text-navy">{title}</h2>
+          <p aria-hidden="true" className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
           <div className="mt-5 flex items-center justify-center gap-2 sm:justify-start">
             <Button variant="secondary" onClick={onCancel} disabled={loading}>{cancelLabel}</Button>
             <Button variant="dangerSolid" onClick={onConfirm} disabled={loading}>

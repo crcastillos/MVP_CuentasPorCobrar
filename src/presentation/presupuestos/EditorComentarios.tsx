@@ -9,6 +9,7 @@ import { UndoRedo } from '@tiptap/extensions'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import type { BloqueComentario } from '../../infrastructure/http/presupuestos'
 import { Card } from '../ui/Card'
+import { Toggle } from '@/presentation/shadcn/ui/toggle'
 
 const ItemLista = ListItem.extend({
   addKeyboardShortcuts() {
@@ -107,16 +108,15 @@ export function EditorComentarios({ bloques, cambiar, contador, ocupado, error }
     } } })
   }, [editor, ayuda, error, errorId])
 
-  const boton = 'inline-flex h-9 items-center rounded-lg border border-line-strong bg-white px-3 text-sm text-navy transition-colors hover:bg-surface-soft aria-pressed:border-teal aria-pressed:bg-teal-soft aria-pressed:text-teal-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:opacity-50'
   return <Card className="space-y-4 p-5 sm:p-6">
     <h2 id={titulo} className="text-base font-semibold text-navy">Condiciones y comentarios generales</h2>
     <div role="group" aria-label="Formato de comentarios" className="flex flex-wrap gap-2">
-      <button type="button" className={boton} aria-pressed={formato?.negrita ?? false} disabled={!editor || ocupado}
-        onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}>Negrita</button>
-      <button type="button" className={boton} aria-pressed={formato?.vineta ?? false} disabled={!editor || ocupado}
-        onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBulletList().run()}>Lista con viñetas</button>
-      <button type="button" className={boton} aria-pressed={formato?.numero ?? false} disabled={!editor || ocupado}
-        onMouseDown={e => e.preventDefault()} onClick={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</button>
+      <Toggle pressed={formato?.negrita ?? false} disabled={!editor || ocupado}
+        onMouseDown={e => e.preventDefault()} onPressedChange={() => editor?.chain().focus().toggleBold().run()}>Negrita</Toggle>
+      <Toggle pressed={formato?.vineta ?? false} disabled={!editor || ocupado}
+        onMouseDown={e => e.preventDefault()} onPressedChange={() => editor?.chain().focus().toggleBulletList().run()}>Lista con viñetas</Toggle>
+      <Toggle pressed={formato?.numero ?? false} disabled={!editor || ocupado}
+        onMouseDown={e => e.preventDefault()} onPressedChange={() => editor?.chain().focus().toggleOrderedList().run()}>Lista numerada</Toggle>
     </div>
     <EditorContent editor={editor}
       className="min-w-0 rounded-lg border border-line-strong bg-white focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/15" />

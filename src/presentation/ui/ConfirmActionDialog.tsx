@@ -1,8 +1,6 @@
-import { useId } from 'react'
 import { Button } from './Button'
 import { DialogShell } from './DialogShell'
 import { UploadIcon } from './Icons'
-import { useDialogFocus } from './useDialogFocus'
 
 export function ConfirmActionDialog({
   open,
@@ -21,16 +19,13 @@ export function ConfirmActionDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const id = useId()
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose: onCancel })
 
   return (
     <DialogShell
       open={open}
-      dialogRef={dialogRef}
       role="alertdialog"
-      titleId={`${id}-title`}
-      describedBy={`${id}-message`}
+      title={title}
+      description={message}
       hideHeader
       onClose={onCancel}
       zIndex={70}
@@ -40,8 +35,8 @@ export function ConfirmActionDialog({
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-teal-soft text-teal-deep">
         <UploadIcon className="h-7 w-7" />
       </span>
-      <h2 id={`${id}-title`} className="mt-4 text-lg font-semibold text-navy">{title}</h2>
-      <p id={`${id}-message`} className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
+      <h2 aria-hidden="true" className="mt-4 text-lg font-semibold text-navy">{title}</h2>
+      <p aria-hidden="true" className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button variant="secondary" onClick={onCancel}>{cancelLabel}</Button>
         <Button onClick={onConfirm}>{confirmLabel}</Button>

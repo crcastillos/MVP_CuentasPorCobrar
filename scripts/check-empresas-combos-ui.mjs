@@ -90,22 +90,22 @@ try {
           default: return route.fulfill({ status: 401, json: {} })
         }
       })
-      await page.goto(base)
+      await page.goto(base + '/login')
       await page.locator('#login-email').fill('interna@example.test')
       await page.locator('#login-password').fill('Credencial-sintetica')
       await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
-      await page.getByRole('button', { name: 'Administración INNOVASAL', exact: true }).click()
-      await page.getByRole('button', { name: 'Nueva empresa' }).click()
+      await page.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).click()
+      await page.getByRole('button', { name: 'Registrar empresa' }).click()
       const dialogo = page.getByRole('dialog', { name: 'Nueva empresa' })
       const combo = name => dialogo.getByRole('combobox', { name, exact: true })
       const elegir = async (label, buscar, nombre, captura = false) => {
-        const control = combo(label).and(dialogo.locator('.select2-selection'))
+        const control = combo(label)
         if (tactil) await control.tap()
         else { await control.focus(); await page.keyboard.press('Enter') }
-        const campo = dialogo.getByRole('searchbox', { name: `Buscar ${label.toLowerCase()}` })
+        const campo = dialogo.getByRole('combobox', { name: `Buscar ${label.toLowerCase()}` })
         if (tactil) await campo.fill(buscar)
         else await campo.pressSequentially(buscar)
-        const desplegable = dialogo.locator('.select2-dropdown')
+        const desplegable = dialogo.locator('[data-slot="popover-content"]')
         const opcion = desplegable.getByRole('option', { name: nombre, exact: true })
         await opcion.waitFor()
         await desplegable.getByRole('option').nth(1).waitFor({ state: 'hidden' })
@@ -118,7 +118,7 @@ try {
           await campo.press('Enter')
           assert.equal(await control.evaluate(el => el === document.activeElement), true)
         }
-        assert.equal(await control.locator('.select2-selection__rendered').getAttribute('title'), nombre)
+        assert.equal(await control.getAttribute('title'), nombre)
         await verificarGeometria(control)
       }
       await elegir('Tipo de persona', 'juridica', '(2) Jurídica')
@@ -143,7 +143,7 @@ try {
       await elegir('Distrito', '04', `(04) ${distritoLargo}`)
       if (!tactil) {
         await combo('Distrito').press('Alt+ArrowDown')
-        await dialogo.getByRole('searchbox').press('Escape')
+        await dialogo.getByRole('combobox', { name: /^Buscar/ }).press('Escape')
         assert.equal(await dialogo.isVisible(), true)
         assert.equal(await combo('Distrito').getAttribute('aria-expanded'), 'false')
       }
@@ -158,7 +158,8 @@ try {
         ['Razón social', 'Empresa sintética'], ['NIT', '000000123'], ['NRC', '00123'],
         ['Teléfono', '22220000'],
       ]) await dialogo.getByLabel(label, { exact: false }).fill(valor)
-      await combo('Identificador fiscal registrado').selectOption('NIT')
+      await combo('Identificador fiscal registrado').click()
+      await page.locator('[role="option"][data-valor="NIT"]').click()
       assert.equal(await dialogo.getByRole('button', { name: 'Buscar cuenta' }).count(), 0)
       const cuenta = dialogo.getByLabel(/^Correo del administrador\s*\*?$/)
       await cuenta.fill('empresa@example.test')

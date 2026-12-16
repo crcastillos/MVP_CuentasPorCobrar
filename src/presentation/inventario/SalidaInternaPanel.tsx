@@ -8,8 +8,10 @@ import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
-import { Select2, type OpcionSelect2 } from '../ui/Select2'
+import { Combobox, type OpcionCombobox } from '../ui/Combobox'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const datosIniciales = { equipo: '', ordenTrabajo: '', motivo: '', responsable: '' }
 const campos = [
@@ -23,7 +25,7 @@ const puntos = (valor: string) => {
   return BigInt(entero) * 10000n + BigInt(fraccion.padEnd(4, '0'))
 }
 const cantidad = (valor: bigint) => String(valor / 10000n) + '.' + String(valor % 10000n).padStart(4, '0')
-const buscarOpciones = (opciones: OpcionSelect2[]) => async (texto: string, pagina: number) => {
+const buscarOpciones = (opciones: OpcionCombobox[]) => async (texto: string, pagina: number) => {
   const normalizar = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   const filas = opciones.filter(o => normalizar(o.text).includes(normalizar(texto.trim())))
   return { results: filas.slice((pagina - 1) * 20, pagina * 20), pagination: { more: filas.length > pagina * 20 } }
@@ -32,8 +34,8 @@ const buscarOpciones = (opciones: OpcionSelect2[]) => async (texto: string, pagi
 export function SalidaInternaPanel() {
   const consulta = useLecturaFinanciera(origenesSalidaInterna)
   const [datos, setDatos] = useState(datosIniciales)
-  const [producto, setProducto] = useState<OpcionSelect2 | null>(null)
-  const [ubicacion, setUbicacion] = useState<OpcionSelect2 | null>(null)
+  const [producto, setProducto] = useState<OpcionCombobox | null>(null)
+  const [ubicacion, setUbicacion] = useState<OpcionCombobox | null>(null)
   const [cantidades, setCantidades] = useState<Record<number, string>>({})
   const [deseada, setDeseada] = useState('')
   const [revision, setRevision] = useState(false)
@@ -128,7 +130,7 @@ export function SalidaInternaPanel() {
   </section>
 
   return <section className="space-y-4">
-    <PageHeader title="Salida por uso interno" />
+    <PageHeader title="Salida por uso interno" description="Descuenta de bodega lo que consume tu equipo y genera el vale." />
     {revision ? <>
       <h2 id="salida-revision" tabIndex={-1} className="font-semibold">Revisar salida</h2>
       <Card className="grid gap-3 p-4 sm:grid-cols-2">
@@ -156,7 +158,7 @@ export function SalidaInternaPanel() {
       <Card className="grid gap-3 p-4 sm:grid-cols-2">
         {campos.map(([id, etiqueta, max]) => <Field key={id} label={etiqueta} htmlFor={'salida-' + id} required
           error={error?.campo === id ? error.texto : undefined} errorId={'salida-error-' + id}>
-          <input id={'salida-' + id} className={campo} required maxLength={max} value={datos[id]}
+          <Input id={'salida-' + id} className={campo} required maxLength={max} value={datos[id]}
             aria-invalid={error?.campo === id} aria-describedby={error?.campo === id ? 'salida-error-' + id : undefined}
             onChange={e => { setError(undefined); setDatos(d => ({ ...d, [id]: e.target.value })) }} />
         </Field>)}
@@ -166,15 +168,15 @@ export function SalidaInternaPanel() {
         : origenes.length === 0 ? <EmptyState title="No hay existencias disponibles para uso interno." />
         : <>
           <Card className="grid gap-3 p-4 sm:grid-cols-2">
-            <Field label="Producto" htmlFor="salida-producto"><Select2 id="salida-producto" etiqueta="Producto"
+            <Field label="Producto" htmlFor="salida-producto"><Combobox id="salida-producto" etiqueta="Producto"
               placeholder="Busca por cÃ³digo o nombre" valor={producto} buscar={buscarOpciones(productos)}
               alCambiar={v => { setProducto(v); setUbicacion(null) }} /></Field>
-            <Field label="UbicaciÃ³n" htmlFor="salida-ubicacion"><Select2 id="salida-ubicacion" etiqueta="UbicaciÃ³n"
+            <Field label="UbicaciÃ³n" htmlFor="salida-ubicacion"><Combobox id="salida-ubicacion" etiqueta="UbicaciÃ³n"
               placeholder="Todas las ubicaciones" valor={ubicacion} buscar={buscarOpciones(ubicaciones)}
               disabled={!producto} alCambiar={setUbicacion} /></Field>
             {producto && <>
               <Field label="Cantidad para sugerir" htmlFor="salida-deseada">
-                <input id="salida-deseada" className={campo} inputMode="decimal" value={deseada} onChange={e => setDeseada(e.target.value)} />
+                <Input id="salida-deseada" className={campo} inputMode="decimal" value={deseada} onChange={e => setDeseada(e.target.value)} />
               </Field>
               <div className="self-end"><Button variant="secondary" onClick={sugerir}>Sugerir por PEPS</Button></div>
             </>}
@@ -186,11 +188,11 @@ export function SalidaInternaPanel() {
               {x.serie && <p>Serie {x.serie}</p>}{x.lote && <p>Lote {x.lote} Â· Vence {x.caducidad}</p>}
             </>,
             acciones: x.serie ? <label className="flex gap-2">
-              <input type="checkbox" data-origen-salida={x.id} aria-describedby={error?.campo === String(x.id) ? 'salida-error' : undefined}
+              <CheckboxInput data-origen-salida={x.id} aria-describedby={error?.campo === String(x.id) ? 'salida-error' : undefined}
                 checked={Boolean(cantidades[x.id])} onChange={e =>
                 setCantidades(v => ({ ...v, [x.id]: e.target.checked ? '1' : '' }))} /> Seleccionar serie
             </label> : <label className="block min-w-0">Cantidad a retirar
-              <input className={campo} inputMode="decimal" data-origen-salida={x.id}
+              <Input className={campo} inputMode="decimal" data-origen-salida={x.id}
                 aria-describedby={error?.campo === String(x.id) ? 'salida-error' : undefined} value={cantidades[x.id] ?? ''}
                 aria-invalid={error?.campo === String(x.id)}
                 onChange={e => setCantidades(v => ({ ...v, [x.id]: e.target.value }))} /></label>,

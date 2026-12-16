@@ -12,6 +12,8 @@ import { CoincidenciaCompra, DatosCompra, OrigenCompra, SelectorDestino } from '
 import { fechaCompra, unidadCompra } from './formatCompra'
 import { Money } from '../ui/Money'
 import { controlClassName } from '../ui/controls'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 type Resultado = { tipo: 'registrada' | 'repetida'; id: number }
 export function CargaCompraJson({ volver, verCompra }: { volver: () => void; verCompra: (id: number) => void }) {
@@ -30,7 +32,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
   const [resultado, setResultado] = useState<Resultado | null>(null)
   const [validar, setValidar] = useState(false)
   const titulo = useRef<HTMLHeadingElement>(null)
-  const receptor = useRef<HTMLInputElement>(null)
+  const receptor = useRef<HTMLButtonElement>(null)
 
   useEffect(() => { titulo.current?.focus() }, [revision, resultado])
 
@@ -112,7 +114,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
       badge={<OrigenCompra manual={false} />} titleRef={titulo} />
     <Card className="space-y-4 p-4">
       {revision ? <ResumenJson compra={revision} /> : <Field label="Archivo JSON de compra" htmlFor="archivo-compra">
-        <input id="archivo-compra" type="file" accept=".json,application/json" disabled={ocupado} className="max-w-full"
+        <Input id="archivo-compra" type="file" accept=".json,application/json" disabled={ocupado} className="max-w-full"
           onChange={e => { setArchivo(e.target.files?.[0] ?? null); reiniciar() }} />
         {archivo && <p className="text-sm [overflow-wrap:anywhere]">Archivo seleccionado: {archivo.name}</p>}
       </Field>}
@@ -120,7 +122,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
         {revision.requiereConfirmarReceptor && <div className="space-y-2">
           <p>El documento no identifica a la empresa receptora. Confirma que corresponde a {revision.empresa}.</p>
           <label className="flex items-start gap-2">
-            <input ref={receptor} type="checkbox" checked={receptorConfirmado}
+            <CheckboxInput ref={receptor} checked={receptorConfirmado}
               aria-invalid={validar && !receptorConfirmado}
               aria-describedby={validar && !receptorConfirmado ? 'confirmar-receptor-error' : undefined}
               onChange={e => setReceptorConfirmado(e.target.checked)} />
@@ -152,7 +154,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
         </section>}
         {coincidencia?.codigo === 'COMPRA_COINCIDENCIA_PROBABLE' && <Field label="Respaldo que distingue la factura"
           htmlFor="json-compra-evidencia" hint="Describe la referencia documentada que distingue ambas compras.">
-          <input id="json-compra-evidencia" className={controlClassName + ' w-full'} maxLength={500} value={evidencia}
+          <Input id="json-compra-evidencia" className={controlClassName + ' w-full'} maxLength={500} value={evidencia}
             onChange={e => setEvidencia(e.target.value)} />
         </Field>}
         {!revision.proveedor && <p>Registra al proveedor para continuar con la compra.</p>}

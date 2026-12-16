@@ -12,6 +12,7 @@ import { FormDialog } from '../ui/FormDialog'
 import { InfoNote } from '../ui/Layout'
 import { DestinoLinea } from './compraUi'
 import { bloqueoCambioDestino, unidadCompra } from './formatCompra'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const camposDocumento = [
   ['tipo', 'Tipo de documento', 60],
@@ -337,7 +338,7 @@ function ImpactoLinea({ id, linea, unidad, confirmada, confirmar, error }: {
       </li>)}
     </ul>}
     <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" id={id + '-impacto'} checked={confirmada} onChange={e => confirmar(e.target.checked)}
+      <CheckboxInput id={id + '-impacto'} checked={confirmada} onChange={e => confirmar(e.target.checked)}
         aria-required="true" aria-invalid={Boolean(error)} aria-describedby={error ? id + '-impacto-error' : undefined} />
       Confirmo la salida de estas unidades del inventario.
     </label>

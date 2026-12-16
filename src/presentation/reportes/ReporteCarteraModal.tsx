@@ -7,17 +7,23 @@ import {
 } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
 import { ListadoLocal } from '../ui/ListadoRegistros'
-import { Badge } from '../ui/Card'
+import { CircleCheck, Clock, Search, TriangleAlert } from 'lucide-react'
+import { Badge } from '../shadcn/ui/badge'
+import { CabeceraResultado, CargandoReporte, Cifra, Exportar, Importes } from './piezas'
 import { formatIsoDateShort as fecha } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { controlClassName } from '../ui/controls'
-import { DownloadIcon } from '../ui/Icons'
 import { DetalleAbonosModal } from './DetalleAbonosModal'
 import { DetalleRetencionModal } from './DetalleRetencionModal'
 import { MarcoReporte } from './MarcoReporte'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
+import { DateInput } from '../ui/DateInput'
+import { Plegable } from '../ui/Plegable'
 
 const columnas = ['Total DTE', 'Abonos', 'Retención aplicada', 'Notas aplicadas', 'Saldo']
 type TipoDetalle = 'abonos' | 'retencion'
@@ -84,18 +90,18 @@ function FiltrosCartera({ iniciales, aplicar }: {
   }
 
   return (
-    <form aria-label="Filtros de cuentas por cobrar" className="grid grid-cols-2 items-end gap-x-2 gap-y-1.5 sm:grid-cols-4 lg:flex lg:flex-wrap"
+    <form aria-label="Filtros de cuentas por cobrar" className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-4"
       onSubmit={(e) => { e.preventDefault(); aplicar({ ...borrador, cliente: borrador.cliente?.trim() }) }}>
       <Field label="Emisión desde" htmlFor="cartera-desde">
-        <input id="cartera-desde" type="date" required className={control}
+        <DateInput id="cartera-desde" required className={control}
           max={borrador.hasta} value={borrador.desde} onChange={(e) => actualizar({ desde: e.target.value })} />
       </Field>
       <Field label="Emisión hasta" htmlFor="cartera-hasta">
-        <input id="cartera-hasta" type="date" required className={control}
+        <DateInput id="cartera-hasta" required className={control}
           min={borrador.desde} value={borrador.hasta} onChange={(e) => actualizar({ hasta: e.target.value })} />
       </Field>
       <Field label="Estado" htmlFor="cartera-estado">
-        <select id="cartera-estado" className={control} value={borrador.estado}
+        <SelectInput id="cartera-estado" className={control} value={borrador.estado}
           onChange={(e) => actualizar({ estado: e.target.value as FiltrosReporteCartera['estado'] })}>
           <option value="CON_SALDO">Con saldo</option>
           <option value="PENDIENTE">Pendiente sin abonos</option>
@@ -103,11 +109,11 @@ function FiltrosCartera({ iniciales, aplicar }: {
           <option value="VENCIDO">Vencida</option>
           <option value="LIQUIDADO">Liquidada</option>
           <option value="TODOS">Todos</option>
-        </select>
+        </SelectInput>
       </Field>
-      <div className="min-w-0 lg:min-w-28 lg:flex-1">
+      <div className="min-w-0">
         <Field label="Cliente" htmlFor="cartera-cliente">
-          <input id="cartera-cliente" className={control} maxLength={150} value={borrador.cliente ?? ''}
+          <Input id="cartera-cliente" className={control} maxLength={150} value={borrador.cliente ?? ''}
             onChange={(e) => actualizar({ cliente: e.target.value })} />
         </Field>
       </div>
@@ -116,12 +122,12 @@ function FiltrosCartera({ iniciales, aplicar }: {
       <FiltroPresencia id="cartera-abonos" label="Abonos" valor={borrador.conAbonos}
         cambiar={(conAbonos) => actualizar({ conAbonos })} />
       <Field label="Ambiente" htmlFor="cartera-ambiente">
-        <select id="cartera-ambiente" className={control} value={borrador.ambiente}
+        <SelectInput id="cartera-ambiente" className={control} value={borrador.ambiente}
           onChange={(e) => actualizar({ ambiente: e.target.value === '00' ? '00' : '01' })}>
           <option value="01">Producción</option><option value="00">Pruebas</option>
-        </select>
+        </SelectInput>
       </Field>
-      <Button type="submit" size="sm">Consultar</Button>
+      <Button type="submit" className="max-sm:col-span-2 max-sm:min-h-11"><Search aria-hidden="true" className="size-4" />Consultar</Button>
     </form>
   )
 }
@@ -134,10 +140,10 @@ function FiltroPresencia({ id, label, valor, cambiar }: {
 }) {
   return (
     <Field label={label} htmlFor={id}>
-      <select id={id} className={control} value={valor == null ? '' : String(valor)}
+      <SelectInput id={id} className={control} value={valor == null ? '' : String(valor)}
         onChange={(e) => cambiar(e.target.value === '' ? undefined : e.target.value === 'true')}>
         <option value="">Todos</option><option value="true">Sí</option><option value="false">No</option>
-      </select>
+      </SelectInput>
     </Field>
   )
 }
@@ -169,42 +175,29 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
   if (errorConsulta) return (
     <ErrorState message={errorConsulta} onRetry={recargar} />
   )
-  if (!reporte) return <LoadingState label="Consultando cuentas por cobrar…" />
+  if (!reporte) return <CargandoReporte label="Consultando cuentas por cobrar…" />
 
   return (
-    <section aria-label="Resultados de cuentas por cobrar" className="space-y-2 border-t border-line pt-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="min-w-0 break-words text-xs text-slate">
-          <strong className="text-navy">{reporte.documentos.length} documentos</strong>
-          {' · '}Emisión {fecha(reporte.filtros.desde)} a {fecha(reporte.filtros.hasta)}
-          {' · '}Corte {fecha(reporte.fechaCorte)} · {reporte.resumenFiltros}
-        </p>
-        <div className="ml-auto flex shrink-0 gap-1.5">
-          <Button size="sm" aria-label="Descargar Excel" disabled={descarga !== null} onClick={() => void descargar(reporte, 'xlsx')}>
-            <DownloadIcon className="h-4 w-4" />{descarga === 'xlsx' ? 'Preparando…' : 'Excel'}
-          </Button>
-          <Button size="sm" variant="secondary" aria-label="Descargar PDF" disabled={descarga !== null} onClick={() => void descargar(reporte, 'pdf')}>
-            <DownloadIcon className="h-4 w-4" />{descarga === 'pdf' ? 'Preparando…' : 'PDF'}
-          </Button>
-        </div>
-      </div>
+    <section aria-label="Resultados de cuentas por cobrar" className="space-y-3 pt-1">
+      <CabeceraResultado titulo={`${reporte.documentos.length} ${reporte.documentos.length === 1 ? 'documento' : 'documentos'}`}
+        acciones={<Exportar descarga={descarga} excel={() => void descargar(reporte, 'xlsx')} pdf={() => void descargar(reporte, 'pdf')} />}>
+        <p>Emisión {fecha(reporte.filtros.desde)} a {fecha(reporte.filtros.hasta)} · Corte {fecha(reporte.fechaCorte)} · {reporte.resumenFiltros}</p>
+      </CabeceraResultado>
       {error ? <ErrorState message={error} size="sm" /> : null}
       {reporte.totales.map(({ moneda, importes, saldoVencido }) => (
-        <dl key={moneda} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-mist px-3 py-2 text-xs text-navy">
-          <div className="font-semibold"><dt className="sr-only">Moneda</dt><dd>{moneda}</dd></div>
-          {[...valores(importes), saldoVencido].map((valor, i) => {
-            const nombre = columnas[i] ?? 'Saldo vencido'
-            return <div key={nombre} className={i >= columnas.length - 1 ? 'font-semibold' : undefined}>
-              <dt className="mr-1 inline text-slate">{nombre}</dt>
-              <dd className="inline tabular-nums">{monto(valor, moneda)}</dd>
-            </div>
-          })}
-        </dl>
+        <section key={moneda} aria-label={'Totales en ' + moneda} className="space-y-3">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Cifra etiqueta={'Saldo por cobrar · ' + moneda} valor={monto(importes.saldo, moneda)} tono="principal" />
+            <Cifra etiqueta={'Saldo vencido · ' + moneda} valor={monto(saldoVencido, moneda)} tono={saldoVencido > 0 ? 'alerta' : 'normal'} />
+          </dl>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {valores(importes).slice(0, 4).map((valor, i) => <Cifra key={columnas[i]} etiqueta={columnas[i]} valor={monto(valor, moneda)} />)}
+          </dl>
+        </section>
       ))}
-      <details className="text-xs text-slate">
-        <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+      <Plegable titulo="Cómo se calcula" className="text-xs text-muted-foreground" tituloClassName="font-medium text-link">
         <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
-      </details>
+      </Plegable>
       {reporte.documentos.length === 0
         ? <EmptyState title="No hay documentos que coincidan con los filtros." className="rounded-lg bg-mist p-3" />
         : <TablaCartera key={reporte.version} documentos={reporte.documentos} abrirDetalle={abrirDetalle} />}
@@ -222,10 +215,10 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
     if (!tipo) return <span className="whitespace-nowrap">{importe}</span>
     const etiqueta = tipo === 'abonos' ? 'abonos' : 'retención aplicada'
     return (
-      <button type="button" aria-haspopup="dialog"
+      <BotonBase unstyled type="button" aria-haspopup="dialog"
         aria-label={`Ver ${etiqueta} de ${documento.numeroControl} · ${importe}`}
         className="cursor-pointer whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-link focus-visible:outline-sky"
-        onClick={(evento) => abrirDetalle(tipo, documento, evento.currentTarget)}>{importe}</button>
+        onClick={(evento) => abrirDetalle(tipo, documento, evento.currentTarget)}>{importe}</BotonBase>
     )
   }
 
@@ -236,15 +229,25 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
       id: d.id, codigo: d.numeroControl, titulo: d.cliente,
       texto: [d.numeroControl, d.cliente, d.identificacionCliente, d.estadoTexto].join(' '),
       filtro: d.estadoTexto,
-      estado: <><Badge tone={d.diasVencido > 0 ? 'warn' : 'neutral'}>{d.estadoTexto}</Badge>
-        <p>{d.condicionTexto}</p>{d.diasVencido > 0 && <p>{d.diasVencido} días de mora</p>}</>,
+      estado: <div className="space-y-1">
+        <Badge variant={d.diasVencido > 0 ? 'destructive' : d.importes.saldo <= 0 ? 'success' : 'info'}>
+          {d.diasVencido > 0 ? <TriangleAlert aria-hidden="true" /> : d.importes.saldo <= 0 ? <CircleCheck aria-hidden="true" /> : <Clock aria-hidden="true" />}
+          {d.estadoTexto}
+        </Badge>
+        {d.diasVencido > 0 && <p className="text-xs font-semibold text-destructive">{d.diasVencido} días de mora</p>}
+        <p className="text-xs text-muted-foreground">{d.condicionTexto}</p>
+      </div>,
       datos: <>
-        {d.identificacionCliente && <p>{d.identificacionCliente}</p>}
-        <p>Emite {fecha(d.fechaEmision)}{d.fechaVencimiento && ' · Vence ' + fecha(d.fechaVencimiento)}</p>
-        {valores(d.importes).map((valor, i) => <p key={columnas[i]} className="flex flex-wrap gap-x-1">
-          <span>{columnas[i]}</span> {renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor)}
-          {i === 1 && d.cantidadAbonos > 0 && <span>({d.cantidadAbonos} {d.cantidadAbonos === 1 ? 'abono' : 'abonos'})</span>}
-        </p>)}
+        <div className="mb-1 text-xs text-muted-foreground">
+          {d.identificacionCliente && <p>{d.identificacionCliente}</p>}
+          <p>Emite {fecha(d.fechaEmision)}{d.fechaVencimiento && ' · Vence ' + fecha(d.fechaVencimiento)}</p>
+        </div>
+        <Importes filas={valores(d.importes).map((valor, i) => ({
+          etiqueta: columnas[i],
+          nota: i === 1 && d.cantidadAbonos > 0 ? `(${d.cantidadAbonos} ${d.cantidadAbonos === 1 ? 'abono' : 'abonos'})` : undefined,
+          valor: renderValor(i === 1 ? 'abonos' : i === 2 ? 'retencion' : null, d, valor),
+          fuerte: i === columnas.length - 1,
+        }))} />
       </>,
     }))} />
 }

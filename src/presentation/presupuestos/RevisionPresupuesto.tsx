@@ -14,6 +14,7 @@ import { VistaPreviaPresupuesto } from './VistaPreviaPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
 import { BadgeVencido, EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
 
 const fechaCorta = (valor: string) => valor.slice(0, 10).split('-').reverse().join('/')
 const acciones = {
@@ -237,7 +238,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       </p>}
       {campoMotivo && <Field label={campoMotivo} htmlFor="motivo-presupuesto" required
         error={error?.campo ? error.texto : undefined} errorId="motivo-presupuesto-error">
-        <textarea ref={campoFormulario} id="motivo-presupuesto" rows={3} maxLength={1000} className={controlAreaClassName}
+        <Textarea ref={campoFormulario} id="motivo-presupuesto" rows={3} maxLength={1000} className={controlAreaClassName}
           disabled={ocupado} required aria-invalid={error?.campo}
           aria-describedby={error?.campo ? 'motivo-presupuesto-error' : undefined}
           value={texto} onChange={e => {

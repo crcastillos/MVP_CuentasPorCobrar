@@ -5,6 +5,7 @@ import { Badge } from '../ui/Card'
 import { AlertIcon, CheckIcon, EditIcon, FileIcon, FolderIcon, InfoIcon } from '../ui/Icons'
 import { Money } from '../ui/Money'
 import { fechaCompra } from './formatCompra'
+import { SelectInput } from '../ui/SelectInput'
 
 export function OrigenCompra({ manual }: { manual: boolean }) {
   const Icon = manual ? EditIcon : FileIcon
@@ -70,11 +71,11 @@ export function CoincidenciaCompra({ compra }: { compra: NonNullable<ApiError['c
 export function SelectorDestino({ id, valor, cambiar, error }: {
   id: string; valor: DestinoCompra | ''; cambiar: (valor: DestinoCompra | '') => void; error?: string
 }) {
-  return <select id={id} className="h-10 w-full min-w-0 rounded-lg border border-line-strong bg-white px-3 text-sm"
+  return <SelectInput id={id} className="h-10 w-full min-w-0 rounded-lg border border-line-strong bg-white px-3 text-sm"
     aria-required="true" aria-invalid={Boolean(error)} aria-describedby={error ? id + '-error' : undefined}
     value={valor} onChange={e => cambiar(e.target.value as DestinoCompra | '')}>
     <option value="">Selecciona un destino</option>
     <option value="inventario">Inventario</option>
     <option value="gasto">Consumo o gasto</option>
-  </select>
+  </SelectInput>
 }

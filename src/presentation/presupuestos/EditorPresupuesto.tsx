@@ -6,7 +6,7 @@ import {
 } from '../../infrastructure/http/presupuestos'
 import { Button } from '../ui/Button'
 import { ChevronLeftIcon, InfoIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from '../ui/Icons'
-import { Select2, type OpcionSelect2 } from '../ui/Select2'
+import { Combobox, type OpcionCombobox } from '../ui/Combobox'
 import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
@@ -15,6 +15,11 @@ import { EditorComentarios } from './EditorComentarios'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
 import { EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
+import { DateInput } from '../ui/DateInput'
 
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 const MAX_CANTIDAD = 99_999_999_999n * 100_000_000n
@@ -81,7 +86,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
 }) {
   const [clave] = useState(() => datos?.claveCreacion ?? crypto.randomUUID())
   const [tipo, setTipo] = useState<TipoPresupuesto>(datos?.tipo ?? '')
-  const [cliente, setCliente] = useState<OpcionSelect2 | null>(datos ? { id: String(datos.cliente.id), text: datos.cliente.nombre } : null)
+  const [cliente, setCliente] = useState<OpcionCombobox | null>(datos ? { id: String(datos.cliente.id), text: datos.cliente.nombre } : null)
   const [vigencia, setVigencia] = useState(datos?.validoHasta ?? '')
   const [lineas, setLineas] = useState<BorradorLinea[]>(() => datos?.lineas.map(x => ({
     clave: crypto.randomUUID(), informativa: x.productoId === null, cantidad: x.cantidad ?? '', precio: x.precioUnitario ?? '',
@@ -139,7 +144,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
     const campos: Record<string, string> = {}
     if (!cliente) campos['presupuesto-cliente'] = 'Selecciona un cliente.'
     if (!tipo) campos['presupuesto-tipo'] = 'Selecciona Factura o Crédito fiscal.'
-    if ((formulario.current?.elements.namedItem('presupuesto-vigencia') as HTMLInputElement | null)?.validity.badInput)
+    if ((formulario.current?.elements.namedItem('presupuesto-vigencia') as HTMLInputElement | null)?.validity.customError)
       campos['presupuesto-vigencia'] = 'Ingresa una fecha válida.'
     for (const l of lineas) {
       if (!l.informativa) {
@@ -200,23 +205,23 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
         <Card className="p-5 sm:p-6">
           <div className="grid gap-5 lg:grid-cols-3">
             <Field label="Cliente" required error={errores['presupuesto-cliente']} errorId="presupuesto-cliente-error">
-              <Select2 id="presupuesto-cliente" etiqueta="Cliente" placeholder="Busca un cliente" valor={cliente}
+              <Combobox id="presupuesto-cliente" etiqueta="Cliente" placeholder="Busca un cliente" valor={cliente}
                 alCambiar={valor => { setCliente(valor); limpiarError('presupuesto-cliente') }} buscar={buscarClientes}
                 disabled={ocupado} requerido errorId={idError('presupuesto-cliente', errores['presupuesto-cliente'])} />
             </Field>
             <Field label="Tipo de documento" htmlFor="presupuesto-tipo" required
               error={errores['presupuesto-tipo']} errorId="presupuesto-tipo-error">
-              <select id="presupuesto-tipo" className={controlClassName} value={tipo} required
+              <SelectInput id="presupuesto-tipo" className={controlClassName} value={tipo} required
                 {...atributosError('presupuesto-tipo', errores['presupuesto-tipo'])}
                 onChange={e => { setTipo(e.target.value as TipoPresupuesto); limpiarError('presupuesto-tipo') }}>
                 <option value="">Selecciona el tipo</option>
                 <option value="01">{tipos['01']}</option>
                 <option value="03">{tipos['03']}</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Válido hasta" htmlFor="presupuesto-vigencia"
               error={errores['presupuesto-vigencia']} errorId="presupuesto-vigencia-error">
-              <input id="presupuesto-vigencia" type="date" className={controlClassName} value={vigencia}
+              <DateInput id="presupuesto-vigencia" className={controlClassName} value={vigencia}
                 {...atributosError('presupuesto-vigencia', errores['presupuesto-vigencia'])}
                 onChange={e => { setVigencia(e.target.value); limpiarError('presupuesto-vigencia') }} />
             </Field>
@@ -251,12 +256,12 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
               }} />)}
           </div>
           <div className="flex flex-col gap-3 border-t border-line pt-4">
-            {lineas.length > 0 && <button type="button" disabled={lineas.length >= 200}
+            {lineas.length > 0 && <BotonBase unstyled type="button" disabled={lineas.length >= 200}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-surface-soft/60 px-4 py-3 text-sm font-medium text-slate transition-colors hover:border-teal/50 hover:bg-surface-soft hover:text-navy disabled:cursor-not-allowed disabled:opacity-50">
               <PlusIcon className="h-[18px] w-[18px]" />
               Agregar otro producto o servicio
-            </button>}
+            </BotonBase>}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-xl text-xs leading-4 text-slate">
                 Cada línea conserva su comentario y se incluye en la vista previa del PDF.
@@ -346,7 +351,7 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
     limpiarError(cantidadId, filaId)
   }
 
-  const seleccionar = (opcion: OpcionSelect2 | null) => {
+  const seleccionar = (opcion: OpcionCombobox | null) => {
     pendiente.current?.abort()
     setError(false)
     limpiarError(productoId, filaId)
@@ -372,18 +377,18 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
             className="text-sm font-semibold text-navy">
             {linea.informativa ? 'Línea de comentario' : 'Línea'} {numero}
           </h3>
-          <button type="button" onClick={quitar}
+          <BotonBase unstyled type="button" onClick={quitar}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-50">
             <TrashIcon className="h-4 w-4" />
             Quitar línea {numero}
-          </button>
+          </BotonBase>
         </div>
         {errores[filaId] && <p id={`${filaId}-error`} role="alert" className="text-xs text-danger">{errores[filaId]}</p>}
         {!linea.informativa && <>
           <div className="grid gap-3 md:grid-cols-12">
             <Field label="Producto o servicio" required error={errorProducto} errorId={`${productoId}-error`} className="min-w-0 md:col-span-5">
               <div className="flex min-w-0 items-start gap-2">
-                <Select2 id={productoId} etiqueta={`Producto o servicio de la línea ${numero}`} placeholder="Busca por código o nombre"
+                <Combobox id={productoId} etiqueta={`Producto o servicio de la línea ${numero}`} placeholder="Busca por código o nombre"
                   valor={producto ? { id: String(producto.id), text: `${producto.codigo} · ${producto.nombre}` } : null}
                   alCambiar={seleccionar} buscar={buscarProductos} disabled={ocupado} requerido
                   errorId={idError(productoId, errorProducto)} className="min-w-0 flex-1" />
@@ -394,27 +399,27 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
               errorId={`${cantidadId}-error`} className="md:col-span-2">
               <div className={`flex min-h-10 overflow-hidden rounded-lg border bg-white focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/15 ${
                 errores[cantidadId] ? 'border-danger' : 'border-line-strong'}`}>
-                <button type="button" aria-label={`Disminuir cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(-1)}
+                <BotonBase unstyled type="button" aria-label={`Disminuir cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(-1)}
                   disabled={!puedeDisminuir}
                   className="flex w-9 shrink-0 items-center justify-center text-slate transition-colors hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
                   <MinusIcon className="h-4 w-4" />
-                </button>
-                <input id={cantidadId} inputMode="decimal" required disabled={ocupado}
+                </BotonBase>
+                <Input id={cantidadId} inputMode="decimal" required disabled={ocupado}
                   className="w-full min-w-0 border-0 bg-transparent px-1 text-center text-sm text-ink tabular-nums focus:outline-none"
                   value={linea.cantidad} {...atributosError(cantidadId, errores[cantidadId])}
                   onChange={e => { cambiar({ cantidad: e.target.value.replace(',', '.') }); limpiarError(cantidadId, filaId) }} />
-                <button type="button" aria-label={`Aumentar cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(1)}
+                <BotonBase unstyled type="button" aria-label={`Aumentar cantidad de la línea ${numero}`} onClick={() => ajustarCantidad(1)}
                   disabled={!puedeAumentar}
                   className="flex w-9 shrink-0 items-center justify-center text-slate transition-colors hover:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-40">
                   <PlusIcon className="h-4 w-4" />
-                </button>
+                </BotonBase>
               </div>
             </Field>
             <Field label="Precio unitario sin IVA" htmlFor={precioId} required error={errores[precioId]}
               errorId={`${precioId}-error`} className="md:col-span-3">
               <div className="relative">
                 <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate">$</span>
-                <input id={precioId} inputMode="decimal" className={`${controlClassName} pl-7 text-right tabular-nums`}
+                <Input id={precioId} inputMode="decimal" className={`${controlClassName} pl-7 text-right tabular-nums`}
                   value={linea.precio} required {...atributosError(precioId, errores[precioId])}
                   onChange={e => { cambiar({ precio: e.target.value.replace(',', '.') }); limpiarError(precioId, filaId) }} />
               </div>
@@ -436,7 +441,7 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
         </>}
         <Field label={linea.informativa ? 'Texto de la línea' : 'Comentario de la línea'} htmlFor={textoId}
           required={linea.informativa} error={errores[textoId]} errorId={`${textoId}-error`}>
-          <textarea id={textoId} className={controlAreaClassName} rows={2} value={linea.comentario} required={linea.informativa}
+          <Textarea id={textoId} className={controlAreaClassName} rows={2} value={linea.comentario} required={linea.informativa}
             {...atributosError(textoId, errores[textoId], contadorId)}
             onChange={e => { cambiar({ comentario: e.target.value }); limpiarError(textoId, filaId) }} />
           <span id={contadorId} className={caracteres > 550 ? 'text-xs text-danger' : 'text-xs text-slate'}>

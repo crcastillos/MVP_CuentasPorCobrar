@@ -4,6 +4,7 @@ import { IconButton } from '../../ui/Button'
 import { getTemplate } from '../../../application/documents/registry'
 import { AlertIcon, CheckIcon, FileIcon, TrashIcon } from '../../ui/Icons'
 import { formatPdfSize } from '../../../shared/format'
+import { Button } from '@/presentation/shadcn/ui/button'
 
 interface FileRowProps {
   entry: DteFileEntry
@@ -24,11 +25,11 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
       className={`group relative rounded-xl border transition-colors ${
         selected
           ? 'border-navy/30 bg-navy/[0.035]'
-          : 'border-line bg-white hover:border-line-strong hover:bg-surface-alt'
+          : 'border-line bg-white hover:border-sky-line hover:bg-surface-alt'
       }`}
     >
       <div className="flex items-start gap-3 p-3">
-        <button
+        <Button unstyled
           type="button"
           onClick={onSelect}
           className="flex min-w-0 flex-1 items-start gap-3 text-left"
@@ -66,7 +67,7 @@ export function FileRow({ entry, selected, onSelect, onRemove }: FileRowProps) {
               </span>
             ) : null}
           </span>
-        </button>
+        </Button>
 
         <IconButton label={`Quitar ${entry.fileName}`} onClick={onRemove} className="mt-0.5 h-7 w-7 hover:bg-danger-soft hover:text-danger">
           <TrashIcon className="h-3.5 w-3.5" />

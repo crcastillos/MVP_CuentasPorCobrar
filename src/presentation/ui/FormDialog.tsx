@@ -1,6 +1,5 @@
 import type { ReactNode, RefObject } from 'react'
 import { DialogShell, type DialogSize } from './DialogShell'
-import { useDialogFocus } from './useDialogFocus'
 
 /**
  * Diálogo de formulario accesible: foco inicial, trampa de foco, Escape,
@@ -33,11 +32,9 @@ export function FormDialog({
   footer?: ReactNode
   children: ReactNode
 }) {
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, saving, returnFocusTo, focusTitle })
   return (
     <DialogShell
       open={open}
-      dialogRef={dialogRef}
       title={title}
       subtitle={subtitle}
       onClose={onClose}
@@ -46,6 +43,8 @@ export function FormDialog({
       size={size}
       zIndex={60}
       permitirDesplegables={permitirDesplegables}
+      returnFocusTo={returnFocusTo}
+      focusTitle={focusTitle}
       footer={footer}
     >
       {children}

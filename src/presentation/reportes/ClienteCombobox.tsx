@@ -1,13 +1,13 @@
 import { useCallback } from 'react'
 import { buscarClientesResumen, type FiltrosResumenVentas } from '../../infrastructure/http/reportes'
 import { Field } from '../ui/Field'
-import { Select2, type OpcionSelect2 } from '../ui/Select2'
+import { Combobox, type OpcionCombobox } from '../ui/Combobox'
 
-export function ClienteSelect2({ id, ambiente, valor, alCambiar }: {
+export function ClienteCombobox({ id, ambiente, valor, alCambiar }: {
   id: string
   ambiente: FiltrosResumenVentas['ambiente']
-  valor: OpcionSelect2 | null
-  alCambiar: (opcion: OpcionSelect2 | null) => void
+  valor: OpcionCombobox | null
+  alCambiar: (opcion: OpcionCombobox | null) => void
 }) {
   const buscar = useCallback(async (nombre: string, pagina: number, signal: AbortSignal) => {
     const datos = await buscarClientesResumen(ambiente, nombre, pagina, signal)
@@ -22,7 +22,7 @@ export function ClienteSelect2({ id, ambiente, valor, alCambiar }: {
 
   return (
     <Field label="Cliente" htmlFor={id}>
-      <Select2 id={id} etiqueta="Cliente" placeholder="Todos los clientes" valor={valor} alCambiar={alCambiar} buscar={buscar} />
+      <Combobox id={id} etiqueta="Cliente" placeholder="Todos los clientes" valor={valor} alCambiar={alCambiar} buscar={buscar} />
     </Field>
   )
 }

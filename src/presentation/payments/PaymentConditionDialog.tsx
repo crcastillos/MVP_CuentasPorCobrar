@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { PaymentTermsInput } from '../../application/payments/paymentTermsTypes'
 import type { PaymentCondition, PaymentModality } from '../../domain/payments/paymentTypes'
 import {
@@ -21,6 +21,7 @@ import { CreditDaysInput } from './CreditDaysInput'
 import { PaymentConditionSelector } from './PaymentConditionSelector'
 import { PaymentTermsPreview } from './PaymentTermsPreview'
 import { SundayWarning } from './SundayWarning'
+import { RadioGroup, RadioGroupItem } from '@/presentation/shadcn/ui/radio-group'
 
 const MODALITIES: Array<{ value: PaymentModality; label: string; description: string }> = [
   { value: 'DIAS', label: 'Por días de crédito', description: 'Suma los días a la fecha de emisión.' },
@@ -60,7 +61,6 @@ export function PaymentConditionDialog({
 
   const diasRef = useRef<HTMLInputElement | null>(null)
   const fechaRef = useRef<HTMLInputElement | null>(null)
-  const modalidadName = useId()
 
   const emision = normalizeIsoDate(fechaEmision)
   const emisionError = emision ? null : 'No se pudo determinar la fecha de emisión del documento.'
@@ -202,25 +202,18 @@ export function PaymentConditionDialog({
               <legend className="text-xs font-medium uppercase tracking-[0.06em] text-slate">
                 ¿Cómo defines el vencimiento?
               </legend>
-              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <RadioGroup className="mt-1.5 grid-cols-1 gap-1.5 sm:grid-cols-2" value={modalidad} disabled={saving}
+                aria-label="¿Cómo defines el vencimiento?" onValueChange={elegida => cambiarModalidad(elegida as typeof modalidad)}>
                 {MODALITIES.map((option) => {
                   const active = modalidad === option.value
                   return (
                     <label
                       key={option.value}
                       className={`flex cursor-pointer gap-2 rounded-lg border px-2.5 py-2 transition-colors focus-within:ring-2 focus-within:ring-sky/40 ${
-                        active ? 'border-navy/40 bg-navy/[0.04]' : 'border-line bg-white hover:border-line-strong'
+                        active ? 'border-navy/40 bg-navy/[0.04]' : 'border-line bg-white hover:border-sky-line'
                       } ${saving ? 'cursor-not-allowed opacity-70' : ''}`}
                     >
-                      <input
-                        type="radio"
-                        name={modalidadName}
-                        value={option.value}
-                        checked={active}
-                        disabled={saving}
-                        onChange={() => cambiarModalidad(option.value)}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-navy"
-                      />
+                      <RadioGroupItem value={option.value} className="mt-0.5" />
                       <span className="min-w-0">
                         <span className="block text-[12px] font-medium text-navy">{option.label}</span>
                         <span className="mt-0.5 block text-xs leading-snug text-slate">{option.description}</span>
@@ -228,7 +221,7 @@ export function PaymentConditionDialog({
                     </label>
                   )
                 })}
-              </div>
+              </RadioGroup>
             </fieldset>
 
             {modalidad === 'DIAS' ? (

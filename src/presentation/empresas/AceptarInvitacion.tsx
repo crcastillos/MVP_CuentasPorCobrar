@@ -39,7 +39,7 @@ export function AceptarInvitacion() {
           <p role="status" className="text-sm text-ink">
             Para iniciar sesión, solicita un código para {consulta.data?.email}.
           </p>
-          <a href="/" className="text-sm font-semibold text-link underline">Ir a iniciar sesión</a>
+          <a href="/login" className="text-sm font-semibold text-link underline">Ir a iniciar sesión</a>
         </> : !token || consulta.error
           ? <ErrorState message={consulta.error ?? 'Abre el enlace de la invitación desde tu correo.'} />
           : consulta.data ? <>

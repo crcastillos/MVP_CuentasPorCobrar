@@ -1,3 +1,9 @@
+import { InputOTP } from '@/presentation/shadcn/ui/input-otp'
+import { cn } from '@/presentation/shadcn/utils'
+
+const normalizarCodigo = (texto: string) => texto.replace(/\D/g, '').slice(0, 8)
+
+/** Código de 8 dígitos (shadcn InputOTP) con una casilla por dígito. */
 export function OtpInput({
   id,
   value,
@@ -12,16 +18,23 @@ export function OtpInput({
   className?: string
 }) {
   return (
-    <input
+    <InputOTP
       id={id}
-      className={`w-full rounded-lg border border-line-strong bg-white px-3 py-2 text-center text-[20px] tracking-[0.6em] text-ink transition-colors focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/15 disabled:cursor-not-allowed disabled:bg-surface-soft disabled:text-slate ${className}`}
+      value={value}
+      onChange={texto => onChange(normalizarCodigo(texto))}
+      pasteTransformer={normalizarCodigo}
+      disabled={disabled}
+      maxLength={8}
       inputMode="numeric"
       autoComplete="one-time-code"
-      maxLength={8}
-      placeholder="00000000"
-      value={value}
-      onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 8))}
-      disabled={disabled}
+      containerClassName={cn('w-full justify-center gap-1', className)}
+      render={({ slots }) => slots.map((slot, indice) => (
+        <span key={indice} aria-hidden="true" data-slot="input-otp-slot"
+          className={cn('grid h-11 min-w-0 max-w-11 flex-1 place-items-center rounded-lg border border-input bg-card text-lg font-semibold tabular-nums text-foreground',
+            slot.isActive && 'border-teal ring-[3px] ring-teal/30')}>
+          {slot.char}
+        </span>
+      ))}
     />
   )
 }

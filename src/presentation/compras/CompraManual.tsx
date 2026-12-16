@@ -17,6 +17,9 @@ import { Money } from '../ui/Money'
 import { ErrorState } from '../ui/States'
 import { CoincidenciaCompra, DatosCompra, DestinoLinea, OrigenCompra, SelectorDestino } from './compraUi'
 import { fechaCompra } from './formatCompra'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Plegable } from '../ui/Plegable'
 
 const campos = {
   tipo: '', numeroDocumento: '', fechaEmision: '', moneda: 'USD', total: '', impuestos: '', descuentos: '', cargos: '',
@@ -77,7 +80,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
   }
   function dato(k: Campo, label: string, opciones: { type?: string; maxLength?: number; inputMode?: 'decimal'; required?: boolean } = {}) {
     const name = k.toLowerCase()
-    return campo(name, label, <input {...propsCampo(name)} {...opciones} className={control} value={datos[k]}
+    return campo(name, label, <Input {...propsCampo(name)} {...opciones} className={control} value={datos[k]}
       onChange={e => { setDatos(actual => ({ ...actual, [k]: e.target.value })); limpiar(name) }} />)
   }
 
@@ -229,8 +232,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
             {dato('total', 'Total documentado', { inputMode: 'decimal', maxLength: 21, required: true })}
             {dato('codigoGeneracion', 'Código de generación (si consta)', { maxLength: 36 })}
           </div>
-          <details open={Object.keys(erroresCampo).some(k => ['impuestos', 'descuentos', 'cargos', 'serieperiodo', 'evidenciadistincion'].includes(k) && erroresCampo[k]) || undefined}>
-            <summary className="cursor-pointer text-sm font-semibold">Ajustes y referencias adicionales</summary>
+          <Plegable titulo="Ajustes y referencias adicionales" abrir={Object.keys(erroresCampo).some(k => ['impuestos', 'descuentos', 'cargos', 'serieperiodo', 'evidenciadistincion'].includes(k) && erroresCampo[k]) || undefined} tituloClassName="text-sm font-semibold">
             <p className="mt-2 text-sm text-slate">Agrega solo los ajustes documentados que no estén incluidos en los importes de las líneas.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {dato('impuestos', 'Impuestos (opcional)', { inputMode: 'decimal', maxLength: 21 })}
@@ -239,7 +241,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
               {dato('seriePeriodo', 'Serie o período documentado (opcional)', { maxLength: 60 })}
               {dato('evidenciaDistincion', 'Respaldo que distingue la factura (opcional)', { maxLength: 500 })}
             </div>
-          </details>
+          </Plegable>
         </Card>
         <section className="space-y-3" aria-labelledby="manual-lineas">
           <h2 id="manual-lineas" className="font-semibold">Líneas de la factura</h2>
@@ -253,7 +255,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
               {([
                 ['descripcion', 'Descripción', 500], ['cantidad', 'Cantidad', 19], ['unidad', 'Unidad documentada', 60], ['importe', 'Importe documentado', 19],
               ] as const).map(([k, label, maxLength]) => <div key={k}>
-                {campo('lineas-' + i + '-' + k, label, <input {...propsCampo('lineas-' + i + '-' + k)} className={control}
+                {campo('lineas-' + i + '-' + k, label, <Input {...propsCampo('lineas-' + i + '-' + k)} className={control}
                   inputMode={k === 'importe' || k === 'cantidad' ? 'decimal' : undefined}
                   aria-required="true" maxLength={maxLength} value={l[k]} onChange={e => cambiarLinea(i, k, e.target.value)} />)}
               </div>)}
@@ -289,18 +291,18 @@ function SelectorProveedor({ seleccionado, seleccionar, error, alta }: {
   const visibles = seleccionado && !opciones.some(p => p.id === seleccionado.id) ? [seleccionado, ...opciones] : opciones
   return <div className="grid gap-3 sm:grid-cols-2">
     <Field label="Buscar proveedor" htmlFor="manual-buscar-proveedor">
-      <input id="manual-buscar-proveedor" className={control} type="search" placeholder="Nombre o identificación" value={buscar}
+      <Input id="manual-buscar-proveedor" className={control} type="search" placeholder="Nombre o identificación" value={buscar}
         onChange={e => { setBuscar(e.target.value); setPagina(1) }} />
     </Field>
     <Field label="Proveedor" htmlFor="manual-proveedorid" error={error} errorId="manual-proveedorid-error">
-      <select id="manual-proveedorid" className={control} aria-required="true" aria-invalid={Boolean(error)}
+      <SelectInput id="manual-proveedorid" className={control} aria-required="true" aria-invalid={Boolean(error)}
         aria-describedby={error ? 'manual-proveedorid-error' : undefined} value={seleccionado?.id ?? ''}
         onChange={e => seleccionar(visibles.find(p => p.id === Number(e.target.value)))}>
         <option value="">Selecciona un proveedor</option>
         {visibles.map(p => <option key={p.id} value={p.id}>
           {[p.nombre, p.paisCodigo || 'El Salvador', p.identificacionExtranjera || p.nit || p.dui].filter(Boolean).join(' · ')}
         </option>)}
-      </select>
+      </SelectInput>
     </Field>
     <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
       <Button variant="secondary" size="sm" onClick={alta}>Registrar proveedor</Button>

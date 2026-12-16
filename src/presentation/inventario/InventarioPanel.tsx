@@ -14,6 +14,10 @@ import { PlusIcon, SearchIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { formatMoney } from '../../shared/format'
 import { unidadCompra } from '../compras/formatCompra'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { DateInput } from '../ui/DateInput'
 
 const campo = controlFinanciero + ' w-full'
 const fecha = (valor: string) => valor.split('-').reverse().join('/')
@@ -30,7 +34,8 @@ export function InventarioPanel({ vista, cambiarVista, compraInicial, volverComp
   if (vista === 'ingreso' && !ingresoAbierto) setIngresoAbierto(true)
   const consulta = useLecturaFinanciera(ingresoAbierto ? opcionesIngreso : null)
   return <section className="space-y-4">
-    <PageHeader title="Inventario" actions={<>
+    <PageHeader title="Inventario" description={vista === 'ingreso'
+      ? 'Registra lo que entra a bodega: ubicación, cantidad y costo.' : 'Consulta cuánto hay de cada producto y dónde está.'} actions={<>
       <Button variant={vista === 'ingreso' ? 'selected' : 'secondary'} aria-pressed={vista === 'ingreso'} icon={PlusIcon}
         onClick={() => cambiarVista('ingreso')}>Registrar ingreso</Button>
       <Button variant={vista === 'existencias' ? 'selected' : 'secondary'} aria-pressed={vista === 'existencias'} icon={SearchIcon}
@@ -189,14 +194,14 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
   return <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!revision || incierto) void guardar() }}>
     <fieldset disabled={ocupado || incierto} className="space-y-4">
       <Card className="grid gap-3 p-4 sm:grid-cols-3">
-        <Campo id="recepcion" etiqueta="Fecha de recepción"><input id="recepcion" className={campo} type="date" required value={dia}
+        <Campo id="recepcion" etiqueta="Fecha de recepción"><DateInput id="recepcion" className={campo} required value={dia}
           onChange={e => { limpiarRevision(); setDia(e.target.value) }} /></Campo>
-        <Campo id="compra-ref" etiqueta="Compra de referencia (opcional)"><select id="compra-ref" className={campo} value={compra}
+        <Campo id="compra-ref" etiqueta="Compra de referencia (opcional)"><SelectInput id="compra-ref" className={campo} value={compra}
           onChange={e => { limpiarRevision(); setCompra(e.target.value); setLineas(ls => ls.map(l => ({ ...l, compraLineaId: '', unidad: '' }))) }}>
           <option value="">Sin compra de referencia</option>
           {compra && !compraSeleccionada && <option value={compra} disabled>Compra {compra} · Sin líneas disponibles</option>}
           {opciones.compras.map(x => <option key={x.id} value={x.id}>{x.numeroDocumento ?? x.numeroControl} · {x.proveedor}</option>)}
-        </select><p className="text-xs text-slate">Solo se muestran compras con líneas de inventario.</p>
+        </SelectInput><p className="text-xs text-slate">Solo se muestran compras con líneas de inventario.</p>
           {compra && !compraSeleccionada && <p role="alert" className="text-sm text-danger">La compra ya no tiene líneas disponibles para recibir. Revisa su estado.</p>}
         </Campo>
         {compraSeleccionada ? <div className="sm:col-span-3">
@@ -206,24 +211,24 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
           {ingresoPorRevisar && <p className="mt-2 text-sm text-warn">Hay un ingreso por revisar antes de registrar otra recepción.</p>}
           {sinSaldo && <p className="mt-2 text-sm text-slate">La compra ya está recibida.</p>}
         </div> : <>
-          <Campo id="proveedor-ingreso" etiqueta="Proveedor (opcional)"><select id="proveedor-ingreso" className={campo}
+          <Campo id="proveedor-ingreso" etiqueta="Proveedor (opcional)"><SelectInput id="proveedor-ingreso" className={campo}
             value={proveedor} onChange={e => { limpiarRevision(); setProveedor(e.target.value) }}>
             <option value="">Sin proveedor indicado</option>
             {opciones.proveedores.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-          </select></Campo>
+          </SelectInput></Campo>
           <Campo id="tipo-documento-respaldo" etiqueta="Tipo de documento de respaldo (opcional)">
-            <input id="tipo-documento-respaldo" className={campo} maxLength={60} value={tipoDocumento} placeholder="Ej. Factura comercial"
+            <Input id="tipo-documento-respaldo" className={campo} maxLength={60} value={tipoDocumento} placeholder="Ej. Factura comercial"
               onChange={e => { limpiarRevision(); setTipoDocumento(e.target.value) }} />
           </Campo>
           <Campo id="numero-documento-respaldo" etiqueta="Número de documento (opcional)">
-            <input id="numero-documento-respaldo" className={campo} maxLength={100} value={numeroDocumento} placeholder="Ej. INV-00451"
+            <Input id="numero-documento-respaldo" className={campo} maxLength={100} value={numeroDocumento} placeholder="Ej. INV-00451"
               onChange={e => { limpiarRevision(); setNumeroDocumento(e.target.value) }} />
           </Campo>
           {error?.campo === 'respaldo' && <p role="alert" className="text-sm text-danger sm:col-span-3">{error.mensaje}</p>}
         </>}
         <div className="sm:col-span-3">
           <Campo id="observacion-ingreso" etiqueta="Observación (opcional)">
-            <input id="observacion-ingreso" className={campo} maxLength={250} value={observacion}
+            <Input id="observacion-ingreso" className={campo} maxLength={250} value={observacion}
               onChange={e => { limpiarRevision(); setObservacion(e.target.value) }} />
           </Campo>
         </div>
@@ -294,76 +299,76 @@ function IngresoLinea({ linea: l, numero, opciones, compra, cambiar, quitar, err
     <div className="grid gap-3 sm:grid-cols-2">
       {compra && <div className="min-w-0 sm:col-span-2">
         <Campo id={id + 'linea-compra'} etiqueta="Línea de la compra">
-          <select id={id + 'linea-compra'} className={campo + ' min-w-0'} required value={l.compraLineaId}
+          <SelectInput id={id + 'linea-compra'} className={campo + ' min-w-0'} required value={l.compraLineaId}
             onChange={e => cambiar({ compraLineaId: e.target.value, unidad: '' })}>
             <option value="">Selecciona una línea de inventario</option>
             {compra.lineas.map(x => <option key={x.id} value={x.id} disabled={x.pendiente === 0}>
               Línea {x.numero} · {x.descripcion}{x.pendiente != null ? ' · Pendiente ' + x.pendiente : ''}
             </option>)}
-          </select>
+          </SelectInput>
         </Campo>
         {origen?.pendiente != null && <p className="mt-2 text-sm text-slate">
           Comprada {origen.cantidad} · Ya recibida {origen.recibida ?? 0} · Pendiente {origen.pendiente} · {unidadCompra(origen.unidad)}
         </p>}
       </div>}
       <Campo id={id + 'buscar'} etiqueta="Buscar producto">
-        <input id={id + 'buscar'} type="search" className={campo} placeholder="Código o nombre"
+        <Input id={id + 'buscar'} type="search" className={campo} placeholder="Código o nombre"
           value={buscar} onChange={e => setBuscar(e.target.value)} />
       </Campo>
       <Campo id={id + 'producto'} etiqueta="Producto">
-        <select id={id + 'producto'} className={campo} value={l.productoId} onChange={e => {
+        <SelectInput id={id + 'producto'} className={campo} value={l.productoId} onChange={e => {
           cambiar({ productoId: e.target.value, lote: '', caducidad: '', paisCodigo: '', series: [] })
           setIndividual(''); setPegadas(''); setAviso('')
         }}>
           <option value="">Selecciona un producto</option>
           {opciones.productos.filter(x => x.id === producto?.id || textoBusqueda(x.codigo + ' ' + x.nombre).includes(textoBusqueda(buscar)))
             .map(x => <option key={x.id} value={x.id}>{x.codigo} · {x.nombre}</option>)}
-        </select>
+        </SelectInput>
       </Campo>
-      <Campo id={id + 'estante'} etiqueta="Estante"><select id={id + 'estante'} className={campo} value={l.estanteId}
+      <Campo id={id + 'estante'} etiqueta="Estante"><SelectInput id={id + 'estante'} className={campo} value={l.estanteId}
         onChange={e => cambiar({ estanteId: e.target.value })}>
         <option value="">Selecciona un estante</option>
         {opciones.estantes.map(x => <option key={x.id} value={x.id}>{x.bodega} · {x.codigo}{x.nombre && ' · ' + x.nombre}</option>)}
-      </select></Campo>
+      </SelectInput></Campo>
       <Campo id={id + 'cantidad'} etiqueta={control === 'SERIE' ? 'Cantidad esperada' : 'Cantidad'}>
-        <input id={id + 'cantidad'} className={campo} inputMode="decimal" value={l.cantidad} onChange={e => cambiar({ cantidad: e.target.value })} />
+        <Input id={id + 'cantidad'} className={campo} inputMode="decimal" value={l.cantidad} onChange={e => cambiar({ cantidad: e.target.value })} />
       </Campo>
       {origen?.unidad && <Field label="Unidad física recibida" htmlFor={id + 'unidad'} hint={'Unidad documentada: ' + unidadCompra(origen.unidad)}
         hintId={id + 'unidad-ayuda'}>
-        <input id={id + 'unidad'} className={campo} value={l.unidad} aria-describedby={id + 'unidad-ayuda'}
+        <Input id={id + 'unidad'} className={campo} value={l.unidad} aria-describedby={id + 'unidad-ayuda'}
           onChange={e => cambiar({ unidad: e.target.value })} />
       </Field>}
       <Field htmlFor={id + 'costo'} label="Costo unitario en dólares" hint="Ingresa el costo en dólares que usarás para esta recepción."
         hintId={id + 'costo-ayuda'}>
-        <input id={id + 'costo'} className={campo} inputMode="decimal" value={l.costo} aria-describedby={id + 'costo-ayuda'}
+        <Input id={id + 'costo'} className={campo} inputMode="decimal" value={l.costo} aria-describedby={id + 'costo-ayuda'}
           onChange={e => cambiar({ costo: e.target.value })} />
       </Field>
       {control === 'LOTE' && <>
-        <Campo id={id + 'lote'} etiqueta="Código de lote"><input id={id + 'lote'} className={campo} maxLength={100}
+        <Campo id={id + 'lote'} etiqueta="Código de lote"><Input id={id + 'lote'} className={campo} maxLength={100}
           value={l.lote} onChange={e => cambiar({ lote: e.target.value })} /></Campo>
-        <Campo id={id + 'caducidad'} etiqueta="Fecha de caducidad"><input id={id + 'caducidad'} className={campo} type="date"
+        <Campo id={id + 'caducidad'} etiqueta="Fecha de caducidad"><DateInput id={id + 'caducidad'} className={campo}
           value={l.caducidad} onChange={e => cambiar({ caducidad: e.target.value })} /></Campo>
       </>}
       {(control === 'SERIE' || control === 'LOTE') && <>
-        <Campo id={id + 'buscar-pais'} etiqueta="Buscar país"><input id={id + 'buscar-pais'} type="search" className={campo}
+        <Campo id={id + 'buscar-pais'} etiqueta="Buscar país"><Input id={id + 'buscar-pais'} type="search" className={campo}
           placeholder="Código o nombre" value={buscarPais} onChange={e => setBuscarPais(e.target.value)} /></Campo>
-        <Campo id={id + 'pais'} etiqueta="País de origen (opcional)"><select id={id + 'pais'} className={campo}
+        <Campo id={id + 'pais'} etiqueta="País de origen (opcional)"><SelectInput id={id + 'pais'} className={campo}
           value={l.paisCodigo} onChange={e => cambiar({ paisCodigo: e.target.value })}>
           <option value="">Sin país indicado</option>
           {opciones.paises.filter(x => x.codigo === l.paisCodigo || textoBusqueda(x.codigo + ' ' + x.nombre).includes(textoBusqueda(buscarPais)))
             .map(x => <option key={x.codigo} value={x.codigo}>({x.codigo}) {x.nombre}</option>)}
-        </select></Campo>
+        </SelectInput></Campo>
       </>}
     </div>
     {control === 'SERIE' && <div className="space-y-2">
       <p role="status">{l.series.length} de {l.cantidad || '0'} series capturadas</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2"><Campo id={id + 'serie'} etiqueta="Número de serie">
-          <input id={id + 'serie'} className={campo} value={individual} onChange={e => setIndividual(e.target.value)}
+          <Input id={id + 'serie'} className={campo} value={individual} onChange={e => setIndividual(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); agregarSeries(individual, setIndividual) } }} />
         </Campo><Button variant="secondary" onClick={() => agregarSeries(individual, setIndividual)}>Agregar serie</Button></div>
         <div className="space-y-2"><Campo id={id + 'series'} etiqueta="Pegar una serie por línea">
-          <textarea id={id + 'series'} className={campo} rows={2} value={pegadas} onChange={e => setPegadas(e.target.value)} />
+          <Textarea id={id + 'series'} className={campo} rows={2} value={pegadas} onChange={e => setPegadas(e.target.value)} />
         </Campo><Button variant="secondary" onClick={() => agregarSeries(pegadas, setPegadas)}>Agregar series pegadas</Button></div>
       </div>
       {aviso && <p role="alert" className="text-sm text-danger [overflow-wrap:anywhere]">{aviso}</p>}
@@ -415,14 +420,14 @@ function ExistenciasPanel() {
         claveFiltro={productoId || estanteId ? productoId + ':' + estanteId : ''}
         limpiarExtra={() => { setProducto(''); setEstante(''); setDetalle(undefined); setIngresoId(undefined) }}
         filtrosExtra={<div className="grid gap-3 sm:grid-cols-2">
-      <Campo id="stock-producto" etiqueta="Producto"><select id="stock-producto" className={campo} value={productoId}
+      <Campo id="stock-producto" etiqueta="Producto"><SelectInput id="stock-producto" className={campo} value={productoId}
         onChange={e => { setProducto(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los productos</option>
         {[...productos].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-      </select></Campo>
-      <Campo id="stock-estante" etiqueta="Estante"><select id="stock-estante" className={campo} value={estanteId}
+      </SelectInput></Campo>
+      <Campo id="stock-estante" etiqueta="Estante"><SelectInput id="stock-estante" className={campo} value={estanteId}
         onChange={e => { setEstante(e.target.value); setDetalle(undefined); setIngresoId(undefined) }}><option value="">Todos los estantes</option>
         {[...estantes].map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
-      </select></Campo>
+      </SelectInput></Campo>
     </div>} filas={todas.data.filter(x => (!productoId || String(x.productoId) === productoId)
       && (!estanteId || String(x.estanteId) === estanteId)).map(x => ({
       id: x.productoId + ':' + x.estanteId, codigo: x.codigo, titulo: x.producto,

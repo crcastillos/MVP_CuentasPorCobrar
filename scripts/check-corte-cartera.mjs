@@ -123,13 +123,13 @@ export async function verificarCorteCartera({ solicitar, sql, psql, crearCuenta,
 
   if (navegador) {
     const pagina = await iniciarUI(ingreso)
-    await pagina.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).click()
+    await pagina.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).click()
     await pagina.getByRole('button', { name: 'DTE Registrados', exact: true }).click()
     await pagina.getByText(venta.numeroControl, { exact: false }).first().waitFor()
     assert.equal(await pagina.getByText(ajena.numeroControl, { exact: false }).count(), 0)
-    await pagina.getByRole('button', { name: 'Volver al menú principal' }).click()
-    assert.equal(await pagina.getByRole('button', { name: 'Configuraciones', exact: true }).count(), 0)
-    await pagina.getByRole('button', { name: 'Clientes', exact: true }).click()
+    await pagina.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('button', { name: 'Inicio', exact: true }).click()
+    assert.equal(await pagina.getByRole('main').getByRole('button', { name: 'Abrir Configuraciones', exact: true }).count(), 0)
+    await pagina.getByRole('main').getByRole('button', { name: 'Abrir Clientes', exact: true }).click()
     await pagina.getByText(cliente.nombre, { exact: true }).first().waitFor()
     assert.equal(await pagina.getByText('Otro cliente legado', { exact: true }).count(), 0)
     await pagina.close()

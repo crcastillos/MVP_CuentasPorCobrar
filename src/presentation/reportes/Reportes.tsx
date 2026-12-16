@@ -1,24 +1,30 @@
-import { lazy, Suspense, useCallback, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
 import { listDocuments, type DocumentListItem } from '../../infrastructure/http/dte'
 import { descargarReporteExcel, obtenerReporteVenta } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
+import { BookOpenText, ChartColumn, CircleCheck, Clock, HandCoins, Percent, Receipt, TriangleAlert } from 'lucide-react'
+import { Badge } from '../shadcn/ui/badge'
+import { estadoCobro } from '../documents/components/estadoCobro'
+import { Cifra, CargandoReporte, Exportar, Importes } from './piezas'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { Pagination } from '../documents/components/Pagination'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { controlFinanciero, mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
-import { Badge } from '../ui/Card'
 import { ActionCard } from '../ui/ActionCard'
 import { Button } from '../ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
-import { CollapsibleSection, KpiStrip, PageHeader } from '../ui/Layout'
+import { CollapsibleSection, PageHeader } from '../ui/Layout'
 import { Field } from '../ui/Field'
 import { MarcoReporte } from './MarcoReporte'
-import { CashIcon, DownloadIcon, ReporteVentaIcon, ResumenGeneralIcon, RetencionesIcon, SearchIcon } from '../ui/Icons'
+import { SearchIcon } from '../ui/Icons'
 import { ListaAbonos } from './ListaAbonos'
 import { ReporteRetencionesModal } from './ReporteRetencionesModal'
 import { LibroVentasContribuyentes } from './LibroVentasContribuyentes'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { DateInput } from '../ui/DateInput'
 
 const ReporteGeneralModal = lazy(() => import('./ReporteGeneralModal').then((modulo) => ({ default: modulo.ReporteGeneralModal })))
 const ReporteCarteraModal = lazy(() => import('./ReporteCarteraModal').then((modulo) => ({ default: modulo.ReporteCarteraModal })))
@@ -57,19 +63,32 @@ export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
         title="Reportes"
         description="Consulta y descarga información de ventas, cobros y retenciones."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <ActionCard title="Resumen de venta" description="Saldo, cobros y retenciones de una venta."
-          Icon={ReporteVentaIcon} onClick={() => setAbierto('venta')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
-        <ActionCard title="Resumen general de ventas" description="Ingresos, clientes e indicadores fiscales por período."
-          Icon={ResumenGeneralIcon} onClick={() => setAbierto('general')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
-        {permiteLibro && <ActionCard title="Libro de ventas a contribuyentes" description="Detalle mensual por fecha de emisión."
-          Icon={ReporteVentaIcon} onClick={() => setAbierto('libro')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />}
-        <ActionCard title="DTE con retenciones de renta" description="Retenciones de ventas por documento y total del período."
-          Icon={RetencionesIcon} onClick={() => setAbierto('retenciones')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
-        <ActionCard title="Cuentas por cobrar" description="Saldos, vencimientos, abonos y ajustes por documento."
-          Icon={CashIcon} onClick={() => setAbierto('cartera')} ctaLabel="Consultar reporte" variant="vertical" tone="sky" />
+      <div className="space-y-6">
+        <GrupoReportes titulo="Cobros y retenciones">
+          <ActionCard title="Cuentas por cobrar" description="Saldos, vencimientos, abonos y ajustes por documento."
+            Icon={HandCoins} onClick={() => setAbierto('cartera')} ctaLabel="Consultar reporte" tone="teal" />
+          <ActionCard title="DTE con retenciones de renta" description="Retenciones de ventas por documento y total del período."
+            Icon={Percent} onClick={() => setAbierto('retenciones')} ctaLabel="Consultar reporte" tone="teal" />
+        </GrupoReportes>
+        <GrupoReportes titulo="Ventas">
+          <ActionCard title="Resumen de venta" description="Saldo, cobros y retenciones de una venta."
+            Icon={Receipt} onClick={() => setAbierto('venta')} ctaLabel="Consultar reporte" tone="sky" />
+          <ActionCard title="Resumen general de ventas" description="Ingresos, clientes e indicadores fiscales por período."
+            Icon={ChartColumn} onClick={() => setAbierto('general')} ctaLabel="Consultar reporte" tone="sky" />
+          {permiteLibro && <ActionCard title="Libro de ventas a contribuyentes" description="Detalle mensual por fecha de emisión."
+            Icon={BookOpenText} onClick={() => setAbierto('libro')} ctaLabel="Consultar reporte" tone="sky" />}
+        </GrupoReportes>
       </div>
     </>
+  )
+}
+
+function GrupoReportes({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className="space-y-2.5">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h2>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+    </section>
   )
 }
 
@@ -120,35 +139,35 @@ function SelectorVenta({ filtros, aplicar, elegir }: {
         <form onSubmit={buscar} className="grid gap-2 sm:grid-cols-6 sm:items-end">
           <div className="sm:col-span-3">
             <Field label="Cliente" htmlFor="reporte-cliente">
-              <input id="reporte-cliente" className={controlFinanciero} value={borrador.cliente}
+              <Input id="reporte-cliente" className={controlFinanciero} value={borrador.cliente}
                 onChange={(e) => setBorrador({ ...borrador, cliente: e.target.value })} />
             </Field>
           </div>
           <div className="sm:col-span-3">
             <Field label="Número de control" htmlFor="reporte-control">
-              <input id="reporte-control" className={controlFinanciero} value={borrador.numeroControl}
+              <Input id="reporte-control" className={controlFinanciero} value={borrador.numeroControl}
                 onChange={(e) => setBorrador({ ...borrador, numeroControl: e.target.value })} />
             </Field>
           </div>
           <div className="sm:col-span-2">
             <Field label="Emisión desde" htmlFor="reporte-venta-desde">
-              <input id="reporte-venta-desde" type="date" className={controlFinanciero} value={borrador.fechaDesde}
+              <DateInput id="reporte-venta-desde" className={controlFinanciero} value={borrador.fechaDesde}
                 max={borrador.fechaHasta || undefined} onChange={(e) => setBorrador({ ...borrador, fechaDesde: e.target.value })} />
             </Field>
           </div>
           <div className="sm:col-span-2">
             <Field label="Emisión hasta" htmlFor="reporte-venta-hasta">
-              <input id="reporte-venta-hasta" type="date" className={controlFinanciero} value={borrador.fechaHasta}
+              <DateInput id="reporte-venta-hasta" className={controlFinanciero} value={borrador.fechaHasta}
                 min={borrador.fechaDesde || undefined} onChange={(e) => setBorrador({ ...borrador, fechaHasta: e.target.value })} />
             </Field>
           </div>
           <div className="sm:col-span-2">
             <Field label="Condición de pago" htmlFor="reporte-venta-condicion">
-              <select id="reporte-venta-condicion" className={controlFinanciero} value={borrador.condicionPago}
+              <SelectInput id="reporte-venta-condicion" className={controlFinanciero} value={borrador.condicionPago}
                 onChange={(e) => setBorrador({ ...borrador, condicionPago: e.target.value })}>
                 <option value="">Todas</option><option value="CONTADO">Contado</option>
                 <option value="CREDITO">Crédito</option><option value="PENDIENTE">Pendiente de asignación</option>
-              </select>
+              </SelectInput>
             </Field>
           </div>
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-6">
@@ -170,22 +189,29 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
   }, signal), [filtros, page, size])
   const consulta = useLecturaFinanciera(leer)
   if (consulta.error) return <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} />
-  if (!consulta.data) return <LoadingState label="Buscando ventas…" />
+  if (!consulta.data) return <CargandoReporte label="Buscando ventas…" />
   const { items, total } = consulta.data
   if (total === 0) return <EmptyState title="No hay ventas que coincidan con la búsqueda." />
   return (
     <div className="space-y-3">
       <ListadoRegistros etiqueta="Ventas registradas" total={total}
-        encabezados={['Número de control', 'Cliente', 'Fecha e importes', 'Estado']}
-        filas={items.map(venta => ({
-          id: venta.id, codigo: venta.numeroControl, titulo: venta.receptorNombre,
-          datos: <>
-            <p>{formatIsoDateShort(venta.fechaEmision)}</p>
-            <p>Total del documento <strong>{monto(venta.totalPagar, venta.moneda ?? 'USD')}</strong></p>
-            {venta.saldoPendiente != null && <p>Saldo <strong>{monto(venta.saldoPendiente, venta.moneda ?? 'USD')}</strong></p>}
-          </>,
-          acciones: <Button size="sm" variant="secondary" onClick={() => elegir(venta)}>Ver detalle</Button>,
-        }))} />
+        encabezados={['Número de control', 'Cliente', 'Importes y fecha', 'Estado']}
+        filas={items.map(venta => {
+          const moneda = venta.moneda ?? 'USD'
+          const estado = estadoCobro({ saldo: venta.saldoPendiente, condicionPago: venta.condicionPago, fechaVencimiento: venta.fechaVencimiento })
+          return {
+            id: venta.id, codigo: venta.numeroControl, titulo: venta.receptorNombre,
+            datos: <>
+              <p className="mb-1 text-xs text-muted-foreground">Emitido el {formatIsoDateShort(venta.fechaEmision)}</p>
+              <Importes filas={[
+                { etiqueta: 'Total del documento', valor: monto(venta.totalPagar, moneda) },
+                ...(venta.saldoPendiente != null ? [{ etiqueta: 'Saldo', valor: monto(venta.saldoPendiente, moneda), fuerte: true }] : []),
+              ]} />
+            </>,
+            estado: estado ? <Badge variant={estado.variante}>{estado.texto}</Badge> : undefined,
+            acciones: <Button size="sm" variant="secondary" onClick={() => elegir(venta)}>Ver detalle</Button>,
+          }
+        })} />
       <Pagination page={consulta.data.page} pageSize={consulta.data.pageSize} total={total}
         onPageChange={setPage} onPageSizeChange={(valor) => { setSize(valor); setPage(1) }} />
     </div>
@@ -199,11 +225,12 @@ function VistaReporte({ id }: { id: number }) {
   const [error, setError] = useState<string>()
   const reporte = consulta.data
   if (!reporte) return consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} />
-    : <LoadingState label="Preparando resumen…" />
+    : <CargandoReporte label="Preparando resumen…" />
 
   const r = reporte.resumen
   const moneda = r.moneda
-  const tonoEstado = r.vencido ? 'warn' : r.estado === 'LIQUIDADO' ? 'success' : 'neutral'
+  const variante = r.vencido ? 'destructive' : r.estado === 'LIQUIDADO' ? 'success' : 'info'
+  const IconoEstado = r.vencido ? TriangleAlert : r.estado === 'LIQUIDADO' ? CircleCheck : Clock
 
   async function descargar(formato: 'pdf' | 'xlsx') {
     if (!reporte || descarga) return
@@ -224,58 +251,46 @@ function VistaReporte({ id }: { id: number }) {
   }
 
   return (
-    <div className="space-y-3">
-      <section className="rounded-xl bg-navy p-3.5 text-white">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="break-words font-display text-[14px] font-semibold">{reporte.cliente}</h3>
-            <p className="mt-0.5 break-all text-xs text-white/85">{reporte.numeroControl}</p>
+    <div className="space-y-4">
+      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h3 className="break-words text-lg font-semibold text-foreground">{reporte.cliente}</h3>
+            <p className="break-all text-xs text-muted-foreground">{reporte.numeroControl}</p>
+            <Badge variant={variante}><IconoEstado aria-hidden="true" />{reporte.estado}</Badge>
           </div>
-          <div className="text-right">
-            <p className="text-xs text-white/85">Saldo a la fecha</p>
-            <p className="font-display text-[20px] font-semibold tabular-nums">{monto(r.saldo, moneda)}</p>
+          <div className="ml-auto text-right">
+            <p className="text-xs text-muted-foreground">Saldo a la fecha</p>
+            <p className="text-3xl font-bold tabular-nums text-foreground">{monto(r.saldo, moneda)}</p>
           </div>
         </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3 text-[13px] sm:grid-cols-4">
+          <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
+          <Dato etiqueta="Condición" valor={reporte.condicion} />
+          <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
+          <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
+          {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
+        </dl>
+        <Exportar descarga={descarga} excel={() => void descargar('xlsx')} pdf={() => void descargar('pdf')} />
+        {error ? <ErrorState message={error} size="sm" /> : null}
+        {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
       </section>
-      <KpiStrip
-        items={[
-          { label: 'Total de la venta', value: monto(r.totalPagar, moneda) },
-          { label: 'Total abonado', value: monto(r.totalCobrado, moneda), tone: 'teal' },
-          { label: 'Retenciones', value: monto(r.totalRetenido, moneda) },
-          { label: 'Notas de crédito', value: monto(r.totalNotas, moneda) },
-        ]}
-      />
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line px-3 py-2.5 text-xs sm:grid-cols-5">
-        <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
-        <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
-        <Dato etiqueta="Condición" valor={reporte.condicion} />
-        <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
-        <div>
-          <dt className="text-xs text-slate">Estado</dt>
-          <dd className="mt-0.5"><Badge tone={tonoEstado}>{reporte.estado}</Badge></dd>
-        </div>
-        {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Cifra etiqueta="Total de la venta" valor={monto(r.totalPagar, moneda)} />
+        <Cifra etiqueta="Total abonado" valor={monto(r.totalCobrado, moneda)} />
+        <Cifra etiqueta="Retenciones" valor={monto(r.totalRetenido, moneda)} />
+        <Cifra etiqueta="Notas de crédito" valor={monto(r.totalNotas, moneda)} />
       </dl>
-      <section className="space-y-2 border-t border-line pt-2.5">
-        <h3 className="font-display text-[12.5px] font-semibold text-navy">Abonos y pagos</h3>
+      <section className="space-y-2">
+        <h3 className="text-sm font-semibold text-foreground">Abonos y pagos</h3>
         <ListaAbonos cobros={reporte.cobros} moneda={moneda} />
       </section>
-      <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" disabled={descarga !== null} onClick={() => void descargar('xlsx')}>
-          <DownloadIcon className="h-4 w-4" />{descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
-        </Button>
-        <Button size="sm" variant="secondary" disabled={descarga !== null} onClick={() => void descargar('pdf')}>
-          <DownloadIcon className="h-4 w-4" />{descarga === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
-        </Button>
-      </div>
-      {error ? <ErrorState message={error} size="sm" /> : null}
-      {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
     </div>
   )
 }
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return <div><dt className="text-xs text-slate">{etiqueta}</dt><dd className="mt-0.5 font-medium text-ink">{valor}</dd></div>
+  return <div><dt className="text-xs text-muted-foreground">{etiqueta}</dt><dd className="mt-0.5 font-medium text-foreground">{valor}</dd></div>
 }
 
 function ErrorLectura({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) {

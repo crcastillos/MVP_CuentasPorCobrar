@@ -6,6 +6,7 @@ import { formatDate, formatNit } from '../../../shared/format'
 import { Money } from '../../ui/Money'
 import { nombreCondicionOperacion, TIPO_DTE_LABELS } from '../../../infrastructure/catalogs/dteLabels'
 import { AlertIcon, ShieldIcon } from '../../ui/Icons'
+import { Plegable } from '../../ui/Plegable'
 
 export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry; accionReceptor?: ReactNode }) {
   const document = entry.document
@@ -67,8 +68,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
         </div>
       </dl>
 
-      <details className="mx-4 mb-3 rounded-lg border border-line bg-surface-alt px-3 py-2 sm:mx-5">
-        <summary className="cursor-pointer text-xs font-medium text-link">Ver datos completos</summary>
+      <Plegable titulo="Ver datos completos" className="mx-4 mb-3 rounded-lg border border-line bg-surface-alt px-3 py-2 sm:mx-5" tituloClassName="text-xs font-medium text-link">
         <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-xs font-medium uppercase tracking-[0.08em] text-slate">Código de generación</dt>
@@ -79,7 +79,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
             <dd className="break-all font-mono text-xs text-ink">{identificacion.numeroControl}</dd>
           </div>
         </dl>
-      </details>
+      </Plegable>
 
       {entry.warnings.length ? (
         <div className="mx-4 mb-4 flex gap-2 rounded-lg border border-warn/20 bg-warn-soft px-3 py-2 text-xs leading-relaxed text-warn sm:mx-5">

@@ -8,8 +8,9 @@ import { Button } from '../ui/Button'
 import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
-import { Select2 } from '../ui/Select2'
+import { Combobox } from '../ui/Combobox'
 import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 const vacio: DatosCliente = {
   nombre: null, nombreComercial: null, tipoDocumento: null, numeroDocumento: null, nrc: null, actividad: null,
@@ -95,7 +96,7 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
     const id = prefijo + campo
     const invalido = campoError === campo
     return <Field label={label} htmlFor={id} required={required} error={invalido ? error : null} errorId={id + '-error'}>
-      <input id={id} type={type} value={datos[campo] ?? ''} className={controlFinanciero}
+      <Input id={id} type={type} value={datos[campo] ?? ''} className={controlFinanciero}
         aria-invalid={invalido || undefined} aria-describedby={invalido ? id + '-error' : undefined}
         required={required} maxLength={maxLength} onChange={(e) => cambiar(campo, e.target.value)} />
     </Field>
@@ -113,7 +114,7 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
     const id = prefijo + campo
     const invalido = campoError === campo
     return <Field label={label} htmlFor={id} required={opciones?.required} error={invalido ? error : null} errorId={id + '-error'}>
-      <Select2 id={id} etiqueta={label} placeholder="Selecciona una opción" disabled={opciones?.disabled || ocupado}
+      <Combobox id={id} etiqueta={label} placeholder="Selecciona una opción" disabled={opciones?.disabled || ocupado}
         requerido={opciones?.required} errorId={invalido ? id + '-error' : undefined}
         valor={actual ? opcion(actual) : codigo ? { id: codigo, text: `${codigo} · Revisar valor` } : null}
         alCambiar={(seleccion) => cambiar(campo, seleccion?.id ?? '')}

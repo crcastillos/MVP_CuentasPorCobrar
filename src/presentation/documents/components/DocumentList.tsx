@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { DteCard, type DteCardData } from './DteCard'
 import { Pagination } from './Pagination'
 import { AlertIcon } from '../../ui/Icons'
+import { Table, TableHeader, TableBody, TableRow, TableHead } from '@/presentation/shadcn/ui/table'
+import { Button } from '@/presentation/shadcn/ui/button'
 
 export function DocumentList({
   items,
@@ -53,13 +55,13 @@ export function DocumentList({
           <AlertIcon className="h-5 w-5" />
         </span>
         <p className="text-[12.5px] text-danger">{error}</p>
-        <button
+        <Button unstyled
           type="button"
           onClick={onRetry}
           className="rounded-lg border border-line px-3 py-1.5 text-[12px] text-navy hover:bg-navy/5"
         >
           Reintentar
-        </button>
+        </Button>
       </div>
     )
   }
@@ -104,20 +106,21 @@ export function DocumentList({
     <>
       {registered && <>
         <p className="px-4 pt-3 text-sm text-slate" role="status">{total} {total === 1 ? 'resultado' : 'resultados'}</p>
-        <div className="hidden px-4 py-3 @[52rem]:block">
-          <table aria-label="DTE registrados" className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
-            <thead className="bg-surface-soft text-xs text-slate"><tr>
-              <th scope="col" className="w-[17%] p-3">Identificador</th>
-              <th scope="col" className="p-3">Cliente</th>
-              <th scope="col" className="w-[28%] p-3">Documento e importes</th>
-              <th scope="col" className="w-[15%] p-3">Estado</th>
-              <th scope="col" className="w-[20%] p-3">Acciones</th>
-            </tr></thead>
-            <tbody className="divide-y divide-line">{documentos(true)}</tbody>
-          </table>
+        <div className="hidden px-4 py-3 @[60rem]:block">
+          <Table aria-label="DTE registrados" className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
+            <TableHeader className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground"><TableRow>
+              <TableHead scope="col" className="px-3 py-3">Cliente y documento</TableHead>
+              <TableHead scope="col" className="w-[18%] px-3 py-3">Condición</TableHead>
+              <TableHead scope="col" className="w-[10%] px-3 py-3 text-right">Total</TableHead>
+              <TableHead scope="col" className="w-[13%] px-3 py-3 text-right">Saldo</TableHead>
+              <TableHead scope="col" className="w-[11%] px-3 py-3">Estado</TableHead>
+              <TableHead scope="col" className="w-52 px-3 py-3 text-right">Acciones</TableHead>
+            </TableRow></TableHeader>
+            <TableBody className="divide-y divide-border">{documentos(true)}</TableBody>
+          </Table>
         </div>
       </>}
-      <div className={registered ? 'p-4 @[52rem]:hidden' : 'max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto'}>
+      <div className={registered ? 'p-4 @[60rem]:hidden' : 'max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto'}>
         <ul aria-label={registered ? 'DTE registrados' : undefined}
           className={registered ? 'grid grid-cols-1 gap-3' : 'space-y-1.5'}>{documentos()}</ul>
       </div>

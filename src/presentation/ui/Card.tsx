@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
+import { Card as TarjetaBase } from '@/presentation/shadcn/ui/card'
+import { Badge as InsigniaBase } from '@/presentation/shadcn/ui/badge'
+import { cn } from '@/presentation/shadcn/utils'
 
-export function Card({ className = '', ariaLabelledby, children }: {
+export function Card({ className = '', ariaLabelledby, children, ...resto }: {
   className?: string; ariaLabelledby?: string; children: ReactNode
 }) {
   return (
-    <section
-      aria-labelledby={ariaLabelledby}
-      className={`rounded-2xl border border-line bg-white shadow-[0_1px_2px_0_rgba(15,23,42,0.04)] ${className}`}
-    >
-      {children}
-    </section>
+    <TarjetaBase asChild className={cn('block gap-0 rounded-2xl border-border py-0 text-foreground shadow-[0_1px_2px_0_rgba(15,23,42,0.04)]', className)}>
+      <section {...resto} aria-labelledby={ariaLabelledby}>{children}</section>
+    </TarjetaBase>
   )
 }
 
@@ -55,10 +55,8 @@ export function Badge({
   children: ReactNode
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold leading-4 ${tones[tone]} ${className}`}
-    >
+    <InsigniaBase variant="outline" className={cn('gap-1.5 overflow-visible whitespace-normal rounded-lg px-2.5 py-1 leading-4', tones[tone], className)}>
       {children}
-    </span>
+    </InsigniaBase>
   )
 }

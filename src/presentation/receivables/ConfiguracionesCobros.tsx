@@ -19,6 +19,8 @@ import { ActionCard } from '../ui/ActionCard'
 import {
   confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera,
 } from './finanzasUi'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 type Seccion = 'formas' | 'bancos' | 'maestros'
 
@@ -78,6 +80,7 @@ export function ConfiguracionesCobros() {
     <div className="mx-auto max-w-4xl space-y-4">
       <PageHeader
         title="Configuraciones"
+        description="Catálogos que se usan al registrar cobros y leer documentos."
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -245,11 +248,11 @@ function FormBanco({ banco, onGuardado, onCancelar }: {
     <form onSubmit={(e) => void guardar(e)}
       className="space-y-2.5 rounded-xl border border-navy/20 bg-surface-soft p-3">
       <Field label={banco ? 'Editar institución' : 'Nueva institución'} htmlFor="banco-nombre" required>
-        <input id="banco-nombre" className={controlFinanciero} required maxLength={150} value={nombre}
+        <Input id="banco-nombre" className={controlFinanciero} required maxLength={150} value={nombre}
           autoFocus onChange={(e) => setNombre(e.target.value)} />
       </Field>
       <label className="flex items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />
+        <CheckboxInput checked={activo} onChange={(e) => setActivo(e.target.checked)} />
         Activa para nuevos cobros
       </label>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

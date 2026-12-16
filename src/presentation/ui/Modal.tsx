@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { DialogShell } from './DialogShell'
-import { useDialogFocus } from './useDialogFocus'
 
 export function Modal({
   open,
@@ -15,11 +14,9 @@ export function Modal({
   onClose: () => void
   children: ReactNode
 }) {
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose })
   return (
     <DialogShell
       open={open}
-      dialogRef={dialogRef}
       title={title}
       subtitle={subtitle}
       onClose={onClose}

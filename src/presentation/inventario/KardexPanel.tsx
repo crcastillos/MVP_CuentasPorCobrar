@@ -11,6 +11,8 @@ import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { ValeSalidaGuardado } from './SalidaInternaPanel'
 import { IngresoGuardado } from './InventarioPanel'
 import { formatMoney } from '../../shared/format'
+import { SelectInput } from '../ui/SelectInput'
+import { DateInput } from '../ui/DateInput'
 
 const vacio: FiltroKardex = { productoId: '', bodegaId: '', estanteId: '', desde: '', hasta: '' }
 const campo = controlFinanciero + ' min-w-0 w-full'
@@ -39,32 +41,32 @@ export function KardexPanel() {
         setConsulta(previa => ({ filtro, revision: (previa?.revision ?? 0) + 1 }))
       }}>
         <Field label="Producto" htmlFor="kardex-producto" required>
-          <select id="kardex-producto" className={campo} required value={filtro.productoId}
+          <SelectInput id="kardex-producto" className={campo} required value={filtro.productoId}
             onChange={e => cambiar({ productoId: e.target.value })}>
             <option value="">Selecciona un producto</option>
             {opciones.data.productos.map(x => <option key={x.id} value={x.id}>{x.codigo} · {x.nombre}</option>)}
-          </select>
+          </SelectInput>
         </Field>
         <Field label="Bodega" htmlFor="kardex-bodega">
-          <select id="kardex-bodega" className={campo} value={filtro.bodegaId}
+          <SelectInput id="kardex-bodega" className={campo} value={filtro.bodegaId}
             onChange={e => cambiar({ bodegaId: e.target.value, estanteId: '' })}>
             <option value="">Todas las bodegas</option>
             {opciones.data.bodegas.map(x => <option key={x.id} value={x.id}>{x.codigo} · {x.nombre}</option>)}
-          </select>
+          </SelectInput>
         </Field>
         <Field label="Estante" htmlFor="kardex-estante">
-          <select id="kardex-estante" className={campo} disabled={!filtro.bodegaId} value={filtro.estanteId}
+          <SelectInput id="kardex-estante" className={campo} disabled={!filtro.bodegaId} value={filtro.estanteId}
             onChange={e => cambiar({ estanteId: e.target.value })}>
             <option value="">Todos los estantes</option>
             {opciones.data.estantes.filter(x => String(x.bodegaId) === filtro.bodegaId).map(x =>
               <option key={x.id} value={x.id}>{x.codigo}{x.nombre ? ' · ' + x.nombre : ''}</option>)}
-          </select>
+          </SelectInput>
         </Field>
         <Field label="Desde" htmlFor="kardex-desde">
-          <input id="kardex-desde" className={campo} type="date" value={filtro.desde} onChange={e => cambiar({ desde: e.target.value })} />
+          <DateInput id="kardex-desde" className={campo} value={filtro.desde} max={filtro.hasta || undefined} onChange={e => cambiar({ desde: e.target.value })} />
         </Field>
         <Field label="Hasta" htmlFor="kardex-hasta">
-          <input id="kardex-hasta" className={campo} type="date" value={filtro.hasta} onChange={e => cambiar({ hasta: e.target.value })} />
+          <DateInput id="kardex-hasta" className={campo} value={filtro.hasta} min={filtro.desde || undefined} onChange={e => cambiar({ hasta: e.target.value })} />
         </Field>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-full">
           <Button type="submit" icon={SearchIcon}>Consultar Kardex</Button>
@@ -94,10 +96,10 @@ function Resultados({ filtro }: { filtro: FiltroKardex }) {
       <Button variant="secondary" icon={RefreshIcon} onClick={reiniciar}>Actualizar movimientos</Button>
       <div className="flex items-center gap-2 text-sm">
         <label htmlFor="kardex-por-pagina">Por página</label>
-        <select id="kardex-por-pagina" className={controlFinanciero} value={tamano} onChange={e => {
+        <SelectInput id="kardex-por-pagina" className={controlFinanciero} value={tamano} onChange={e => {
           setTamano(Number(e.target.value))
           reiniciar()
-        }}>{[10, 20, 50].map(n => <option key={n}>{n}</option>)}</select>
+        }}>{[10, 20, 50].map(n => <option key={n}>{n}</option>)}</SelectInput>
       </div>
     </div>
     <Pagina key={`${version}:${cursor}`} filtro={filtro} cursor={cursor} tamano={tamano}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import Swal from 'sweetalert2'
 import { ApiError } from '../../infrastructure/http/client'
 import type { RetencionConsulta, SeleccionRetencion } from '../../infrastructure/http/cobros'
 import { formatMoney } from '../../shared/format'
 import { controlClassName } from '../ui/controls'
+
+export { confirmarCambio, confirmarConMotivo, notificarFinanzas } from '../ui/notificar'
 
 export const controlFinanciero = controlClassName
 export const monto = (valor: number, moneda = 'USD') => formatMoney(valor, moneda)
@@ -17,45 +18,6 @@ export const seleccionVacia: SeleccionRetencion = {
 export function importeSeleccionado(consulta: RetencionConsulta | undefined, ids: number[]) {
   return (consulta?.items ?? []).reduce((total, item) =>
     ids.includes(item.id) ? total + centavos(item.importe ?? 0) : total, 0) / 100
-}
-
-const clases = {
-  popup: 'finanzas-alerta',
-  title: 'finanzas-alerta-titulo',
-  htmlContainer: 'finanzas-alerta-texto',
-  icon: 'finanzas-alerta-icono',
-}
-
-export async function confirmarCambio(titulo: string, texto: string, accion: string, destructiva = false) {
-  if (Swal.getPopup()?.classList.contains('session-swal-popup')) return false
-  const respuesta = await Swal.fire({
-    titleText: titulo, text: texto, icon: destructiva ? 'warning' : 'info',
-    showCancelButton: true, confirmButtonText: accion, cancelButtonText: 'Cancelar',
-    focusCancel: destructiva,
-    customClass: { ...clases, popup: `${clases.popup}${destructiva ? ' finanzas-alerta-destructiva' : ''}` },
-    keydownListenerCapture: true,
-  })
-  return respuesta.isConfirmed
-}
-
-export async function confirmarConMotivo(titulo: string, texto: string, accion: string): Promise<string | null> {
-  if (Swal.getPopup()?.classList.contains('session-swal-popup')) return null
-  const respuesta = await Swal.fire<string>({
-    titleText: titulo, text: texto, icon: 'warning',
-    input: 'textarea', inputLabel: 'Motivo', inputAttributes: { maxlength: '500' },
-    inputValidator: (valor) => valor.trim() ? undefined : 'Escribe el motivo de la operación.',
-    showCancelButton: true, confirmButtonText: accion, cancelButtonText: 'Cancelar',
-    customClass: { ...clases, popup: `${clases.popup} finanzas-alerta-destructiva` }, keydownListenerCapture: true,
-  })
-  return respuesta.isConfirmed ? respuesta.value?.trim() || null : null
-}
-
-export function notificarFinanzas(texto: string, tipo: 'success' | 'error' = 'success') {
-  if (Swal.getPopup()?.classList.contains('session-swal-popup')) return
-  void Swal.fire({
-    titleText: tipo === 'success' ? 'Operación guardada' : 'No se completó la operación',
-    text: texto, icon: tipo, confirmButtonText: 'Entendido', customClass: clases, keydownListenerCapture: true,
-  })
 }
 
 export function useClaveOperacion() {

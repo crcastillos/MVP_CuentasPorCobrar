@@ -74,6 +74,7 @@ try {
         '/api/auth/otp': { status: 200, json: { message: 'Si la cuenta está habilitada, recibirás un código.' } },
         '/api/auth/password/request-reset': { status: 200, json: { message: 'Si la cuenta está habilitada, recibirás un código.' } },
         '/api/auth/password/reset': { status: 204 },
+        '/api/auth/logout': { status: 204 },
         '/api/users/me': { status: 200, json: { id: 'sintetico', email: 'operaciones@example.test', roles: [] } },
         '/api/users/me/acceso': { status: 200, json: { empresa, carteraEmpresa: true, presupuestos: true,
           administracionInnovasal: true, configuraciones: true, soloRevisionPresupuestos: false, legado: false } },
@@ -96,7 +97,46 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, 'Desbordamiento horizontal')
       await page.screenshot({ path: resolve(output, `login-${name}-${state}.png`) })
     }
+    // La portada despliega el acceso en un panel, sin cambiar de ruta.
     await page.goto(origin)
+    await page.getByRole('heading', { level: 1, name: /cuentas por cobrar/ }).waitFor()
+    const abrir = page.getByRole('banner').getByRole('button', { name: 'Iniciar sesión' })
+    await abrir.click()
+    const panel = page.getByRole('dialog', { name: 'Iniciar sesión' })
+    await panel.waitFor()
+    assert.equal(new URL(page.url()).pathname, '/')
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'login-email', 'Foco inicial en el correo')
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))), true, 'Foco atrapado')
+    }
+    await page.waitForTimeout(350)
+    await page.screenshot({ path: resolve(output, `portada-panel-${name}.png`) })
+    await page.keyboard.press('Escape')
+    await panel.waitFor({ state: 'detached' })
+    assert.equal(await abrir.evaluate(el => el === document.activeElement), true, 'El foco vuelve al botón')
+    await abrir.click()
+    await panel.getByRole('button', { name: 'Código (OTP)' }).click()
+    await panel.getByAltText('CAPTCHA').waitFor()
+    await panel.getByRole('button', { name: 'Olvidé mi contraseña' }).click()
+    await page.getByRole('dialog', { name: 'Recuperar contraseña' }).waitFor()
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    acceptPassword = true
+    await abrir.click()
+    await page.locator('#login-email').fill('operaciones@example.test')
+    await page.locator('#login-password').fill('ClaveDePrueba123')
+    await panel.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
+    await page.getByRole('heading', { name: 'Menú principal', exact: true }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/')
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).pointerEvents), 'auto', 'El panel no deja la app bloqueada')
+    await page.getByRole('button', { name: /^Mi cuenta/ }).click()
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click()
+    await page.getByRole('heading', { name: 'Iniciar sesión' }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/login')
+    // La ruta directa conserva la pantalla completa y sus comprobaciones.
+    acceptPassword = false
+    calls.length = 0
+    await page.goto(origin + '/login')
     await page.getByRole('heading', { name: 'Iniciar sesión' }).waitFor()
     await shot('password')
     await page.keyboard.press('Tab')
@@ -205,17 +245,23 @@ try {
     await page.locator('#login-password').fill('ClaveDePrueba123')
     await page.getByRole('button', { name: 'Iniciar sesión' }).click()
     await page.getByRole('heading', { name: 'Menú principal', exact: true }).waitFor()
-    await page.getByText(empresa.razonSocial, { exact: true }).waitFor()
+    await page.getByRole('main').getByText(empresa.razonSocial, { exact: true }).waitFor()
     const menu = page.getByRole('navigation', { name: 'Módulos del menú principal' })
     const modules = await menu.getByRole('button').evaluateAll(buttons =>
-      buttons.map(button => document.getElementById(button.getAttribute('aria-labelledby'))?.textContent))
+      buttons.map(button => document.getElementById(button.getAttribute('aria-labelledby').split(' ').at(-1))?.textContent))
     assert.deepEqual(modules, ['Ventas', 'Cuentas por cobrar', 'Compras', 'Bodega', 'Administración INNOVASAL', 'Configuraciones'])
-    assert.equal(await menu.getByText('Entrar', { exact: true }).count(), 6)
+    assert.equal(await menu.getByText('Entrar', { exact: true }).count(), 0, 'Las tarjetas ya no repiten «Entrar»')
+    await menu.getByRole('button', { name: 'Abrir Ventas', exact: true }).waitFor()
     assert.equal(await menu.locator('[data-slot="card"] > button[data-slot="button"]').count(), 6)
     assert.equal(await page.locator('.login-screen').count(), 0)
+    assert.equal(new URL(page.url()).pathname, '/', 'Con sesión, la aplicación vive en /')
     if (name === 'desktop') await page.setViewportSize({ width, height: 960 })
     await page.mouse.move(width - 1, 1)
     await page.screenshot({ path: resolve(output, `menu-${name}.png`), fullPage: true, animations: 'disabled' })
+    await page.getByRole('button', { name: /^Mi cuenta/ }).click()
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click()
+    await page.getByRole('heading', { name: 'Iniciar sesión' }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/login', 'Al cerrar sesión se vuelve al login')
     assert.deepEqual(unexpected, [], 'Solicitudes inesperadas')
     assert.deepEqual(errors, [], 'Errores de página')
     assert.ok(calls.includes('/api/auth/captcha') && calls.includes('/api/auth/otp') && calls.includes('/api/auth/password/request-reset'))

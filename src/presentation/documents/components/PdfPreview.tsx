@@ -14,6 +14,7 @@ import {
   ZoomOutIcon,
 } from '../../ui/Icons'
 import type { PdfVariant } from '../hooks/useGeneratedPdf'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -174,7 +175,7 @@ export function PdfPreview(props: PdfPreviewProps) {
         <div className="flex flex-wrap items-center gap-2">
           {!unico && <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
             {DISEÑOS.map((diseno) => (
-              <button
+              <BotonBase unstyled
                 key={diseno.id}
                 type="button"
                 aria-pressed={vista === diseno.id}
@@ -184,7 +185,7 @@ export function PdfPreview(props: PdfPreviewProps) {
                 }`}
               >
                 {diseno.label}
-              </button>
+              </BotonBase>
             ))}
           </div>}
 

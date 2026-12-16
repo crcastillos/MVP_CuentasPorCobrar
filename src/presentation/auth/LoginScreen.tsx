@@ -5,6 +5,9 @@ import { Alert, AlertDescription } from '@/presentation/shadcn/ui/alert'
 import { Button } from '@/presentation/shadcn/ui/button'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Label } from '@/presentation/shadcn/ui/label'
+import { Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole, Mail, MailCheck } from 'lucide-react'
+import { Card } from '@/presentation/shadcn/ui/card'
+import { SheetDescription, SheetTitle } from '@/presentation/shadcn/ui/sheet'
 import { AlertIcon, CloseIcon, InfoIcon, LockIcon, ShieldIcon } from '../ui/Icons'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
 import { LoginOtpInput } from './LoginOtpInput'
@@ -12,7 +15,8 @@ import './LoginScreen.css'
 
 const EMPTY_CAPTCHA: CaptchaValue = { challengeId: '', answer: '' }
 
-export function LoginScreen() {
+/** Tarjeta de acceso con todos sus flujos. La usan la ruta `/login` y el panel de la portada. */
+export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
   const { login, loginOtp, notice: sessionNotice, clearNotice } = useAuth()
 
   const [view, setView] = useState<'login' | 'recovery'>('login')
@@ -46,7 +50,7 @@ export function LoginScreen() {
     : sent && method === 'otp' ? 'Ingresar código' : 'Iniciar sesión'
   const intro = view === 'recovery'
     ? sent
-      ? 'Escribe el código y define tu nueva contraseña.'
+      ? 'Escribe el código que recibiste y elige tu nueva contraseña.'
       : 'Ingresa tu correo y te enviaremos un código de recuperación.'
     : method === 'otp'
       ? sent
@@ -148,26 +152,18 @@ export function LoginScreen() {
     }
   }
 
+  const encabezado = <h1 {...(enPanel ? {} : { id: 'login-title' })} className="login-title">{title}</h1>
+  const entradilla = <p className="login-intro">{intro}</p>
+
   return (
-    <div className="login-screen">
-      <aside className="login-brand-panel" aria-label="INNOVASAL Finanzas">
-        <div className="login-brand">
-          <span className="login-mark" aria-hidden="true"><ShieldIcon className="h-6 w-6" /></span>
-          <span className="login-wordmark">INNOVASAL <span>Finanzas</span></span>
-        </div>
-        <div className="login-brand-message">
-          <span className="login-brand-rule" aria-hidden="true" />
-          <p className="login-brand-statement">Claridad y control<br />en cada acceso.</p>
-        </div>
-        <div className="login-brand-footer">
-          <span className="login-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
-        </div>
-      </aside>
-      <main className="login-form-panel">
-        <section className="login-form" aria-labelledby="login-title">
-          <div className="login-form-inner">
-            <h1 id="login-title" className="login-title">{title}</h1>
-            <p className="login-intro">{intro}</p>
+          <Card className="login-card">
+            {view === 'login' && <p className="login-eyebrow">Qué bueno verte</p>}
+            {enPanel ? (
+              <>
+                <SheetTitle asChild>{encabezado}</SheetTitle>
+                <SheetDescription asChild>{entradilla}</SheetDescription>
+              </>
+            ) : <>{encabezado}{entradilla}</>}
             {sessionNotice ? (
               <Alert unstyled role="status" className="login-session-notice">
                 <InfoIcon className="login-session-icon" aria-hidden="true" />
@@ -182,8 +178,9 @@ export function LoginScreen() {
             <>
               <nav className="login-method-tabs" aria-label="Método de acceso">
                 <div className="flex gap-1 overflow-x-auto border-b border-line">
-                  {([['password', 'Contraseña'], ['otp', 'Código (OTP)']] as const).map(([id, label]) => (
+                  {([['password', 'Contraseña', KeyRound], ['otp', 'Código (OTP)', MailCheck]] as const).map(([id, label, Icono]) => (
                     <Button key={id} variant="ghost" aria-pressed={method === id} onClick={() => changeMethod(id)}>
+                      <Icono aria-hidden="true" />
                       {label}
                     </Button>
                   ))}
@@ -332,29 +329,71 @@ export function LoginScreen() {
             </form>
           )}
 
-            {error ? <LoginFeedback error>{error}</LoginFeedback> : null}
+            {error ? (
+              <LoginFeedback error>
+                {error}
+                {view === 'login' && method === 'password' && <span className="block text-xs">Revisa tu correo y contraseña e inténtalo de nuevo.</span>}
+              </LoginFeedback>
+            ) : null}
             {notice ? <LoginFeedback>{notice}</LoginFeedback> : null}
-          </div>
+          </Card>
+  )
+}
+
+export function LoginScreen() {
+  return (
+    <div className="login-screen">
+      <aside className="login-brand-panel" aria-label="INNOVASAL Finanzas">
+        <div className="login-brand">
+          <span className="login-mark" aria-hidden="true"><ShieldIcon className="h-6 w-6" /></span>
+          <span className="login-wordmark">INNOVASAL <span>Finanzas</span></span>
+        </div>
+        <div className="login-brand-message">
+          <span className="login-brand-rule" aria-hidden="true" />
+          <p className="login-brand-statement">Claridad y control<br />en cada acceso.</p>
+          <p className="login-brand-support">Entra con tu contraseña o con un código que te enviamos al correo.</p>
+        </div>
+        <div className="login-brand-footer">
+          <span className="login-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
+        </div>
+      </aside>
+      <main className="login-form-panel">
+        <section className="login-form" aria-labelledby="login-title">
+          <LoginForm />
         </section>
+        <a href="/" className="mt-6 inline-flex min-h-11 items-center justify-center text-sm font-semibold text-link underline-offset-4 hover:underline">
+          Conoce la plataforma
+        </a>
         <span className="login-mobile-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
       </main>
     </div>
   )
 }
 
-function LoginInput({ id, onChange, 'aria-describedby': hintId, ...props }: ComponentProps<typeof Input>) {
+function LoginInput({ id, type, onChange, onKeyUp, 'aria-describedby': hintId, ...props }: ComponentProps<typeof Input>) {
   const [error, setError] = useState('')
+  const [visible, setVisible] = useState(false)
+  const [mayusculas, setMayusculas] = useState(false)
+  const esClave = type === 'password'
   const errorId = error ? `${id}-error` : undefined
+  const capsId = mayusculas ? `${id}-mayus` : undefined
+  const Icono = esClave ? LockKeyhole : Mail
   return (
     <>
-      <Input {...props} id={id} aria-invalid={error ? true : undefined}
-        aria-describedby={[hintId, errorId].filter(Boolean).join(' ') || undefined}
+      <div className={'login-input-box' + (esClave ? ' login-input-clave' : '')}>
+      <Icono aria-hidden="true" className="login-input-icon" />
+      <Input {...props} id={id} type={esClave && visible ? 'text' : type} aria-invalid={error ? true : undefined}
+        aria-describedby={[hintId, errorId, capsId].filter(Boolean).join(' ') || undefined}
+        onKeyUp={event => {
+          if (esClave) setMayusculas(event.getModifierState('CapsLock'))
+          onKeyUp?.(event)
+        }}
         onInvalid={event => {
           event.preventDefault()
           const input = event.currentTarget
           setError(input.validity.typeMismatch
             ? 'Ingresa un correo electrónico válido.'
-            : input.type === 'password' ? 'Ingresa tu contraseña.' : 'Ingresa tu correo electrónico.')
+            : esClave ? 'Ingresa tu contraseña.' : 'Ingresa tu correo electrónico.')
           if (input.form?.querySelector('input:invalid') === input) input.focus()
         }}
         onChange={event => {
@@ -362,6 +401,14 @@ function LoginInput({ id, onChange, 'aria-describedby': hintId, ...props }: Comp
           onChange?.(event)
         }}
       />
+      {esClave && (
+        <Button unstyled className="login-reveal" aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          aria-pressed={visible} onClick={() => setVisible(actual => !actual)}>
+          {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </Button>
+      )}
+      </div>
+      {mayusculas && <p id={capsId} role="status" className="text-xs text-warning">Tienes activadas las mayúsculas.</p>}
       {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs leading-relaxed text-danger">
         <AlertIcon className="mt-0.5 size-3.5 shrink-0" />{error}
       </p>}
@@ -401,6 +448,7 @@ function SubmitButton({ busy, idle }: { busy: boolean; idle: string }) {
   return (
     <Button type="submit" disabled={busy}
       className="login-submit w-full rounded-lg font-semibold hover:bg-navy-deep disabled:bg-surface-muted disabled:text-navy-soft disabled:opacity-100">
+      {busy && <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
       {busy ? 'Procesando…' : idle}
     </Button>
   )

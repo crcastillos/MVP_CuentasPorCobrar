@@ -9,11 +9,12 @@ import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState } from '../ui/States'
+import { CabeceraResultado, CargandoReporte, Cifra, Exportar } from './piezas'
 import { CollapsibleSection } from '../ui/Layout'
-import { DownloadIcon } from '../ui/Icons'
 import { FiltrosResumenVentasForm } from './FiltrosResumenVentasForm'
 import { MarcoReporte } from './MarcoReporte'
+import { Plegable } from '../ui/Plegable'
 
 const filtrosIniciales = (): FiltrosResumenVentas => ({ ...getMonthRange(), ambiente: '01' })
 
@@ -50,7 +51,7 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
   const [error, setError] = useState<string>()
   const reporte = consulta.data
   if (consulta.error && !reporte) return <ErrorState message={consulta.error} onRetry={consulta.recargar} />
-  if (!reporte) return <LoadingState label="Consultando el período…" />
+  if (!reporte) return <CargandoReporte label="Consultando el período…" />
 
   async function descargar(datos: ReporteGeneralVentas, formato: 'xlsx' | 'pdf') {
     setDescarga(formato)
@@ -68,35 +69,22 @@ function ResultadoGeneral({ filtros }: { filtros: FiltrosResumenVentas }) {
   }
 
   return (
-    <section className="space-y-3 border-t border-line pt-3" aria-label="Resultados del período">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-display text-[14px] font-semibold text-navy">
-            {formatIsoDateShort(reporte.filtros.desde)} a {formatIsoDateShort(reporte.filtros.hasta)}
-          </h3>
-          <p className="text-xs text-slate">{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
-          <p className="break-words text-xs text-slate">
-            Cliente {reporte.clienteSeleccionado ?? reporte.filtros.cliente ?? (reporte.filtros.clienteId ? 'no disponible' : 'todos')}
-            {' · '}NIT {reporte.filtros.nitCliente || 'todos'} · DTE {reporte.filtros.numeroControl || 'todos'}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" disabled={descarga !== null || !!consulta.error} onClick={() => void descargar(reporte, 'xlsx')}>
-            <DownloadIcon className="h-4 w-4" />{descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
-          </Button>
-          <Button size="sm" variant="secondary" disabled={descarga !== null || !!consulta.error} onClick={() => void descargar(reporte, 'pdf')}>
-            <DownloadIcon className="h-4 w-4" />{descarga === 'pdf' ? 'Preparando PDF…' : 'Descargar PDF'}
-          </Button>
-        </div>
-      </div>
+    <section className="space-y-4 pt-1" aria-label="Resultados del período">
+      <CabeceraResultado titulo={`${formatIsoDateShort(reporte.filtros.desde)} a ${formatIsoDateShort(reporte.filtros.hasta)}`}
+        acciones={<Exportar descarga={descarga} bloqueado={!!consulta.error} excel={() => void descargar(reporte, 'xlsx')} pdf={() => void descargar(reporte, 'pdf')} />}>
+        <p>{reporte.ambiente} · Corte al {formatIsoDateShort(reporte.fechaCorte)}</p>
+        <p>
+          Cliente {reporte.clienteSeleccionado ?? reporte.filtros.cliente ?? (reporte.filtros.clienteId ? 'no disponible' : 'todos')}
+          {' · '}NIT {reporte.filtros.nitCliente || 'todos'} · DTE {reporte.filtros.numeroControl || 'todos'}
+        </p>
+      </CabeceraResultado>
       {error ? <ErrorState message={error} size="sm" /> : null}
       {consulta.error ? <ErrorState message={consulta.error} size="sm" /> : null}
       {reporte.grupos.length === 0 ? <EmptyState title="No hay DTE que coincidan con los filtros." size="sm" /> : (
         <>
-          <details className="text-xs text-slate">
-            <summary className="cursor-pointer font-medium text-link">Cómo se calcula</summary>
+          <Plegable titulo="Cómo se calcula" className="text-xs text-slate" tituloClassName="font-medium text-link">
             <p className="mt-1 leading-relaxed">{reporte.alcance}</p>
-          </details>
+          </Plegable>
           {reporte.grupos.map((grupo) => <Indicadores key={`${grupo.emisorId}:${grupo.moneda}`} grupo={grupo}
             alcanceCobros={reporte.alcanceCobros} alcanceFiscal={reporte.alcanceFiscal} />)}
         </>
@@ -127,96 +115,82 @@ function Indicadores({ grupo, alcanceCobros, alcanceFiscal }: {
     ['Renta retenida en ítems', grupo.rentaRetenidaItems],
   ] as const
   return (
-    <section className="space-y-3 rounded-xl border border-line p-3">
-      <header>
-        <h4 className="break-words font-display text-[13px] font-semibold text-navy">{grupo.emisor || 'Emisor sin nombre'} · {grupo.moneda}</h4>
-        <p className="text-xs text-slate">
+    <section className="space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
+      <header className="border-b border-border pb-3">
+        <h4 className="break-words text-base font-semibold text-foreground">{grupo.emisor || 'Emisor sin nombre'} · {grupo.moneda}</h4>
+        <p className="text-xs text-muted-foreground">
           {grupo.nit ? `NIT ${grupo.nit} · ` : ''}{grupo.ventas} {grupo.ventas === 1 ? 'venta' : 'ventas'} · {grupo.notas} {grupo.notas === 1 ? 'nota de crédito' : 'notas de crédito'}
         </p>
       </header>
-      <section aria-label="Ventas del período sin IVA" className="space-y-2 rounded-lg border border-line bg-mist p-2.5">
-        <h5 className="flex flex-wrap items-center gap-2 font-display text-[12.5px] font-semibold text-navy">
-          Ventas del período
-          <span className="rounded-full bg-white px-2 py-0.5 font-sans text-xs font-medium text-navy">Sin IVA</span>
-        </h5>
-        <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {ventas.map(([etiqueta, valor]) => (
-            <div key={etiqueta} className="min-w-0 rounded-md bg-white px-2.5 py-1.5 text-navy last:col-span-2 last:bg-navy last:text-white sm:last:col-span-1">
-              <dt className="text-xs leading-4">{etiqueta}</dt>
-              <dd className="mt-0.5 break-words font-display text-[14px] font-semibold tabular-nums">{importe(valor)}</dd>
-            </div>
-          ))}
+      <section aria-label="Ventas del período sin IVA" className="space-y-2">
+        <h5 className="text-sm font-semibold text-foreground">Ventas del período <span className="font-normal text-muted-foreground">· Sin IVA</span></h5>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {ventas.map(([etiqueta, valor]) => <Cifra key={etiqueta} etiqueta={etiqueta} valor={importe(valor)}
+            tono={etiqueta === 'Ventas netas' ? 'principal' : 'normal'} />)}
         </dl>
       </section>
-      <section aria-label="Cobros y saldo al corte" className="space-y-2 rounded-lg border border-teal/25 bg-teal-soft/40 p-2.5">
-        <h5 className="font-display text-[12.5px] font-semibold text-navy">Cobros y saldo al corte</h5>
-        <p className="text-xs leading-relaxed text-slate">{alcanceCobros}</p>
-        <div className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]">
-          <dl className="divide-y divide-line rounded-md bg-white px-2.5">
+      <section aria-label="Cobros y saldo al corte" className="space-y-2">
+        <h5 className="text-sm font-semibold text-foreground">Cobros y saldo al corte</h5>
+        <p className="text-xs leading-relaxed text-muted-foreground">{alcanceCobros}</p>
+        <div className="grid items-start gap-3 md:grid-cols-2">
+          <dl className="divide-y divide-border rounded-xl border border-border px-4">
             {cobros.map(([etiqueta, valor]) => (
-              <div key={etiqueta} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-xs">
-                <dt className="text-slate">{etiqueta}</dt>
-                <dd className="break-words font-semibold tabular-nums text-navy">{importe(valor)}</dd>
+              <div key={etiqueta} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-3 text-[13px]">
+                <dt className="text-muted-foreground">{etiqueta}</dt>
+                <dd className="ml-auto break-words text-base font-semibold tabular-nums text-foreground">{importe(valor)}</dd>
               </div>
             ))}
           </dl>
-          <div className="rounded-md bg-teal-soft px-3 py-2 text-navy">
-            <dl aria-label="Cálculo del saldo pendiente" className="space-y-1 text-xs">
+          <dl aria-label="Cálculo del saldo pendiente" className="space-y-1.5 rounded-xl border border-primary/40 bg-info-soft px-4 py-3 text-[13px]">
+            <div className="flex flex-wrap justify-between gap-x-2">
+              <dt className="text-muted-foreground">Antes de retenciones</dt>
+              <dd className="ml-auto font-medium tabular-nums text-foreground">{importe(grupo.saldoAntesDeRetenciones)}</dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-x-2">
+              <dt className="text-muted-foreground">Menos retenciones</dt>
+              <dd className="ml-auto font-medium tabular-nums text-foreground">{importe(grupo.rentaRetenidaItems)}</dd>
+            </div>
+            {grupo.desgloseSaldo.baseSinIva != null ? (
               <div className="flex flex-wrap justify-between gap-x-2">
-                <dt>Antes de retenciones</dt>
-                <dd className="font-medium tabular-nums">{importe(grupo.saldoAntesDeRetenciones)}</dd>
+                <dt className="text-muted-foreground">Base sin IVA</dt>
+                <dd className="ml-auto font-medium tabular-nums text-foreground">{importe(grupo.desgloseSaldo.baseSinIva)}</dd>
               </div>
+            ) : null}
+            {grupo.desgloseSaldo.iva != null ? (
               <div className="flex flex-wrap justify-between gap-x-2">
-                <dt>Menos retenciones</dt>
-                <dd className="font-medium tabular-nums">{importe(grupo.rentaRetenidaItems)}</dd>
+                <dt className="text-muted-foreground">IVA</dt>
+                <dd className="ml-auto font-medium tabular-nums text-foreground">{importe(grupo.desgloseSaldo.iva)}</dd>
               </div>
-              {grupo.desgloseSaldo.baseSinIva != null ? (
-                <div className="flex flex-wrap justify-between gap-x-2">
-                  <dt>Base sin IVA</dt>
-                  <dd className="font-medium tabular-nums">{importe(grupo.desgloseSaldo.baseSinIva)}</dd>
-                </div>
-              ) : null}
-              {grupo.desgloseSaldo.iva != null ? (
-                <div className="flex flex-wrap justify-between gap-x-2">
-                  <dt>IVA</dt>
-                  <dd className="font-medium tabular-nums">{importe(grupo.desgloseSaldo.iva)}</dd>
-                </div>
-              ) : null}
-              <div className="mt-2 border-t border-teal/20 pt-2">
-                <dt className="font-medium">Saldo pendiente</dt>
-                <dd className="mt-0.5 break-words font-display text-[16px] font-semibold tabular-nums">{importe(grupo.saldoAlCorte)}</dd>
-              </div>
-            </dl>
-          </div>
+            ) : null}
+            <div className="border-t border-primary/30 pt-2">
+              <dt className="font-semibold text-foreground">Saldo pendiente</dt>
+              <dd className="break-words text-3xl font-bold tabular-nums text-foreground">{importe(grupo.saldoAlCorte)}</dd>
+            </div>
+          </dl>
         </div>
       </section>
-      <section aria-label="Impuestos y retenciones" className="space-y-2 border-t border-line pt-2.5">
-        <h5 className="font-display text-[12.5px] font-semibold text-navy">Impuestos y retenciones</h5>
-        <dl className="grid gap-x-3 gap-y-2 sm:grid-cols-3">
-          {impuestos.map(([etiqueta, valor]) => (
-            <div key={etiqueta} className="min-w-0 rounded-md border border-line px-2.5 py-1.5">
-              <dt className="text-xs leading-4 text-slate">{etiqueta}</dt>
-              <dd className="mt-0.5 break-words font-display text-[14px] font-semibold tabular-nums text-navy">{importe(valor)}</dd>
-            </div>
-          ))}
+      <section aria-label="Impuestos y retenciones" className="space-y-2">
+        <h5 className="text-sm font-semibold text-foreground">Impuestos y retenciones</h5>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          {impuestos.map(([etiqueta, valor]) => <Cifra key={etiqueta} etiqueta={etiqueta} valor={importe(valor)} />)}
         </dl>
-        <p className="text-xs leading-relaxed text-slate">{alcanceFiscal}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{alcanceFiscal}</p>
       </section>
       {grupo.dteSinBase || grupo.dteSinIva ? <p className="text-xs text-slate">
         Datos incompletos en DTE · Sin base de venta {grupo.dteSinBase} · Sin IVA verificable {grupo.dteSinIva}.
       </p> : null}
       <div>
-        <h5 className="font-display text-[12.5px] font-semibold text-navy">Ventas netas sin IVA por cliente</h5>
+        <h5 className="text-sm font-semibold text-foreground">Ventas netas sin IVA por cliente</h5>
         {grupo.clientes.length === 0 ? <EmptyState title="No hay ventas netas positivas con base verificable para mostrar." size="sm" className="mt-1" /> : (
-          <ol className="mt-2 divide-y divide-line overflow-hidden rounded-lg border border-line">
+          <ol className="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border">
             {grupo.clientes.map((cliente, indice) => (
-              <li key={indice} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 text-sm">
+              <li key={indice} className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 text-sm">
                 <span aria-hidden="true" className="text-xs tabular-nums text-slate">{indice + 1}.</span>
                 <div className="min-w-0 break-words text-ink">
-                  <span>{cliente.nombre}</span>
+                  <span className="font-semibold text-foreground">{cliente.nombre}</span>
                   <p className="text-xs text-slate">{cliente.ventas} {cliente.ventas === 1 ? 'venta' : 'ventas'}</p>
                 </div>
-                <span className="text-right font-medium tabular-nums text-navy">{importe(cliente.comprasNetas)}</span>
+                <span className="text-right text-base font-bold tabular-nums text-foreground">{importe(cliente.comprasNetas)}</span>
               </li>
             ))}
           </ol>

@@ -11,6 +11,7 @@ import { FormDialog } from '../ui/FormDialog'
 import { InfoNote, PageHeader } from '../ui/Layout'
 import { EditIcon, PlusIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 type Ubicacion = Bodega | Estante
 
@@ -66,7 +67,7 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
   }
 
   return <section className="space-y-4">
-    <PageHeader title={bodega ? 'Estantes' : 'Bodegas'} description={bodega ? `${bodega.codigo} · ${bodega.nombre}` : undefined}
+    <PageHeader title={bodega ? 'Estantes' : 'Bodegas'} description={bodega ? `${bodega.codigo} · ${bodega.nombre}` : 'Lugares donde guardas existencias y sus estantes.'}
       actions={<>{volver && <Button variant="secondary" onClick={volver}>Volver a bodegas</Button>}
         <Button icon={PlusIcon} disabled={bodega?.activo === false} onClick={() => setEditor('nuevo')}>{nuevo}</Button></>} />
     {bodega?.activo === false && <InfoNote tone="warning">La bodega está inactiva. Actívala para agregar o reactivar estantes.</InfoNote>}
@@ -124,13 +125,13 @@ function UbicacionDialog({ item, bodega, cerrar, guardado }: { item?: Ubicacion;
     <form className="space-y-4" onSubmit={e => void guardar(e)}>
       {bodega && <p className="text-sm">Bodega <strong>{bodega.codigo} · {bodega.nombre}</strong></p>}
       <Field label={`Código de ${bodega ? 'estante' : 'bodega'}`} htmlFor={id + 'codigo'} required={!item}>
-        <input id={id + 'codigo'} className={controlFinanciero + ' w-full'} maxLength={100}
+        <Input id={id + 'codigo'} className={controlFinanciero + ' w-full'} maxLength={100}
           required={!item} readOnly={!!item} disabled={ocupado} value={codigo} onChange={e => setCodigo(e.target.value)}
           aria-invalid={error?.campo === 'codigo' || undefined} aria-describedby={error?.campo === 'codigo' ? id + 'error' : undefined} />
         {error?.campo === 'codigo' && <p id={id + 'error'} role="alert" className="text-sm text-danger">{error.mensaje}</p>}
       </Field>
       <Field label="Nombre" htmlFor={id + 'nombre'} required={!bodega}>
-        <input id={id + 'nombre'} className={controlFinanciero + ' w-full'} maxLength={200}
+        <Input id={id + 'nombre'} className={controlFinanciero + ' w-full'} maxLength={200}
           required={!bodega} disabled={ocupado} value={nombre} onChange={e => setNombre(e.target.value)}
           aria-invalid={error?.campo === 'nombre' || undefined} aria-describedby={error?.campo === 'nombre' ? id + 'error' : undefined} />
         {error?.campo === 'nombre' && <p id={id + 'error'} role="alert" className="text-sm text-danger">{error.mensaje}</p>}

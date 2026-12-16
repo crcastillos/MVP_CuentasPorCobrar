@@ -15,6 +15,8 @@ import { CompraManual } from './CompraManual'
 import { DetalleCompra } from './DetalleCompra'
 import { OrigenCompra, RecepcionCompra } from './compraUi'
 import { fechaCompra } from './formatCompra'
+import { SelectInput } from '../ui/SelectInput'
+import { DateInput } from '../ui/DateInput'
 
 const sinFiltros: FiltrosCompras = { buscar: '', desde: '', hasta: '', origen: '' }
 
@@ -53,7 +55,7 @@ export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
 
   return <div className="min-w-0 space-y-4">
     <section hidden={Boolean(captura) || detalle !== undefined} className="space-y-4">
-      <PageHeader title="Registro de compras" titleRef={titulo} actions={<>
+      <PageHeader title="Registro de compras" titleRef={titulo} description="Registra tus compras y revisa qué falta por recibir." actions={<>
         <Button id="compras-abrir-json" onClick={() => setCaptura('json')}><UploadIcon className="size-4" />Cargar JSON</Button>
         <Button id="compras-abrir-manual" variant="secondary" onClick={() => setCaptura('manual')}>
           <EditIcon className="size-4" />Registrar sin JSON
@@ -64,18 +66,18 @@ export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
         limpiar={() => { setFiltros(sinFiltros); setPagina(1) }} activo={Boolean(filtros.desde || filtros.hasta || filtros.origen)}
         filtros={<div className="grid gap-3 sm:grid-cols-3">
           <Field label="Fecha de emisión desde" htmlFor="compras-desde">
-            <input id="compras-desde" className={controlClassName + ' w-full min-w-0'} type="date"
+            <DateInput id="compras-desde" className={controlClassName + ' w-full min-w-0'}
               max={filtros.hasta || undefined} value={filtros.desde} onChange={e => filtrar('desde', e.target.value)} />
           </Field>
           <Field label="Fecha de emisión hasta" htmlFor="compras-hasta">
-            <input id="compras-hasta" className={controlClassName + ' w-full min-w-0'} type="date"
+            <DateInput id="compras-hasta" className={controlClassName + ' w-full min-w-0'}
               min={filtros.desde || undefined} value={filtros.hasta} onChange={e => filtrar('hasta', e.target.value)} />
           </Field>
           <Field label="Origen" htmlFor="compras-origen">
-            <select id="compras-origen" className={controlClassName + ' w-full min-w-0'} value={filtros.origen}
+            <SelectInput id="compras-origen" className={controlClassName + ' w-full min-w-0'} value={filtros.origen}
               onChange={e => filtrar('origen', e.target.value)}>
               <option value="">Todos</option><option value="json">JSON</option><option value="manual">Captura manual</option>
-            </select>
+            </SelectInput>
           </Field>
         </div>} />
       {!lista.consultando && lista.error ? <ErrorState message="No pudimos consultar el registro de compras." onRetry={lista.recargar} />

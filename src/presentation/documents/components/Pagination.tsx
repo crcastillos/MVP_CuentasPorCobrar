@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { SelectInput } from '../../ui/SelectInput'
+import { Button } from '@/presentation/shadcn/ui/button'
 
 const PAGE_SIZES = [10, 20, 50]
 
@@ -52,7 +54,7 @@ export function Pagination({
 
       <label className="flex items-center gap-1.5 text-sm text-slate">
         Por página
-        <select
+        <SelectInput
           value={pageSize}
           onChange={(event) => onPageSizeChange(Number(event.target.value))}
           className="h-8 rounded-lg border border-line-strong bg-white px-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/15"
@@ -62,7 +64,7 @@ export function Pagination({
               {size}
             </option>
           ))}
-        </select>
+        </SelectInput>
       </label>
     </div>
   )
@@ -82,7 +84,7 @@ function PageBtn({
   ariaLabel?: string
 }) {
   return (
-    <button
+    <Button unstyled
       type="button"
       onClick={onClick}
       disabled={disabled}
@@ -97,7 +99,7 @@ function PageBtn({
       }`}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 

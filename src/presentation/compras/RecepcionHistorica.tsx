@@ -16,6 +16,10 @@ import { Money } from '../ui/Money'
 import { ErrorState } from '../ui/States'
 import { EstadoRecepcion } from './compraUi'
 import { fechaCompra, unidadCompra } from './formatCompra'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 type Revision = { ingreso: IngresoHistorico; accion: AccionConciliacion; original?: RegistroConciliacion }
 const control = controlClassName + ' w-full min-w-0'
@@ -244,7 +248,7 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
       </div>}
       <fieldset disabled={ocupado || confirmar} className="space-y-3">
         {accion === 'corregir' && <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={retirar} onChange={e => cambiar(() => setRetirar(e.target.checked))} />Retirar el vínculo
+          <CheckboxInput checked={retirar} onChange={e => cambiar(() => setRetirar(e.target.checked))} />Retirar el vínculo
         </label>}
         <ul className="space-y-2">
           {ingreso.lineas.map(l => {
@@ -259,18 +263,18 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
               </div>
               {conciliar && verificable && <div className="min-w-0 space-y-2">
                 <Field label={'Línea de la factura para ' + l.producto} htmlFor={campo}>
-                <select id={campo} {...estadoCampo(campo)} className={control} aria-required="true" value={seleccionadas[l.id] ?? ''}
+                <SelectInput id={campo} {...estadoCampo(campo)} className={control} aria-required="true" value={seleccionadas[l.id] ?? ''}
                   onChange={e => cambiar(() => setSeleccionadas(x => ({ ...x, [l.id]: Number(e.target.value) })))}>
                   <option value="">Selecciona una línea</option>
                   {lineas.map(x => <option key={x.id ?? x.numero} value={x.id ?? ''}
                     disabled={!x.id || Boolean(l.unidad && x.unidad && normalizar(l.unidad) !== normalizar(x.unidad))}>
                     {x.numero}. {x.descripcion} · {unidadCompra(x.unidad)} · Pendiente {x.pendiente ?? '—'}
                   </option>)}
-                </select>
+                </SelectInput>
                 </Field>
                 {destino && <p className="text-xs text-slate">Comprada {destino.cantidad} · Ya recibida {destino.recibida ?? 0} · Pendiente {destino.pendiente ?? '—'}</p>}
                 {destino && !l.unidad && !destino.unidad && <Field label="Unidad comprobada" htmlFor={'conciliar-unidad-' + l.id} required>
-                  <input id={'conciliar-unidad-' + l.id} {...estadoCampo('conciliar-unidad-' + l.id)} value={unidades[l.id] ?? ''}
+                  <Input id={'conciliar-unidad-' + l.id} {...estadoCampo('conciliar-unidad-' + l.id)} value={unidades[l.id] ?? ''}
                     className={control} maxLength={60}
                     onChange={e => cambiar(() => setUnidades(actual => ({ ...actual, [l.id]: e.target.value })))} />
                 </Field>}
@@ -279,12 +283,12 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
           })}
         </ul>
         {requiereMotivo && <Field label="Motivo" htmlFor="conciliar-motivo" required>
-          <textarea id="conciliar-motivo" {...estadoCampo('conciliar-motivo')} className={control} aria-required="true"
+          <Textarea id="conciliar-motivo" {...estadoCampo('conciliar-motivo')} className={control} aria-required="true"
             maxLength={500} value={motivo} onChange={e => cambiar(() => setMotivo(e.target.value))} />
         </Field>}
         <Field label={requiereEvidencia ? 'Evidencia del respaldo' : 'Evidencia del respaldo (opcional)'} htmlFor="conciliar-evidencia"
           required={requiereEvidencia} hint={conciliar && faltaUnidad ? 'Indica qué respaldo verifica que ambas cantidades usan la misma unidad.' : undefined}>
-          <textarea id="conciliar-evidencia" {...estadoCampo('conciliar-evidencia')} className={control} aria-required={requiereEvidencia}
+          <Textarea id="conciliar-evidencia" {...estadoCampo('conciliar-evidencia')} className={control} aria-required={requiereEvidencia}
             maxLength={500} value={evidencia} onChange={e => cambiar(() => setEvidencia(e.target.value))} />
         </Field>
       </fieldset>

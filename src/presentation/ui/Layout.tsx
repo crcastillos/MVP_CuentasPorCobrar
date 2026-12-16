@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode, type Ref } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import { AlertIcon, CheckIcon, ChevronRightIcon, InfoIcon } from './Icons'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/presentation/shadcn/ui/collapsible'
 
 /** Encabezado de página: título, contexto breve y acciones. */
 export function PageHeader({
@@ -86,17 +87,12 @@ export function CollapsibleSection({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(defaultOpen)
-  const contentId = useId()
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-white">
+    <Collapsible open={open} onOpenChange={setOpen} asChild><section className="overflow-hidden rounded-2xl border border-line bg-white">
       <div className="flex items-center gap-2 px-4 py-3 sm:px-5">
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-controls={contentId}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-sky"
+        <CollapsibleTrigger
+          className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-sky"
         >
           <ChevronRightIcon
             className={`h-4 w-4 shrink-0 text-slate transition-transform ${open ? 'rotate-90' : ''}`}
@@ -110,15 +106,13 @@ export function CollapsibleSection({
               <span className="mt-0.5 block truncate text-xs text-slate">{summary}</span>
             ) : null}
           </span>
-        </button>
+        </CollapsibleTrigger>
         {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
       </div>
-      {open ? (
-        <div id={contentId} className="border-t border-line px-4 py-4 sm:px-5">
-          {children}
-        </div>
-      ) : null}
-    </section>
+      <CollapsibleContent className="border-t border-line px-4 py-4 sm:px-5">
+        {children}
+      </CollapsibleContent>
+    </section></Collapsible>
   )
 }
 

@@ -1,14 +1,26 @@
-.login-screen {
+.login-screen,
+.login-panel {
   --login-accent: #8fe0d2;
   --login-control-border: #8392a4;
   --login-control-radius: 8px;
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+}
+
+.login-screen {
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
   background: var(--color-mist);
-  color: var(--color-navy);
-  font-family: var(--font-sans);
+}
+
+/* En el panel de la portada la tarjeta no lleva marco: el panel ya la contiene. */
+.login-panel .login-card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }
 
 .login-brand-panel {
@@ -107,17 +119,84 @@
 
 .login-form {
   width: 100%;
-  max-width: 408px;
+  max-width: 448px;
 }
 
-.login-form-inner {
+.login-card {
+  display: block;
+  padding: clamp(24px, 3vw, 36px);
+  border-color: var(--color-line);
+  border-radius: 16px;
+  box-shadow: 0 18px 44px -28px rgb(11 34 65 / 0.35);
+}
+
+.login-eyebrow {
+  margin: 0 0 6px;
+  color: var(--color-teal-deep);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-brand-support {
+  max-width: 36ch;
+  margin: 18px 0 0;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.login-input-box {
+  position: relative;
+}
+
+.login-form .login-input-box input {
   width: 100%;
+  padding-left: 40px;
+}
+
+.login-form .login-input-clave input {
+  padding-right: 48px;
+}
+
+.login-input-icon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  width: 17px;
+  height: 17px;
+  color: var(--color-slate);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.login-reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  border-radius: var(--login-control-radius);
+  color: var(--color-slate);
+  cursor: pointer;
+}
+
+.login-reveal:hover {
+  color: var(--color-navy);
+}
+
+.login-reveal svg {
+  width: 18px;
+  height: 18px;
 }
 
 .login-title {
   margin: 0;
   color: var(--color-navy);
-  font-size: clamp(32px, 2.8vw, 38px);
+  font-size: clamp(28px, 2.4vw, 32px);
   font-weight: 600;
   letter-spacing: -0.045em;
   line-height: 1.15;
@@ -195,6 +274,7 @@
 }
 
 .login-method-tabs button {
+  min-height: 40px;
   padding: 8px 10px;
   border: 0;
   border-radius: 6px;
@@ -215,7 +295,7 @@
 .login-method-tabs button[aria-pressed="true"] {
   background: #fff;
   color: var(--color-navy);
-  box-shadow: 0 0 0 1px var(--color-line-strong);
+  box-shadow: 0 0 0 1px var(--color-line), 0 2px 6px rgb(11 34 65 / 0.12);
 }
 
 .login-method-tabs button[aria-pressed="true"]:hover {
@@ -417,7 +497,11 @@
   }
 
   .login-title {
-    font-size: clamp(28px, 7vw, 32px);
+    font-size: clamp(26px, 7vw, 30px);
+  }
+
+  .login-card {
+    padding: 22px 20px;
   }
 
   .login-intro {

@@ -3,7 +3,8 @@ import { retencionDocumento } from '../../infrastructure/http/cobros'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState } from '../ui/States'
+import { CargandoReporte, Importes } from './piezas'
 import { FormDialog } from '../ui/FormDialog'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 
@@ -36,7 +37,7 @@ export function DetalleRetencionModal({ dte, cerrar }: { dte: DocumentoDetalleRe
           <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
             <dd className="mt-0.5 break-all font-mono text-xs text-ink">{dte.selloRecibido || 'No consta'}</dd></div>
         </dl>
-        {!consulta.error && !consulta.data ? <LoadingState label="Consultando detalle…" />
+        {!consulta.error && !consulta.data ? <CargandoReporte label="Consultando detalle…" />
           : consulta.error ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
             : <>
               <ListadoLocal etiqueta="Ítems con retención" placeholder="Número o descripción"
@@ -44,14 +45,14 @@ export function DetalleRetencionModal({ dte, cerrar }: { dte: DocumentoDetalleRe
                 vacio={<EmptyState title="No hay ítems asociados a esta retención." />}
                 filas={items.map(item => ({
                   id: item.id, codigo: item.numero, titulo: item.descripcion, texto: item.numero + ' ' + item.descripcion,
-                  datos: <>
-                    <p>Base de retención {monto(item.base ?? 0, dte.moneda)}</p>
-                    <p>Retención <strong>{monto(item.importe ?? 0, dte.moneda)}</strong></p>
-                  </>,
+                  datos: <Importes filas={[
+                    { etiqueta: 'Base de retención', valor: monto(item.base ?? 0, dte.moneda) },
+                    { etiqueta: 'Retención', valor: monto(item.importe ?? 0, dte.moneda), fuerte: true },
+                  ]} />,
                 }))} />
-              <div className="flex items-center justify-between rounded-lg bg-mist px-3 py-2 font-semibold text-navy">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-primary/40 bg-info-soft px-4 py-3 text-sm font-semibold text-foreground">
                 <span>Retención total</span>
-                <span className="font-display tabular-nums">{monto(consulta.data?.total ?? 0, dte.moneda)}</span>
+                <span className="text-2xl font-bold tabular-nums">{monto(consulta.data?.total ?? 0, dte.moneda)}</span>
               </div>
             </>}
       </div>

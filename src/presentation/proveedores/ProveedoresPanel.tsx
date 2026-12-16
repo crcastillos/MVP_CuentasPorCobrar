@@ -15,8 +15,12 @@ import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { FormDialog } from '../ui/FormDialog'
 import { InfoNote, PageHeader } from '../ui/Layout'
 import { EditIcon, PlusIcon, UploadIcon } from '../ui/Icons'
-import { Select2 } from '../ui/Select2'
+import { Combobox } from '../ui/Combobox'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const inicial: AltaProveedor = {
   tipoPersona: '', nombre: '', nombreComercial: '', nit: '', dui: '', nrc: '', actividad: '',
@@ -63,7 +67,7 @@ export function ProveedoresPanel() {
   }
 
   return <div className="space-y-4">
-    <PageHeader title="Proveedores" actions={<>
+    <PageHeader title="Proveedores" description="Fichas de quienes te venden bienes y servicios." actions={<>
       <Button icon={PlusIcon} onClick={() => { setMensaje(''); setModo('manual') }}>Registrar proveedor</Button>
       <Button variant="secondary" icon={UploadIcon} onClick={() => { setMensaje(''); setModo('json') }}>Cargar proveedor desde JSON</Button>
     </>} />
@@ -195,7 +199,7 @@ export function FlujoProveedor({ modo, cerrar, guardado, archivoInicial }: Accio
         {!vista.existente.activo && <p className="text-sm text-slate">La ficha está inactiva y conservará su estado.</p>}
       </> : archivoInicial ? <p className="text-sm">Archivo de la compra seleccionado.</p>
       : <Field label="Archivo JSON de compra" htmlFor="json-proveedor" required>
-        <input id="json-proveedor" type="file" accept=".json,application/json" required disabled={ocupado}
+        <Input id="json-proveedor" type="file" accept=".json,application/json" required disabled={ocupado}
           onChange={e => { setArchivo(e.target.files?.[0] ?? null); setError('') }} />
       </Field>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
@@ -217,7 +221,7 @@ function RevisionCompra({ vista, confirmado, cambiar }: {
     <p>Empresa de la sesión <strong>{vista.empresa}</strong></p>
     <p>Identificador leído del emisor <strong>{vista.identificadorEmisor}</strong></p>
     {vista.requiereConfirmarReceptor ? <label className="flex items-start gap-2">
-      <input type="checkbox" checked={confirmado} onChange={e => cambiar(e.target.checked)} />
+      <CheckboxInput checked={confirmado} onChange={e => cambiar(e.target.checked)} />
       Receptor no identificable. Confirmo que el archivo corresponde a la empresa indicada.
     </label> : <p>Receptor cotejado con la empresa.</p>}
     {vista.revisarTerritorio && <p>Selecciona la ubicación vigente del proveedor.</p>}
@@ -273,7 +277,7 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => cambiar(campo, e.target.value) }
     return <Field label={label} htmlFor={id + campo} required={required && !soloLectura}
       hint={campo === 'nit' && natural && !edicion ? 'Ingresa el NIT o el DUI.' : undefined}>
-      {campo === 'complemento' ? <textarea {...props} rows={3} /> : <input {...props} type={tipo} />}
+      {campo === 'complemento' ? <Textarea {...props} rows={3} /> : <Input {...props} type={tipo} />}
     </Field>
   }
 
@@ -284,7 +288,7 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
     const seleccionado = resultados.find(x => x.id === ficha[campo])
       ?? (guardado ? { id: ficha[campo], text: `(${ficha[campo]}) ${guardado}` } : null)
     return <Field label={label} htmlFor={id + campo} required>
-      <Select2 id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
+      <Combobox id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
         disabled={guardando || disabled} valor={seleccionado}
         errorId={campoError === campo ? id + 'error' : undefined}
         alCambiar={opcion => cambiar(campo, opcion?.id ?? '')} buscar={async termino => ({
@@ -365,7 +369,7 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
         {vista && <RevisionCompra vista={vista} confirmado={confirmar} cambiar={setConfirmar} />}
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           {edicion ? <Field label="Tipo de persona" htmlFor={id + 'tipoPersona'}>
-            <input id={id + 'tipoPersona'} className={`${controlFinanciero} w-full`} value={natural ? 'Natural' : 'Jurídica'} readOnly />
+            <Input id={id + 'tipoPersona'} className={`${controlFinanciero} w-full`} value={natural ? 'Natural' : 'Jurídica'} readOnly />
           </Field> : selector('tipoPersona', datos.tipos)}
           {texto('nombre', natural ? 'Nombre completo' : juridica ? 'Razón social' : 'Nombre completo o razón social', 250)}
           {texto('nombreComercial', 'Nombre comercial', 150, false)}
@@ -430,20 +434,20 @@ function ProveedorExtranjero({ cerrar, guardado, volver, edicion }: Acciones & {
       ? <LoadingState label="Cargando países…" /> : <form className="space-y-4" onSubmit={e => void guardar(e)}>
         <fieldset disabled={ocupado} className="space-y-3">
           <Field label="País" htmlFor="extranjero-pais" required>
-            {edicion ? <input id="extranjero-pais" className={controlFinanciero + ' w-full'} readOnly value={paisCodigo} />
-              : <select id="extranjero-pais" className={controlFinanciero + ' w-full'} required value={paisCodigo}
+            {edicion ? <Input id="extranjero-pais" className={controlFinanciero + ' w-full'} readOnly value={paisCodigo} />
+              : <SelectInput id="extranjero-pais" className={controlFinanciero + ' w-full'} required value={paisCodigo}
               onChange={e => { setPais(e.target.value); setError(''); setCampo(undefined) }}>
               <option value="">Selecciona un país</option>
               {catalogo.data?.map(p => <option key={p.codigo} value={p.codigo}>{p.nombre}</option>)}
-            </select>}
+            </SelectInput>}
           </Field>
           <Field label="Nombre legal" htmlFor="extranjero-nombre" required>
-            <input id="extranjero-nombre" className={controlFinanciero + ' w-full'} required maxLength={250}
+            <Input id="extranjero-nombre" className={controlFinanciero + ' w-full'} required maxLength={250}
               value={nombreLegal} onChange={e => setNombre(e.target.value)} />
           </Field>
           <Field label="Identificación extranjera (opcional)" htmlFor="extranjero-identificacion"
             error={campo === 'identificacion' ? error : undefined} errorId="extranjero-identificacion-error">
-            <input id="extranjero-identificacion" className={controlFinanciero + ' w-full'} maxLength={100}
+            <Input id="extranjero-identificacion" className={controlFinanciero + ' w-full'} maxLength={100}
               readOnly={Boolean(edicion)}
               aria-invalid={campo === 'identificacion'} aria-describedby={campo === 'identificacion' ? 'extranjero-identificacion-error' : undefined}
               value={identificacionExtranjera} onChange={e => { setIdentificacion(e.target.value); setError(''); setCampo(undefined) }} />

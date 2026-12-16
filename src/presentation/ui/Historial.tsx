@@ -4,6 +4,8 @@ import { Button } from './Button'
 import { Card } from './Card'
 import { Field } from './Field'
 import { controlClassName } from './controls'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { DateInput } from './DateInput'
 
 type EntradaHistorial = { id: number | string; titulo: string; autor: string; fecha: string; detalle?: string | null }
 type Rango = { desde: string; hasta: string }
@@ -77,16 +79,16 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
     {contexto}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
       <Field label="Buscar en el historial" htmlFor={id + '-buscar'}>
-        <input id={id + '-buscar'} type="search" className={campo} value={buscar}
+        <Input id={id + '-buscar'} type="search" className={campo} value={buscar}
           onChange={e => { setBuscar(e.target.value); setPagina(1) }} />
       </Field>
       <Field label="Desde" htmlFor={id + '-desde'}>
-        <input id={id + '-desde'} type="date" className={campo} value={rango.desde}
+        <DateInput id={id + '-desde'} className={campo} value={rango.desde}
           aria-invalid={rangoInvalido || undefined} aria-describedby={rangoInvalido ? id + '-rango' : undefined}
           onChange={e => cambiarFecha('desde', e.target.value)} />
       </Field>
       <Field label="Hasta" htmlFor={id + '-hasta'}>
-        <input id={id + '-hasta'} type="date" className={campo} value={rango.hasta}
+        <DateInput id={id + '-hasta'} className={campo} value={rango.hasta}
           aria-invalid={rangoInvalido || undefined} aria-describedby={rangoInvalido ? id + '-rango' : undefined}
           onChange={e => cambiarFecha('hasta', e.target.value)} />
       </Field>

@@ -3,6 +3,7 @@ import { Field } from '../ui/Field'
 import { CalendarIcon } from '../ui/Icons'
 import { controlClassName } from '../ui/controls'
 import { formatIsoDateLong } from './paymentTermsDisplay'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 /** Entrada de días de crédito: solo admite enteros positivos y muestra el vencimiento calculado. */
 export function CreditDaysInput({
@@ -37,7 +38,7 @@ export function CreditDaysInput({
         required
       >
         <div className="relative">
-          <input
+          <Input
             ref={inputRef}
             id={inputId}
             type="text"

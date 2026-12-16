@@ -2,6 +2,8 @@ import type { RetencionConsulta, SeleccionRetencion } from '../../infrastructure
 import { decimals } from '../../shared/format'
 import { Field } from '../ui/Field'
 import { controlFinanciero, importeSeleccionado, monto } from './finanzasUi'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 export function RetencionCampos({ consulta, valor, onChange, moneda }: {
   consulta: RetencionConsulta
@@ -19,7 +21,7 @@ export function RetencionCampos({ consulta, valor, onChange, moneda }: {
           const seleccionado = valor.itemIds.includes(item.id)
           return (
             <label key={item.id} className="flex gap-2 rounded-lg bg-surface-input p-2.5 text-sm text-ink">
-              <input type="checkbox" className="mt-1 self-start"
+              <CheckboxInput className="mt-1 self-start"
                 checked={seleccionado} disabled={item.base === null}
                 onChange={() => onChange({
                   ...valor, revisionFiscalConfirmada: false,
@@ -43,12 +45,12 @@ export function RetencionCampos({ consulta, valor, onChange, moneda }: {
           <p className="text-sm font-semibold text-navy">Revisar retención adicional</p>
           <p className="text-xs text-slate">Retención fiscal del DTE {monto(consulta.retencionFiscal, moneda)} · Retención adicional {monto(total, moneda)}</p>
           <Field label="Justificación" htmlFor="retencion-justificacion" required>
-            <textarea id="retencion-justificacion" className={controlFinanciero} required maxLength={500}
+            <Textarea id="retencion-justificacion" className={controlFinanciero} required maxLength={500}
               value={valor.justificacion ?? ''}
               onChange={(e) => onChange({ ...valor, justificacion: e.target.value, revisionFiscalConfirmada: false })} />
           </Field>
           <label className="flex items-start gap-2 text-sm text-ink">
-            <input type="checkbox" className="mt-1" required checked={valor.revisionFiscalConfirmada}
+            <CheckboxInput className="mt-1" required checked={valor.revisionFiscalConfirmada}
               onChange={(e) => onChange({ ...valor, revisionFiscalConfirmada: e.target.checked })} />
             Confirmo que la retención adicional corresponde a un importe distinto.
           </label>

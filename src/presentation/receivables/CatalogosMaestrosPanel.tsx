@@ -13,6 +13,8 @@ import { ChevronLeftIcon, EditIcon, PlusIcon, TrashIcon } from '../ui/Icons'
 import { InfoNote } from '../ui/Layout'
 import { ImportarCatalogoForm, SelectDepartamento } from './ImportarCatalogoForm'
 import { confirmarCambio, controlFinanciero, mensajeError, notificarFinanzas, useLecturaFinanciera } from './finanzasUi'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 interface EstadoGuardado {
   ocupado: boolean
@@ -93,11 +95,11 @@ function EditarEncabezado({ catalogo, ocupado, setOcupado, cancelar, guardado }:
   return (
     <form onSubmit={(e) => void guardar(e)} className="space-y-3 px-4 py-3 sm:px-5">
       <Field label="Título" htmlFor="maestro-titulo" required>
-        <input autoFocus id="maestro-titulo" className={controlFinanciero} required maxLength={150}
+        <Input autoFocus id="maestro-titulo" className={controlFinanciero} required maxLength={150}
           value={titulo} onChange={(e) => setTitulo(e.target.value)} />
       </Field>
       <Field label="Descripción" htmlFor="maestro-descripcion" required>
-        <input id="maestro-descripcion" className={controlFinanciero} required maxLength={500}
+        <Input id="maestro-descripcion" className={controlFinanciero} required maxLength={500}
           value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
       </Field>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
@@ -247,21 +249,21 @@ function RegistroCatalogoForm({ catalogo, departamentos, registro, ocupado, setO
         </>
       ) : (
         <Field label="Código" htmlFor="maestro-codigo" required>
-          <input autoFocus id="maestro-codigo" className={controlFinanciero} required maxLength={20} pattern="[A-Za-z0-9]+"
+          <Input autoFocus id="maestro-codigo" className={controlFinanciero} required maxLength={20} pattern="[A-Za-z0-9]+"
             value={codigo} onChange={(e) => setCodigo(e.target.value)} />
         </Field>
       )}
       <Field label="Valor" htmlFor="maestro-nombre" required>
-        <input autoFocus={!!registro} id="maestro-nombre" className={controlFinanciero} required maxLength={250}
+        <Input autoFocus={!!registro} id="maestro-nombre" className={controlFinanciero} required maxLength={250}
           value={nombre} onChange={(e) => setNombre(e.target.value)} />
       </Field>
       {registro ? (
         <Field label="Estado" htmlFor="maestro-estado" required>
-          <select id="maestro-estado" className={controlFinanciero} disabled={ocupado}
+          <SelectInput id="maestro-estado" className={controlFinanciero} disabled={ocupado}
             value={activo ? 'activo' : 'inactivo'} onChange={(e) => setActivo(e.target.value === 'activo')}>
             <option value="activo">Activo</option>
             <option value="inactivo">Inactivo</option>
-          </select>
+          </SelectInput>
         </Field>
       ) : null}
       {catalogo.territorial && !registro ? (

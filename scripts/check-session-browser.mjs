@@ -17,14 +17,14 @@ const browser = await chromium.launch({
     : { channel: 'msedge' }),
 })
 
-const warning = (page) => page.getByRole('dialog', { name: 'Tu sesión está por expirar' })
+const warning = (page) => page.getByRole('alertdialog', { name: 'Tu sesión está por expirar' })
 const notice = (page) => page.getByText('Sesión cerrada por inactividad', { exact: true })
 const submit = (page) => page.getByRole('button', { name: 'Iniciar sesión', exact: true })
 const app = (page) => page.getByRole('navigation', { name: 'Módulos' })
 const pathname = (request) => new URL(request.url()).pathname
 
 async function signIn(page) {
-  await page.goto('/')
+  await page.goto('/login')
   await page.locator('input[type=email]').fill(email)
   await page.locator('input[type=password]').fill(password)
   const login = page.waitForResponse((response) => pathname(response) === '/api/auth/login')
@@ -200,7 +200,7 @@ async function checkInteraction() {
     assert.equal(protectedRequests, 4)
     assert.equal(refreshes, 1)
     await page.getByRole('button', { name: email }).click()
-    await page.getByRole('button', { name: 'Mi perfil', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()
     const renewal = page.getByText(/Próxima renovación del acceso en/)
     await renewal.waitFor()
     assert.match(await renewal.innerText(), /\d{2}:\d{2}/)

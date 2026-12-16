@@ -130,9 +130,7 @@ export function VistaPreviaPresupuesto({ id, version, origen, cerrar }: {
       </Suspense> : error
         ? <Button variant="secondary" onClick={() => { setError(''); reintentar(n => n + 1) }}>Reintentar</Button>
         : <p role="status">{preparando}</p>}
-      <form method="dialog">
-        <Button type="submit" variant="secondary" size="md">Volver al detalle</Button>
-      </form>
+      <Button variant="secondary" size="md" onClick={descartarVista}>Volver al detalle</Button>
     </div>}
   </DialogoVistaPrevia>
 }

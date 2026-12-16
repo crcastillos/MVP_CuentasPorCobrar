@@ -1,33 +1,33 @@
 import type { ReactNode } from 'react'
+import { Tabs as Raiz, TabsList, TabsTrigger } from '@/presentation/shadcn/ui/tabs'
 
+/** Lista de pestañas (shadcn). El panel lo pinta quien la usa, con `panelId` y `panelId-<pestaña>`. */
 export function Tabs<T extends string>({
   items,
   value,
   onChange,
+  panelId,
   ariaLabel,
   className = '',
 }: {
   items: Array<{ id: T; label: ReactNode; disabled?: boolean }>
   value: T
   onChange: (id: T) => void
+  panelId: string
   ariaLabel?: string
   className?: string
 }) {
   return (
-    <nav aria-label={ariaLabel} className={className}>
-      <div className="flex gap-1 overflow-x-auto border-b border-line">
+    // Activación manual: las flechas recorren y Enter abre, sin cargar paneles al pasar.
+    <Raiz value={value} onValueChange={id => onChange(id as T)} activationMode="manual" className={className}>
+      <TabsList aria-label={ariaLabel}>
         {items.map(item => (
-          <button key={item.id} type="button" onClick={() => onChange(item.id)} disabled={item.disabled}
-            aria-pressed={value === item.id}
-            className={`relative whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              value === item.id
-                ? 'border-navy text-navy'
-                : 'border-transparent text-slate hover:border-line-strong hover:text-navy'
-            }`}>
+          <TabsTrigger key={item.id} value={item.id} disabled={item.disabled}
+            id={`${panelId}-${item.id}`} aria-controls={panelId}>
             {item.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
-    </nav>
+      </TabsList>
+    </Raiz>
   )
 }

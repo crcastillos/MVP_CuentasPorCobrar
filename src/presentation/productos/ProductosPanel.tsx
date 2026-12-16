@@ -10,6 +10,8 @@ import { FormDialog } from '../ui/FormDialog'
 import { InfoNote, PageHeader } from '../ui/Layout'
 import { EditIcon, PlusIcon } from '../ui/Icons'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 const pendiente = 'Pendiente de configurar'
 const controles: Record<TipoControl, string> = {
@@ -24,7 +26,7 @@ export function ProductosPanel() {
   const [editor, setEditor] = useState<Producto | 'nuevo' | null>(null)
   const [mensaje, setMensaje] = useState('')
   return <section className="space-y-4">
-    <PageHeader title="Productos" actions={<Button icon={PlusIcon} onClick={() => { setMensaje(''); setEditor('nuevo') }}>Crear producto</Button>} />
+    <PageHeader title="Productos" description="Catálogo de bienes y servicios, con su control de inventario." actions={<Button icon={PlusIcon} onClick={() => { setMensaje(''); setEditor('nuevo') }}>Crear producto</Button>} />
     <div role="status" aria-atomic="true">{mensaje && <InfoNote tone="success">{mensaje}</InfoNote>}</div>
     {lista.error ? <ErrorState message="No pudimos cargar los productos." onRetry={lista.recargar} />
       : !lista.data ? <LoadingState label="Cargando productos…" />
@@ -106,7 +108,7 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
   return <FormDialog open title={producto ? 'Editar producto' : 'Nuevo producto'} onClose={cerrar} saving={guardando}>
     <form className="space-y-4" onSubmit={e => void guardar(e)}>
       <Field label="Código del producto" htmlFor={id + 'codigo'} required={!producto}>
-        <input id={id + 'codigo'} className={controlFinanciero + ' w-full'} required={!producto} readOnly={!!producto}
+        <Input id={id + 'codigo'} className={controlFinanciero + ' w-full'} required={!producto} readOnly={!!producto}
           maxLength={100} disabled={guardando} value={codigoProducto}
           aria-invalid={!!errorCodigo || undefined} aria-describedby={errorCodigo || avisoCodigo ? id + 'estado-codigo' : undefined}
           onBlur={() => void comprobarCodigo()} onChange={e => {
@@ -119,29 +121,29 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
         {avisoCodigo && <p id={id + 'estado-codigo'} role="status" className="text-sm">{avisoCodigo}</p>}
       </Field>
       <Field label="Nombre" htmlFor={id + 'nombre'} required>
-        <input id={id + 'nombre'} className={controlFinanciero + ' w-full'} required maxLength={250}
+        <Input id={id + 'nombre'} className={controlFinanciero + ' w-full'} required maxLength={250}
           disabled={guardando} value={nombre} onChange={e => setNombre(e.target.value)} />
       </Field>
       <Field label="Clasificación fiscal" htmlFor={id + 'clasificacion'} required>
-        <select id={id + 'clasificacion'} className={controlFinanciero + ' w-full'}
+        <SelectInput id={id + 'clasificacion'} className={controlFinanciero + ' w-full'}
           disabled={guardando || !opciones || Boolean(clasificaciones.error)}
           value={codigo} onChange={e => { setCodigo(e.target.value); setError('') }}>
           <option value="">Selecciona una clasificación</option>
           {conservar && <option value={producto.tipoItemCodigo}>({producto.tipoItemCodigo}) {producto.tipoItemNombre} · Inactiva</option>}
           {opciones?.map(x => <option key={x.codigo} value={x.codigo}>({x.codigo}) {x.nombre}</option>)}
-        </select>
+        </SelectInput>
       </Field>
       {clasificaciones.error ? <ErrorState message="No pudimos cargar las clasificaciones." onRetry={clasificaciones.recargar} />
         : !opciones ? <LoadingState label="Cargando clasificaciones…" />
         : opciones.length === 0 && !conservar ? <p role="status">No hay clasificaciones disponibles.</p> : null}
       <Field label="Tipo de control de inventario" htmlFor={id + 'control'}>
-        <select id={id + 'control'} className={controlFinanciero + ' w-full'} value={control ?? ''}
+        <SelectInput id={id + 'control'} className={controlFinanciero + ' w-full'} value={control ?? ''}
           disabled={guardando || !codigo} aria-invalid={incompatible || undefined} aria-describedby={incompatible ? id + 'error' : undefined}
           onChange={e => { setControl(e.target.value ? e.target.value as TipoControl : null); setControlEditado(true); setError('') }}>
           <option value="">{control ? 'Dejar pendiente' : pendiente}</option>
           {incompatible && <option value={control} disabled>{controles[control]}</option>}
           {permitidos.map(tipo => <option key={tipo} value={tipo}>{controles[tipo]}</option>)}
-        </select>
+        </SelectInput>
       </Field>
       {control === 'KIT' && !incompatible && <p className="text-slate text-sm">Los componentes se seleccionarán al usar el kit.</p>}
       {(error || incompatible) && <p id={id + 'error'} role="alert" className="text-danger text-sm">{error || incompatibilidad}</p>}
