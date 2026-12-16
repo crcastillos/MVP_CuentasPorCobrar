@@ -1,125 +1,77 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/presentation/shadcn/ui/avatar'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/presentation/shadcn/ui/dropdown-menu'
+import { SidebarTrigger } from '@/presentation/shadcn/ui/sidebar'
 import { ShieldIcon } from '../ui/Icons'
+
+/** Iniciales para el avatar a partir del correo (parte local, hasta dos letras). */
+function iniciales(email: string) {
+  const partes = email.split('@')[0].split(/[._-]+/).filter(Boolean)
+  const letras = partes.length > 1 ? partes[0][0] + partes[1][0] : (partes[0] ?? email).slice(0, 2)
+  return letras.toUpperCase()
+}
 
 export function AppHeader({
   email,
+  conMenu = false,
   onLogout,
   onProfile,
 }: {
   email?: string
+  /** Muestra el botón que abre o colapsa la barra lateral (solo si ya cargó el acceso). */
+  conMenu?: boolean
   onLogout?: () => void
   onProfile?: () => void
 }) {
-  const [open, setOpen] = useState(false)
-  const triggerId = useId()
-  const menuId = useId()
-  const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-
-  const cerrar = (devolverFoco = false) => {
-    setOpen(false)
-    if (devolverFoco) window.requestAnimationFrame(() => triggerRef.current?.focus())
-  }
-
-  const enfocarItem = (delta: number) => {
-    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-    if (!items.length) return
-    const actual = items.indexOf(document.activeElement as HTMLButtonElement)
-    const siguiente = actual === -1 ? 0 : (actual + delta + items.length) % items.length
-    items[siguiente].focus()
-  }
-
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' && open) {
-      event.preventDefault()
-      cerrar(true)
-      return
-    }
-    if (!open) return
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      enfocarItem(event.key === 'ArrowDown' ? 1 : -1)
-    }
-  }
-
   return (
-    <header className="sticky top-0 z-30 border-b border-line/80 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.08)]">
-            <ShieldIcon className="h-5 w-5" />
-          </span>
-          <div className="leading-tight">
-            <p className="font-display text-[15px] font-semibold tracking-[-0.015em] text-navy">
-              INNOVASAL <span className="text-link">Finanzas</span>
-            </p>
-            <p className="hidden text-xs text-slate sm:block">Cuentas por cobrar y documentos tributarios</p>
+    <header className="sticky top-0 z-30 border-b border-border bg-white/90 backdrop-blur-md">
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          {conMenu ? <SidebarTrigger /> : null}
+          <div className={'flex min-w-0 items-center gap-3' + (conMenu ? ' lg:hidden' : '')}>
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-ink text-white shadow-[0_1px_2px_0_rgba(15,23,42,0.08)]">
+              <ShieldIcon className="size-5" />
+            </span>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-display text-[15px] font-semibold tracking-[-0.015em] text-brand-ink">
+                INNOVASAL <span className="text-accent-foreground">Finanzas</span>
+              </p>
+              <p className="hidden text-xs text-muted-foreground sm:block">Cuentas por cobrar y documentos tributarios</p>
+            </div>
           </div>
         </div>
 
         {email ? (
-          <div className="relative" onKeyDown={onMenuKeyDown}>
-            <button
-              ref={triggerRef}
-              id={triggerId}
-              type="button"
-              onClick={() => setOpen((current) => !current)}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown') {
-                  event.preventDefault()
-                  setOpen(true)
-                  window.requestAnimationFrame(() => window.requestAnimationFrame(() => enfocarItem(0)))
-                }
-              }}
-              className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-[12px] text-navy hover:bg-navy/5"
-              aria-controls={menuId}
-              aria-expanded={open}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Mi cuenta: ${email}`}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2 text-sm text-brand-ink outline-hidden hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-muted lg:min-h-10"
             >
-              <span className="hidden max-w-[240px] truncate text-xs text-slate sm:inline">{email}</span>
-              <span className="text-xs text-slate">▾</span>
-            </button>
-
-            {open ? (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-10 cursor-default"
-                  tabIndex={-1}
-                  aria-label="Cerrar menú"
-                  onClick={() => cerrar()}
-                />
-                <div
-                  ref={menuRef}
-                  id={menuId}
-                  role="group"
-                  aria-labelledby={triggerId}
-                  className="absolute right-0 z-20 mt-1 w-48 rounded-xl border border-line bg-white p-1 shadow-lg"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      cerrar()
-                      triggerRef.current?.focus()
-                      onProfile?.()
-                    }}
-                    className="w-full rounded-lg px-3 py-2 text-left text-[12px] text-navy hover:bg-navy/5"
-                  >
-                    Mi perfil
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      cerrar()
-                      onLogout?.()
-                    }}
-                    className="w-full rounded-lg px-3 py-2 text-left text-[12px] text-danger hover:bg-danger-soft"
-                  >
-                    Salir
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </div>
+              <Avatar className="size-8">
+                <AvatarFallback aria-hidden="true">{iniciales(email)}</AvatarFallback>
+              </Avatar>
+              <span className="hidden max-w-[240px] truncate text-xs text-muted-foreground sm:inline">{email}</span>
+              <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuLabel className="font-normal">
+                <span className="block text-xs text-muted-foreground">Sesión iniciada como</span>
+                <span className="block truncate font-medium text-foreground">{email}</span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onProfile?.()}>
+                <UserRound aria-hidden="true" />
+                Mi perfil
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => onLogout?.()}>
+                <LogOut aria-hidden="true" />
+                Cerrar sesión
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : null}
       </div>
     </header>

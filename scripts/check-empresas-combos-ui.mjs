@@ -94,7 +94,7 @@ try {
       await page.locator('#login-email').fill('interna@example.test')
       await page.locator('#login-password').fill('Credencial-sintetica')
       await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
-      await page.getByRole('button', { name: 'Administración INNOVASAL', exact: true }).click()
+      await page.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).click()
       await page.getByRole('button', { name: 'Nueva empresa' }).click()
       const dialogo = page.getByRole('dialog', { name: 'Nueva empresa' })
       const combo = name => dialogo.getByRole('combobox', { name, exact: true })

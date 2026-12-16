@@ -200,7 +200,7 @@ async function checkInteraction() {
     assert.equal(protectedRequests, 4)
     assert.equal(refreshes, 1)
     await page.getByRole('button', { name: email }).click()
-    await page.getByRole('button', { name: 'Mi perfil', exact: true }).click()
+    await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()
     const renewal = page.getByText(/Próxima renovación del acceso en/)
     await renewal.waitFor()
     assert.match(await renewal.innerText(), /\d{2}:\d{2}/)
