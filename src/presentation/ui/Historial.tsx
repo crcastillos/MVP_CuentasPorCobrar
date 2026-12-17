@@ -6,8 +6,9 @@ import { Field } from './Field'
 import { controlClassName } from './controls'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { DateInput } from './DateInput'
+import { Plegable } from './Plegable'
 
-type EntradaHistorial = { id: number | string; titulo: string; autor: string; fecha: string; detalle?: string | null }
+type EntradaHistorial = { id: number | string; titulo: string; autor: string; fecha: string; detalle?: string | null; clase?: string }
 type Rango = { desde: string; hasta: string }
 const sinFechas: Rango = { desde: '', hasta: '' }
 const campo = controlClassName
@@ -77,7 +78,8 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
       </Button>
     </div>
     {contexto}
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
+    <Plegable titulo="Buscar o filtrar por fecha" abrir={rangoInvalido} tituloClassName="text-sm text-teal-deep">
+    <div className="grid pt-2 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto] lg:items-end">
       <Field label="Buscar en el historial" htmlFor={id + '-buscar'}>
         <Input id={id + '-buscar'} type="search" className={campo} value={buscar}
           onChange={e => { setBuscar(e.target.value); setPagina(1) }} />
@@ -99,6 +101,7 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
     {rangoInvalido && <p id={id + '-rango'} role="alert" className="text-sm text-danger">
       La fecha inicial debe ser anterior o igual a la fecha final.
     </p>}
+    </Plegable>
     {errorActualizacion && !actualizando && <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="text-sm text-danger">No pudimos actualizar el historial. Inténtalo de nuevo.</p>
       <Button size="sm" variant="secondary" onClick={recargar}>Reintentar</Button>
@@ -110,11 +113,12 @@ export function Historial({ entradas, zonaHoraria, contexto, actualizar, actuali
     {visibles.length === 0 ? <p className="text-sm">
       {entradas.length === 0 ? 'Aún no hay acciones registradas.' : 'No encontramos eventos con esos filtros.'}
     </p> : <>
-      <ol className="space-y-2" aria-label="Eventos del historial">
-        {visibles.map(({ entrada, hora }) => <li key={entrada.id} className="border-t border-line pt-2 text-sm [overflow-wrap:anywhere]">
+      <ol className="ml-1.5 space-y-4 border-l-2 border-line pl-4" aria-label="Eventos del historial">
+        {visibles.map(({ entrada, hora }) => <li key={entrada.id} className={`relative text-sm [overflow-wrap:anywhere] ${entrada.clase ?? ''}`}>
+          <span aria-hidden="true" className="absolute top-1 -left-[23px] size-3 rounded-full border-2 border-white bg-(--estado,var(--color-slate))" />
           <p><strong>{entrada.titulo}</strong></p>
-          <p>{entrada.autor} · <time dateTime={entrada.fecha}>{hora}</time></p>
-          {entrada.detalle && <p className="whitespace-pre-wrap">{entrada.detalle}</p>}
+          <p className="text-xs text-slate">{entrada.autor} · <time dateTime={entrada.fecha}>{hora}</time></p>
+          {entrada.detalle && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-(--estado-suave,var(--color-surface-soft)) px-3 py-1.5">{entrada.detalle}</p>}
         </li>)}
       </ol>
       <Pagination page={paginaValida} pageSize={porPagina} total={resultados.length} onPageChange={setPagina}

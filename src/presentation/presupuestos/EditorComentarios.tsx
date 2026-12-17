@@ -109,7 +109,13 @@ export function EditorComentarios({ bloques, cambiar, contador, ocupado, error }
   }, [editor, ayuda, error, errorId])
 
   return <Card className="space-y-4 p-5 sm:p-6">
-    <h2 id={titulo} className="text-base font-semibold text-navy">Condiciones y comentarios generales</h2>
+    <div className="flex items-center gap-3">
+      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-white">3</span>
+      <div>
+        <h2 id={titulo} className="text-base font-semibold text-navy">Condiciones para el cliente</h2>
+        <p className="text-xs text-slate">Aparecen en el PDF</p>
+      </div>
+    </div>
     <div role="group" aria-label="Formato de comentarios" className="flex flex-wrap gap-2">
       <Toggle pressed={formato?.negrita ?? false} disabled={!editor || ocupado}
         onMouseDown={e => e.preventDefault()} onPressedChange={() => editor?.chain().focus().toggleBold().run()}>Negrita</Toggle>

@@ -20,6 +20,8 @@ import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
 import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
 import { ErrorState, LoadingState } from '../presentation/ui/States'
 
+import '../presentation/layout/ventas.css'
+
 const LandingPage = lazy(() => import('../presentation/landing/LandingPage').then(m => ({ default: m.LandingPage })))
 const LeerDte = lazy(() => import('../presentation/documents/screens/LeerDte').then(m => ({ default: m.LeerDte })))
 const DteRegistrados = lazy(() => import('../presentation/documents/screens/DteRegistrados').then(m => ({ default: m.DteRegistrados })))
@@ -147,7 +149,7 @@ function AppShell({ email }: { email: string }) {
                 />
               ) : null}
 
-              <div id="panel-cobros" role={vistaActual === 'cobros' ? 'tabpanel' : undefined}
+              <div id="panel-cobros" data-modulo={vistaActual === 'ventas' || grupoPadre[vistaActual] === 'ventas' ? 'ventas' : undefined} role={vistaActual === 'cobros' ? 'tabpanel' : undefined}
                 aria-labelledby={vistaActual === 'cobros' ? `panel-cobros-${pestana}` : undefined}
                 className="flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
                 {vistaActual === 'ventas' && <MenuVentas enfocar={accesoAnterior} abrirClientes={() => setVista('clientes')}

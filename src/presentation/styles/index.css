@@ -129,6 +129,15 @@
   --color-success-line: #abd9bd;
   --color-warn: #b54708;
   --color-warn-soft: #fff3d6;
+
+  /* Menú principal · paleta de la landing */
+  --color-menu-tinta: #0b1020;
+  --color-menu-gris: #464e68;
+  --color-menu-niebla: #eceff9;
+  --color-menu-azul: #0b2fa6;
+  --color-menu-azul-hondo: #082385;
+  --color-menu-filete: #d9dee8;
+  --color-menu-lima: #c8f031;
 }
 
 @layer base {

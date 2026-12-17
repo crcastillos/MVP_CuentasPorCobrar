@@ -11,6 +11,7 @@ import { EditIcon, PlusIcon } from '../ui/Icons'
 import { PageHeader } from '../ui/Layout'
 import { confirmarCambio, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { ClienteDialog } from './ClienteDialog'
+import { iconos } from '../layout/navegacion'
 
 const leerUsuario = () => getMe()
 
@@ -47,7 +48,7 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
   }
 
   return <section className="space-y-4">
-    <PageHeader title="Clientes" description="Consulta y administra las fichas de clientes."
+    <PageHeader eyebrow="Ventas" icon={iconos.clientes} title="Clientes" description="Consulta y administra las fichas de clientes."
       actions={<Button icon={PlusIcon} onClick={() => setEditor('nuevo')}>Crear cliente</Button>} />
     <div className="space-y-2">
       <FiltrosListadoFichas id="clientes" etiqueta="Buscar" placeholder="Nombre, identificación o NRC"

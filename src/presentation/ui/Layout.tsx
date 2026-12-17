@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from 'react'
+import { useState, type ComponentType, type ReactNode, type Ref } from 'react'
 import { AlertIcon, CheckIcon, ChevronRightIcon, InfoIcon } from './Icons'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/presentation/shadcn/ui/collapsible'
 
@@ -11,6 +11,7 @@ export function PageHeader({
   description,
   actions,
   size = 'default',
+  icon: Icono,
 }: {
   badge?: ReactNode
   eyebrow?: string
@@ -19,6 +20,7 @@ export function PageHeader({
   description?: string
   actions?: ReactNode
   size?: 'default' | 'display'
+  icon?: ComponentType<{ className?: string }>
 }) {
   const titleSize = size === 'display'
     ? 'text-[44px] font-semibold leading-[1.04] tracking-[-0.045em] max-sm:text-[31px] max-sm:leading-[1.08]'
@@ -26,6 +28,11 @@ export function PageHeader({
 
   return (
     <header className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+      {Icono ? <span aria-hidden="true" data-slot="page-icon"
+        className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
+        <Icono className="size-5" />
+      </span> : null}
       <div className="min-w-0 space-y-1.5">
         {badge ? <div className="flex flex-wrap items-center gap-2">{badge}</div> : null}
         {eyebrow ? (
@@ -38,6 +45,7 @@ export function PageHeader({
         {description ? (
           <p className="max-w-3xl text-sm leading-5 text-slate">{description}</p>
         ) : null}
+      </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

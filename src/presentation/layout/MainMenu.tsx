@@ -2,7 +2,10 @@ import { useEffect, useRef, type ComponentType, type ReactNode, type SVGProps } 
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { Badge } from '@/presentation/shadcn/ui/badge'
 import { ActionCard, type ActionCardTone } from '../ui/ActionCard'
-import { iconos, puedeVerModulo, type Destino, type VistaModulo } from './navegacion'
+import { ChevronRight, ScanLine } from 'lucide-react'
+import { Button } from '@/presentation/shadcn/ui/button'
+import { Card } from '@/presentation/shadcn/ui/card'
+import { iconos, puedeVerModulo, seccionesNavegacion, type Destino, type ItemNavegacion, type VistaModulo } from './navegacion'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState } from '../ui/States'
 import './MainMenu.css'
@@ -70,7 +73,6 @@ const empresas: Modulo = {
 const etiquetaProximamente = 'Próximamente'
 
 const cuadricula = 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4'
-const cuadriculaTrabajo = 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 xl:grid-cols-4'
 
 function useFocoMenu(enfocar?: string) {
   const navegacion = useRef<HTMLElement>(null)
@@ -82,67 +84,117 @@ function useFocoMenu(enfocar?: string) {
   return navegacion
 }
 
+const iconoTono: Record<string, string> = {
+  ventas: 'bg-(--acento-fondo) text-(--acento)',
+  cobros: 'bg-(--acento-fondo) text-(--acento)',
+  compras: 'bg-(--acento-fondo) text-(--acento)',
+  bodega: 'bg-(--acento-fondo) text-(--acento)',
+  presupuestos: 'bg-menu-azul/10 text-menu-azul',
+  empresas: 'bg-menu-tinta text-white',
+  configuraciones: 'bg-menu-niebla text-menu-tinta',
+}
+
+/** Accesos rápidos: solo destinos reales y solo los que el perfil puede abrir. */
+function accesosRapidos(acceso: AccesoCuenta): { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino }[] {
+  const lista: { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino; ok: boolean }[] = [
+    { id: 'leer', titulo: 'Leer DTE', Icono: ScanLine, destino: { vista: 'cobros', pestana: 'leer' }, ok: puedeVerModulo('cobros', acceso) },
+    { id: 'registrados', titulo: 'DTE registrados', Icono: iconos.cobros, destino: { vista: 'cobros', pestana: 'registrados' }, ok: puedeVerModulo('cobros', acceso) },
+    { id: 'presupuestos', titulo: 'Presupuestos', Icono: iconos.presupuestos, destino: { vista: 'presupuestos' }, ok: puedeVerModulo('presupuestos', acceso) },
+    { id: 'registroCompras', titulo: 'Registro de compras', Icono: iconos.registroCompras, destino: { vista: 'registroCompras' }, ok: puedeVerModulo('compras', acceso) },
+  ]
+  return lista.filter(item => item.ok)
+}
+
+function TarjetaPanel({ item, onSelect }: {
+  item: ItemNavegacion; onSelect: (destino: Destino) => void
+}) {
+  const modulo = [empresas, ...modulos, presupuestos].find(m => m.id === item.modulo)
+  const hijos = item.hijos ?? []
+  const Icono = item.Icono
+  return (
+    <div data-modulo-menu={item.id} className="min-w-0">
+      <Card className="menu-tarjeta group h-full gap-0 rounded-2xl border-menu-filete py-0 shadow-xs">
+        <Button unstyled type="button" onClick={() => onSelect(item.destino)}
+          aria-label={`Abrir ${item.titulo}`}
+          className="flex w-full items-start gap-3 rounded-t-2xl p-4 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-menu-azul">
+          <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconoTono[item.id] ?? iconoTono.configuraciones}`}>
+            <Icono className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold leading-tight text-menu-tinta">{item.titulo}</span>
+            {modulo?.descripcion ? <span className="mt-1 block text-sm leading-snug text-menu-gris">{modulo.descripcion}</span> : null}
+          </span>
+          <ChevronRight aria-hidden="true" className="menu-flecha mt-1 h-4 w-4 shrink-0 text-(--acento,var(--color-menu-azul))" />
+        </Button>
+        {hijos.length > 0 ? (
+          <ul aria-label={`Accesos de ${item.titulo}`} className="flex flex-wrap gap-2 border-t border-menu-filete px-4 py-3">
+            {hijos.map(hijo => (
+              <li key={hijo.id}>
+                <Button type="button" variant="outline" size="sm" onClick={() => onSelect(hijo.destino)}
+                  className="menu-enlace h-8 rounded-full border-menu-filete px-3 text-[13px] font-medium text-menu-tinta">
+                  {hijo.titulo}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Card>
+    </div>
+  )
+}
+
 export function MainMenu({ acceso, onSelect, enfocarModulo }: {
   acceso: AccesoCuenta; onSelect: (destino: Destino) => void; enfocarModulo?: VistaModulo
 }) {
   const navegacion = useFocoMenu(enfocarModulo)
-
-  const visibles: Modulo[] = acceso.soloRevisionPresupuestos
-    ? (acceso.presupuestos ? [{ ...presupuestos, id: 'presupuestos', descripcion: 'Revisa las versiones enviadas.' }] : [])
-    : [empresas, ...modulos].filter(modulo => puedeVerModulo(modulo.id, acceso))
-  const trabajo = visibles.filter(modulo => modulo.id !== 'empresas' && modulo.id !== 'configuraciones')
-  const administracion = visibles.filter(modulo => modulo.id === 'empresas' || modulo.id === 'configuraciones')
-  const claseTrabajo = trabajo.length <= 1
-    ? 'grid gap-3 sm:max-w-sm'
-    : trabajo.length === 2
-      ? 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 lg:max-w-3xl'
-      : trabajo.length === 3
-        ? 'grid gap-3 sm:grid-cols-2 sm:auto-rows-fr sm:gap-4 xl:grid-cols-3'
-        : cuadriculaTrabajo
+  const secciones = seccionesNavegacion(acceso)
+  const operacion = secciones.find(seccion => seccion.id === 'operacion')?.items ?? []
+  const administracion = secciones.find(seccion => seccion.id === 'administracion')?.items ?? []
+  const rapidos = acceso.soloRevisionPresupuestos ? [] : accesosRapidos(acceso)
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-10 pt-7 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8">
-      <div className="menu-masthead">
-        <div className="menu-masthead-copy">
-          <PageHeader eyebrow="Inicio" title="Menú principal" size="display" />
-        </div>
+    <div className="menu-a mx-auto w-full max-w-[1200px] flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
+        <PageHeader eyebrow="Inicio" title="Menú principal" />
         {acceso.empresa ? (
-          <dl className="menu-masthead-meta" aria-label="Datos de la cuenta">
-            <div className="menu-masthead-meta-row">
-              <dt>Empresa</dt>
-              <dd>{acceso.empresa.razonSocial}</dd>
-            </div>
-            {acceso.empresa.nit ? (
-              <div className="menu-masthead-meta-row">
-                <dt>NIT</dt>
-                <dd className="tabular-nums">{acceso.empresa.nit}</dd>
-              </div>
-            ) : null}
+          <dl className="menu-meta mb-5 flex flex-wrap gap-x-5 gap-y-1 text-[13px]" aria-label="Datos de la cuenta">
+            <div className="flex gap-1.5"><dt className="text-menu-gris">Empresa</dt><dd className="font-semibold text-menu-tinta">{acceso.empresa.razonSocial}</dd></div>
+            {acceso.empresa.nit ? <div className="flex gap-1.5"><dt className="text-menu-gris">NIT</dt><dd className="font-semibold tabular-nums text-menu-tinta">{acceso.empresa.nit}</dd></div> : null}
           </dl>
         ) : null}
       </div>
-      {visibles.length > 0 ? (
-        <nav ref={navegacion} aria-label="Módulos del menú principal" className="space-y-8">
-          {trabajo.length > 0 && (
+      {operacion.length + administracion.length > 0 ? (
+        <nav ref={navegacion} aria-label="Módulos del menú principal" className="space-y-7">
+          {rapidos.length > 0 && (
+            <section aria-labelledby="menu-rapidos" className="space-y-3">
+              <h2 id="menu-rapidos" className="menu-seccion">Accesos rápidos</h2>
+              <ul className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
+                {rapidos.map((item, indice) => (
+                  <li key={item.id} className={indice === 0 ? 'col-span-3 sm:col-auto' : undefined}>
+                    <Button type="button" variant={indice === 0 ? 'default' : 'outline'} onClick={() => onSelect(item.destino)}
+                      className={indice === 0 ? 'menu-rapido-principal h-12 w-full gap-2 rounded-xl px-5 font-semibold sm:h-10 sm:w-auto' : 'menu-rapido h-auto min-h-14 w-full flex-col gap-1 rounded-xl border-menu-filete px-2 py-2 text-center text-xs leading-tight text-menu-tinta sm:h-10 sm:min-h-0 sm:w-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-sm'}>
+                      <item.Icono aria-hidden="true" className="h-4 w-4" />{item.titulo}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {operacion.length > 0 && (
             <section aria-labelledby="menu-trabajo" className="space-y-3">
-              <div className="flex items-center gap-3">
-                <h2 id="menu-trabajo" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-soft">Operación</h2>
-                <span aria-hidden="true" className="h-px flex-1 bg-line" />
-              </div>
-              <div className={claseTrabajo}>
-                {trabajo.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} variant="vertical" appearance="shadcn"
-                  onSelect={() => onSelect({ vista: modulo.id })} />)}
+              <h2 id="menu-trabajo" className="menu-seccion">Operación</h2>
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                {operacion.map(item => (
+                  <TarjetaPanel key={item.id} item={item} onSelect={onSelect} />
+                ))}
               </div>
             </section>
           )}
           {administracion.length > 0 && (
             <section aria-labelledby="menu-administracion" className="space-y-3">
-              <div className="flex items-center gap-3">
-                <h2 id="menu-administracion" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-navy-soft">Administración</h2>
-                <span aria-hidden="true" className="h-px flex-1 bg-line" />
-              </div>
-              <div className={cuadricula}>
-                {administracion.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} appearance="shadcn" onSelect={() => onSelect({ vista: modulo.id })} />)}
+              <h2 id="menu-administracion" className="menu-seccion">Administración</h2>
+              <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+                {administracion.map(item => <TarjetaPanel key={item.id} item={item} onSelect={onSelect} />)}
               </div>
             </section>
           )}
@@ -172,10 +224,10 @@ export function MenuVentas({ abrirClientes, abrirPresupuestos, enfocar }: {
   abrirClientes: () => void; abrirPresupuestos?: () => void; enfocar?: string
 }) {
   return (
-    <MenuGrupo titulo="Ventas" enfocar={enfocar}>
+    <MenuGrupo titulo="Ventas" icono={iconos.ventas} enfocar={enfocar}>
       <div className={cuadricula}>
-        <TarjetaModulo modulo={clientes} onSelect={abrirClientes} />
-        {abrirPresupuestos && <TarjetaModulo modulo={presupuestos} onSelect={abrirPresupuestos} />}
+        <TarjetaModulo modulo={clientes} appearance="shadcn" onSelect={abrirClientes} />
+        {abrirPresupuestos && <TarjetaModulo modulo={presupuestos} appearance="shadcn" onSelect={abrirPresupuestos} />}
       </div>
     </MenuGrupo>
   )
@@ -238,13 +290,13 @@ export function MenuBodega({ onSelect, enfocar }: { onSelect: (vista: VistaBodeg
   )
 }
 
-function MenuGrupo({ titulo, enfocar, otrasOperaciones, children }: {
-  titulo: string; enfocar?: string; otrasOperaciones?: DatosTarjeta[]; children: ReactNode
+function MenuGrupo({ titulo, icono, enfocar, otrasOperaciones, children }: {
+  titulo: string; icono?: ComponentType<SVGProps<SVGSVGElement>>; enfocar?: string; otrasOperaciones?: DatosTarjeta[]; children: ReactNode
 }) {
   const navegacion = useFocoMenu(enfocar)
   return (
     <section className="mx-auto max-w-[1136px]">
-      <PageHeader title={titulo} />
+      <PageHeader title={titulo} icon={icono} />
       <nav ref={navegacion} aria-label={'Accesos de ' + titulo} className="space-y-5">
         {children}
       </nav>

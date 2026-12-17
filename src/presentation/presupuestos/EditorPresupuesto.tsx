@@ -5,7 +5,7 @@ import {
   type DetallePresupuesto, type ProductoPresupuesto, type TipoPresupuesto,
 } from '../../infrastructure/http/presupuestos'
 import { Button } from '../ui/Button'
-import { ChevronLeftIcon, InfoIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from '../ui/Icons'
+import { AlertIcon, CheckIcon, ChevronLeftIcon, MessageIcon, MinusIcon, PlusIcon, SaveIcon, TrashIcon } from '../ui/Icons'
 import { Combobox, type OpcionCombobox } from '../ui/Combobox'
 import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
@@ -14,12 +14,13 @@ import { controlAreaClassName, controlClassName } from '../ui/controls'
 import { EditorComentarios } from './EditorComentarios'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
-import { EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
+import { vigencia as textoVigencia } from './formato'
 import { SelectInput } from '../ui/SelectInput'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
 import { DateInput } from '../ui/DateInput'
+import { iconos } from '../layout/navegacion'
 
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 const MAX_CANTIDAD = 99_999_999_999n * 100_000_000n
@@ -66,6 +67,32 @@ function cantidadTexto(cantidad: bigint) {
   return parte ? `${cantidad / 100000000n}.${parte}` : String(cantidad / 100000000n)
 }
 
+const nombresCampo: Record<string, string> = {
+  cliente: 'Cliente', tipo: 'Tipo de documento', vigencia: 'Válido hasta', comentarios: 'Condiciones para el cliente',
+  producto: 'Producto', cantidad: 'Cantidad', precio: 'Precio', texto: 'Comentario o nota', linea: 'Datos',
+}
+
+function enfocar(id: string) {
+  const control = document.getElementById(id)
+  const selector = control?.nextElementSibling?.querySelector<HTMLElement>('[role="combobox"]')
+  ;(selector ?? control)?.focus()
+}
+
+function Paso({ numero, id, titulo, detalle, estado }: {
+  numero: number; id?: string; titulo: string; detalle: string; estado?: 'ok' | 'error'
+}) {
+  return <div className="flex items-center gap-3">
+    <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white ${
+      estado === 'ok' ? 'bg-success' : estado === 'error' ? 'bg-danger' : 'bg-primary'}`}>
+      {estado === 'ok' ? <CheckIcon className="size-4" /> : numero}
+    </span>
+    <div className="min-w-0">
+      <h2 id={id} className="text-base font-semibold text-navy">{titulo}</h2>
+      <p className={`text-xs ${estado === 'error' ? 'font-semibold text-danger' : 'text-slate'}`}>{detalle}</p>
+    </div>
+  </div>
+}
+
 function ChipTipoItem({ codigo }: { codigo?: string | null }) {
   if (!codigo) return null
   const esServicio = codigo === '2'
@@ -105,10 +132,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
 
   useEffect(() => {
     if (!primerError.current) return
-    const control = document.getElementById(primerError.current)
-    const selector = control?.nextElementSibling?.querySelector<HTMLElement>('[role="combobox"]')
-    const objetivo = selector ?? control
-    objetivo?.focus()
+    enfocar(primerError.current)
     primerError.current = null
   }, [errores])
 
@@ -189,21 +213,51 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
     } finally { setOcupado(false) }
   }
 
-  return <section className="space-y-6">
+  const clavesError = Object.keys(errores)
+  const nombreError = (id: string) => {
+    const [, campo = '', clave = ''] = /^(?:presupuesto-)?(cliente|tipo|vigencia|comentarios|producto|cantidad|precio|texto|linea)-?(.*)$/.exec(id) ?? []
+    const numero = lineas.findIndex(l => l.clave === clave) + 1
+    const nombre = nombresCampo[campo] ?? 'Productos y servicios'
+    return numero ? `${nombre} de la línea ${numero}` : nombre
+  }
+  const erroresDatos = clavesError.filter(id => ['presupuesto-cliente', 'presupuesto-tipo', 'presupuesto-vigencia'].includes(id)).length
+  const erroresLineas = clavesError.filter(id => id === 'agregar-producto' || /^(linea|producto|cantidad|precio|texto)-/.test(id)).length
+  const datosCompletos = Boolean(cliente && tipo)
+  const productos = lineas.filter(l => !l.informativa).length
+  const notas = lineas.length - productos
+  const faltan = (n: number) => `Revisa ${n} ${n === 1 ? 'dato' : 'datos'}`
+  const total = usd(totales.base + totales.iva)
+
+  return <section className="space-y-4">
     <PageHeader
-      badge={datos ? <EstadoPresupuestoBadge estado={datos.flujo.estado} /> : undefined}
-      title={datos ? 'Presupuesto' : 'Nuevo presupuesto'}
+      eyebrow="Ventas · Presupuestos"
+      icon={iconos.presupuestos}
+      title={datos ? `Editar P-${datos.flujo.referencia}` : 'Nuevo presupuesto'}
       description={datos
-        ? `P-${datos.flujo.referencia} · Versión ${datos.flujo.numeroVersion}`
+        ? `Versión ${datos.flujo.numeroVersion} · ${estadosPresupuesto[datos.flujo.estado]}`
         : 'Completa los datos del cliente y agrega los productos o servicios a cotizar.'}
       actions={<Button variant="secondary" size="md" onClick={volver}>
         <ChevronLeftIcon className="h-[18px] w-[18px]" />
         {datos ? 'Volver al presupuesto' : 'Volver a Presupuestos'}
       </Button>} />
-    <form ref={formulario} noValidate onSubmit={e => { e.preventDefault(); void guardar() }} className="space-y-6">
-      <fieldset disabled={ocupado} className="min-w-0 space-y-6">
-        <Card className="p-5 sm:p-6">
-          <div className="grid gap-5 lg:grid-cols-3">
+    <form ref={formulario} noValidate onSubmit={e => { e.preventDefault(); void guardar() }} className="space-y-4">
+      {clavesError.length > 0 && <div className="rounded-2xl border border-danger/30 bg-danger-soft/40 px-4 py-3 text-sm">
+        <p className="font-semibold text-danger">
+          Corrige {clavesError.length === 1 ? '1 dato' : `${clavesError.length} datos`} para guardar
+        </p>
+        <p className="text-xs text-slate">Lo que ya escribiste se conserva. Toca uno para ir al campo.</p>
+        <ul className="mt-1 flex flex-wrap gap-x-4">
+          {clavesError.map(id => <li key={id}>
+            <BotonBase unstyled type="button" onClick={() => enfocar(id)}
+              className="min-h-9 cursor-pointer text-left text-sm font-medium text-danger underline">{nombreError(id)}</BotonBase>
+          </li>)}
+        </ul>
+      </div>}
+      <fieldset disabled={ocupado} className="min-w-0 space-y-4">
+        <Card className="space-y-4 p-5 sm:p-6">
+          <Paso numero={1} titulo="Cliente y documento" estado={erroresDatos ? 'error' : datosCompletos ? 'ok' : undefined}
+            detalle={erroresDatos ? faltan(erroresDatos) : 'El tipo de documento define cómo se muestra el IVA'} />
+          <div className="grid gap-5 lg:grid-cols-[2fr_1fr_1fr]">
             <Field label="Cliente" required error={errores['presupuesto-cliente']} errorId="presupuesto-cliente-error">
               <Combobox id="presupuesto-cliente" etiqueta="Cliente" placeholder="Busca un cliente" valor={cliente}
                 alCambiar={valor => { setCliente(valor); limpiarError('presupuesto-cliente') }} buscar={buscarClientes}
@@ -219,7 +273,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
                 <option value="03">{tipos['03']}</option>
               </SelectInput>
             </Field>
-            <Field label="Válido hasta" htmlFor="presupuesto-vigencia"
+            <Field label="Válido hasta" htmlFor="presupuesto-vigencia" hint={!vigencia ? 'Opcional' : textoVigencia(vigencia, false).urgente ? textoVigencia(vigencia, false).texto : undefined}
               error={errores['presupuesto-vigencia']} errorId="presupuesto-vigencia-error">
               <DateInput id="presupuesto-vigencia" className={controlClassName} value={vigencia}
                 {...atributosError('presupuesto-vigencia', errores['presupuesto-vigencia'])}
@@ -227,26 +281,12 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
             </Field>
           </div>
         </Card>
-        <Card ariaLabelledby="presupuesto-lineas" className="space-y-4 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h2 id="presupuesto-lineas" className="text-base font-semibold text-navy">Ítems del presupuesto</h2>
-              <span className="inline-flex items-center rounded-full bg-surface-soft px-2.5 py-1 text-xs font-medium tabular-nums text-slate">
-                {lineas.length} {lineas.length === 1 ? 'ítem agregado' : 'ítems agregados'}
-              </span>
-            </div>
-            <Button id="agregar-producto" variant="secondary" size="md"
-              aria-describedby={idError('agregar-producto', errores['agregar-producto'])}
-              onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
-              disabled={lineas.length >= 200}>
-              <PlusIcon className="h-[18px] w-[18px]" />
-              Agregar producto o servicio
-            </Button>
-          </div>
-          {errores['agregar-producto'] && <p id="agregar-producto-error" role="alert" className="text-xs text-danger">
-            {errores['agregar-producto']}
-          </p>}
-          <div className="space-y-3">
+        <Card ariaLabelledby="presupuesto-lineas" className="p-5 sm:p-6">
+          <Paso numero={2} id="presupuesto-lineas" titulo="Productos y servicios"
+            estado={erroresLineas ? 'error' : lineas.some(l => l.producto) ? 'ok' : undefined}
+            detalle={erroresLineas ? faltan(erroresLineas)
+              : `${productos} ${productos === 1 ? 'producto o servicio' : 'productos o servicios'}${notas ? ` · ${notas} ${notas === 1 ? 'nota' : 'notas'}` : ''}`} />
+          <div className="mt-3 divide-y divide-line border-t border-line">
             {lineas.map((linea, i) => <EditorLinea key={linea.clave} linea={linea} numero={i + 1} ocupado={ocupado} errores={errores}
               limpiarError={limpiarError} solicitado={linea.producto ? solicitado.get(linea.producto.id) ?? 0n : 0n}
               cambiar={datos => setLineas(ls => ls.map(l => l.clave === linea.clave ? { ...l, ...datos } : l))}
@@ -255,34 +295,32 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
                 limpiarError(...['linea', 'producto', 'cantidad', 'precio', 'texto'].map(c => `${c}-${linea.clave}`))
               }} />)}
           </div>
-          <div className="flex flex-col gap-3 border-t border-line pt-4">
-            {lineas.length > 0 && <BotonBase unstyled type="button" disabled={lineas.length >= 200}
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <Button id="agregar-producto" variant="secondary" size="md" className="border-primary text-primary"
+              aria-describedby={idError('agregar-producto', errores['agregar-producto'])}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-surface-soft/60 px-4 py-3 text-sm font-medium text-slate transition-colors hover:border-teal/50 hover:bg-surface-soft hover:text-navy disabled:cursor-not-allowed disabled:opacity-50">
+              disabled={lineas.length >= 200}>
               <PlusIcon className="h-[18px] w-[18px]" />
-              Agregar otro producto o servicio
-            </BotonBase>}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-xl text-xs leading-4 text-slate">
-                Cada línea conserva su comentario y se incluye en la vista previa del PDF.
-              </p>
-              <Button variant="secondary" size="md"
-                onClick={() => setLineas(ls => [...ls, nuevaLinea(true)])} disabled={lineas.length >= 200}>
-                <PlusIcon className="h-[18px] w-[18px]" />
-                Agregar línea de comentario
-              </Button>
-            </div>
+              Agregar producto o servicio
+            </Button>
+            <Button variant="ghost" size="md"
+              onClick={() => setLineas(ls => [...ls, nuevaLinea(true)])} disabled={lineas.length >= 200}>
+              <PlusIcon className="h-[18px] w-[18px]" />
+              Nota sin precio
+            </Button>
           </div>
+          {errores['agregar-producto'] && <p id="agregar-producto-error" role="alert" className="mt-2 text-xs text-danger">
+            {errores['agregar-producto']}
+          </p>}
         </Card>
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <EditorComentarios bloques={comentarios} cambiar={valor => { setComentarios(valor); limpiarError('presupuesto-comentarios') }}
               contador={generales} ocupado={ocupado} error={errores['presupuesto-comentarios']} />
           </div>
           <div className="lg:col-span-5">
             {tipo ? <ResumenPresupuesto conIva={tipo === '01'}
-              subtotal={usd(totales.base + (tipo === '01' ? totales.iva : 0n))}
-              iva={usd(totales.iva)} total={usd(totales.base + totales.iva)} />
+              subtotal={usd(totales.base)} iva={usd(totales.iva)} total={total} />
               : <Card className="p-5">
                 <h2 className="text-base font-semibold text-navy">Resumen financiero</h2>
                 <p className="mt-2 text-sm text-slate">Selecciona el tipo de documento para ver el resumen de importes.</p>
@@ -297,12 +335,18 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
         }).catch(() => setEstadoActual('No pudimos consultar el estado actual. Inténtalo de nuevo.'))
       }}>Revisar estado actual</Button>}
       {estadoActual && <p role="status" className="text-sm text-slate">{estadoActual}</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" size="md" disabled={ocupado}>
-          <SaveIcon className="h-[18px] w-[18px]" />
-          {ocupado ? 'Guardando…' : 'Guardar borrador'}
-        </Button>
-        <p className="text-sm text-slate">Guarda el presupuesto antes de abrir la vista previa.</p>
+      <div className="ventas-barra barra-guardar justify-between">
+        <div className="min-w-0">
+          <p className="text-xs text-slate">{tipo ? `Total · ${tipo === '01' ? 'Factura' : 'Crédito fiscal'}` : 'Elige el tipo de documento para ver el total'}</p>
+          {tipo && <p className="text-xl font-extrabold tabular-nums text-navy">{total}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" size="md" disabled={ocupado} onClick={volver}>Cancelar</Button>
+          <Button type="submit" variant="primary" size="md" disabled={ocupado}>
+            <SaveIcon className="h-[18px] w-[18px]" />
+            {ocupado ? 'Guardando…' : 'Guardar borrador'}
+          </Button>
+        </div>
       </div>
     </form>
   </section>
@@ -323,6 +367,7 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
 }) {
   const pendiente = useRef<AbortController | null>(null)
   const [error, setError] = useState(false)
+  const [comentarioAbierto, setComentarioAbierto] = useState(false)
   useEffect(() => () => pendiente.current?.abort(), [])
   const filaId = `linea-${linea.clave}`
   const productoId = `producto-${linea.clave}`
@@ -366,25 +411,23 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
   const producto = linea.producto
   const monto = importes(linea)
 
-  return <div className="rounded-xl border border-line bg-white p-4 transition-colors hover:border-line-strong focus-within:border-teal/40">
-    <div className="flex items-start gap-3">
-      <span aria-hidden="true" className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-soft text-xs font-semibold tabular-nums text-slate">
-        {numero}
-      </span>
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 id={filaId} tabIndex={-1} aria-describedby={idError(filaId, errores[filaId])}
-            className="text-sm font-semibold text-navy">
-            {linea.informativa ? 'Línea de comentario' : 'Línea'} {numero}
-          </h3>
-          <BotonBase unstyled type="button" onClick={quitar}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-50">
-            <TrashIcon className="h-4 w-4" />
-            Quitar línea {numero}
-          </BotonBase>
-        </div>
-        {errores[filaId] && <p id={`${filaId}-error`} role="alert" className="text-xs text-danger">{errores[filaId]}</p>}
-        {!linea.informativa && <>
+  const conComentario = linea.informativa || comentarioAbierto || Boolean(linea.comentario) || Boolean(errores[textoId])
+  const insuficiente = Boolean(producto && producto.saldo !== null && solicitado > (decimalEscalado(producto.saldo) ?? 0n))
+
+  return <div className="space-y-3 py-4">
+    <div className="flex items-center justify-between gap-2">
+      <h3 id={filaId} tabIndex={-1} aria-describedby={idError(filaId, errores[filaId])}
+        className="text-xs font-semibold uppercase tracking-wide text-slate">
+        {linea.informativa ? 'Nota sin precio' : 'Línea'} {numero}
+      </h3>
+      <BotonBase unstyled type="button" onClick={quitar} aria-label={`Quitar línea ${numero}`}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate transition-colors hover:bg-danger-soft hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:cursor-not-allowed disabled:opacity-50">
+        <TrashIcon className="h-4 w-4" />
+        Quitar
+      </BotonBase>
+    </div>
+    {errores[filaId] && <p id={`${filaId}-error`} role="alert" className="text-xs text-danger">{errores[filaId]}</p>}
+    {!linea.informativa && <>
           <div className="grid gap-3 md:grid-cols-12">
             <Field label="Producto o servicio" required error={errorProducto} errorId={`${productoId}-error`} className="min-w-0 md:col-span-5">
               <div className="flex min-w-0 items-start gap-2">
@@ -431,27 +474,27 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
               </p>
             </div>
           </div>
-          {producto && producto.tipoItemCodigo !== '2' && <div role="status"
-            className="flex items-start gap-2 rounded-lg border border-line bg-surface-soft px-3 py-2 text-xs leading-4 text-slate">
-            <InfoIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
-            <p>{producto.saldo === null ? 'Existencia no disponible para consulta.' : solicitado > (decimalEscalado(producto.saldo) ?? 0n)
-              ? `Hay ${producto.saldo} unidades disponibles y solicitaste ${cantidadTexto(solicitado)}. Puedes guardar el borrador.`
-              : `Existencia disponible: ${producto.saldo}.`}</p>
-          </div>}
-        </>}
-        <Field label={linea.informativa ? 'Texto de la línea' : 'Comentario de la línea'} htmlFor={textoId}
-          required={linea.informativa} error={errores[textoId]} errorId={`${textoId}-error`}>
-          <Textarea id={textoId} className={controlAreaClassName} rows={2} value={linea.comentario} required={linea.informativa}
-            {...atributosError(textoId, errores[textoId], contadorId)}
-            onChange={e => { cambiar({ comentario: e.target.value }); limpiarError(textoId, filaId) }} />
-          <span id={contadorId} className={caracteres > 550 ? 'text-xs text-danger' : 'text-xs text-slate'}>
-            {caracteres} de 550 caracteres
-          </span>
-        </Field>
-        {linea.informativa && <p className="text-sm text-slate">
-          Importe <strong className="tabular-nums text-ink">{usd(monto.base)}</strong>
-        </p>}
-      </div>
-    </div>
+      {producto && producto.tipoItemCodigo !== '2' && <p role="status" className={insuficiente
+        ? 'flex w-fit items-start gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs font-semibold text-warn-deep'
+        : 'text-xs text-slate'}>
+        {insuficiente && <AlertIcon className="mt-px size-4 shrink-0" />}
+        {producto.saldo === null ? 'Existencia no disponible para consulta.' : insuficiente
+          ? `Hay ${producto.saldo} unidades disponibles y solicitaste ${cantidadTexto(solicitado)}. Puedes guardar el borrador.`
+          : `Existencia disponible: ${producto.saldo}.`}
+      </p>}
+    </>}
+    {conComentario ? <Field label={linea.informativa ? 'Texto de la nota' : 'Comentario de la línea'} htmlFor={textoId}
+      required={linea.informativa} error={errores[textoId]} errorId={`${textoId}-error`}>
+      <Textarea id={textoId} className={controlAreaClassName} rows={2} value={linea.comentario} required={linea.informativa}
+        autoFocus={comentarioAbierto}
+        {...atributosError(textoId, errores[textoId], contadorId)}
+        onChange={e => { cambiar({ comentario: e.target.value }); limpiarError(textoId, filaId) }} />
+      <span id={contadorId} className={caracteres > 550 ? 'text-xs text-danger' : 'text-xs text-slate'}>
+        {caracteres} de 550 caracteres
+      </span>
+    </Field> : <Button variant="ghost" size="sm" onClick={() => setComentarioAbierto(true)}>
+      <MessageIcon className="h-4 w-4" />
+      Agregar comentario
+    </Button>}
   </div>
 }

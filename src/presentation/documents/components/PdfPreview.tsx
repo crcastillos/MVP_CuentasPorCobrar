@@ -233,7 +233,7 @@ export function PdfPreview(props: PdfPreviewProps) {
             <Button size="sm" className="h-8" disabled={exportacionDeshabilitada} onClick={() => props.ejecutar('descargar')}>
               <DownloadIcon className="h-4 w-4" /> Descargar PDF
             </Button>
-            <Button size="sm" variant="secondary" className="h-8" disabled={exportacionDeshabilitada} onClick={() => props.ejecutar('abrir')}>
+            <Button size="sm" variant="ghost" className="h-8" disabled={exportacionDeshabilitada} onClick={() => props.ejecutar('abrir')}>
               Abrir PDF para imprimir
             </Button>
           </> : <><Button

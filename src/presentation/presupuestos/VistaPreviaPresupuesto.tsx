@@ -111,17 +111,19 @@ export function VistaPreviaPresupuesto({ id, version, origen, cerrar }: {
   }
 
   return <DialogoVistaPrevia version={version} origen={origen} cerrar={descartarVista}
-    subtitulo={vista
-      ? `P-${vista.datos.referencia} · Versión ${vista.datos.numeroVersion} · ${clasificaciones[vista.datos.uso]}${
-        vista.datos.validoHasta
-          ? ` · ${vista.datos.vencido ? 'Vigencia vencida el' : 'Válido hasta'} ${vista.datos.validoHasta.split('-').reverse().join('/')}`
-          : ''}`
-      : `Versión ${version}`}>
+    subtitulo={vista ? `P-${vista.datos.referencia} · Versión ${vista.datos.numeroVersion}` : `Versión ${version}`}>
     {origen && <div className="space-y-3 p-4 sm:p-5">
       {aviso && <p role="status" className="rounded-lg border border-warn-line bg-warn-soft px-3 py-2 text-sm text-warn">{aviso}</p>}
       {error && <p role="alert" tabIndex={-1} ref={avisoError}
         className="rounded-lg border border-danger/20 bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
       {ocupado && <p role="status" className="text-sm text-slate">Verificando el acceso al presupuesto…</p>}
+      {vista && <div className={`rounded-xl bg-(--estado-suave) px-4 py-3 text-sm text-(--estado) ${
+        bloqueoExportacion(vista.datos) ? 'estado-observado' : 'estado-aprobado'}`}>
+        <p className="font-semibold">{bloqueoExportacion(vista.datos) ? '!' : '✓'} {clasificaciones[vista.datos.uso]}</p>
+        {vista.datos.validoHasta && <p>
+          {vista.datos.vencido ? 'Vigencia vencida el' : 'Válido hasta'} {vista.datos.validoHasta.split('-').reverse().join('/')}
+        </p>}
+      </div>}
       {vista ? <Suspense fallback={<p role="status">{preparando}</p>}>
         <PdfPreview key={vista.url} archivo={vista} ocupado={ocupado} title="Presupuesto" mostrarInfo={false}
           bloqueoExportacion={bloqueoExportacion(vista.datos)}
