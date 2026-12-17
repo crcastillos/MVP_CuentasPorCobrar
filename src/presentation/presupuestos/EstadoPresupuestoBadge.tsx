@@ -1,17 +1,14 @@
 import { Check, CircleDashed, Clock, MessageSquareWarning, PencilLine, X } from 'lucide-react'
 import type { EstadoPresupuesto } from '../../infrastructure/http/presupuestos'
-import { Badge } from '@/presentation/shadcn/ui/badge'
-import { claseEstado, estadosPresupuesto } from './estadosPresupuesto'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
+import { estadosPresupuesto, tonoEstado } from './estadosPresupuesto'
 
 const iconos = { borrador: PencilLine, enRevision: CircleDashed, observado: MessageSquareWarning, aprobado: Check, rechazado: X }
 
 export function EstadoPresupuestoBadge({ estado }: { estado: EstadoPresupuesto }) {
-  const Icono = iconos[estado]
-  return <Badge variant="outline" className={`insignia-estado ${claseEstado[estado]}`}>
-    <Icono aria-hidden="true" />{estadosPresupuesto[estado]}
-  </Badge>
+  return <InsigniaEstado tono={tonoEstado[estado]} icono={iconos[estado]}>{estadosPresupuesto[estado]}</InsigniaEstado>
 }
 
 export function BadgeVencido({ texto = 'Vencido' }: { texto?: string }) {
-  return <Badge variant="outline" className="insignia-estado estado-vencido"><Clock aria-hidden="true" />{texto}</Badge>
+  return <InsigniaEstado tono="vencido" icono={Clock}>{texto}</InsigniaEstado>
 }

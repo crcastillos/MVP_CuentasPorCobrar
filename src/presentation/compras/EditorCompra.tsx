@@ -5,6 +5,7 @@ import {
   type DestinoCompra, type DocumentoEdicionCompra, type EstadoEdicionCompra, type LineaCompra,
   type LineaEdicionCompra, type ResumenCompra, type SolicitudEdicionCompra,
 } from '../../infrastructure/http/compras'
+import { BarraAcciones } from '../ui/BarraAcciones'
 import { Button } from '../ui/Button'
 import { TextareaInput, TextInput } from '../ui/controls'
 import { Field } from '../ui/Field'
@@ -202,7 +203,8 @@ export function EditorCompra({ compraId, base, estado, lineaId, cerrar, actualiz
   })
 
   return <FormDialog open focusTitle title={editaLinea ? `Cambiar destino de la línea ${linea?.numero ?? detalleLinea?.numero}` : 'Editar compra'}
-    size={editaLinea ? 'md' : 'lg'} onClose={cerrar} saving={ocupado}>
+    size={editaLinea ? 'md' : 'lg'} onClose={cerrar} saving={ocupado} tono={editaLinea ? 'atencion' : 'proceso'}
+    subtitle={[base.proveedor, base.numeroDocumento].filter(Boolean).join(' · ') || undefined}>
     <form className="space-y-4" onSubmit={e => void guardar(e)}>
       {aviso && !error && <p id={id + '-aviso'} tabIndex={-1} role="status" className="rounded-lg border border-sky-line bg-sky-soft p-3 text-sm text-sky-deep">{aviso}</p>}
       {motivoBloqueo && <InfoNote tone="danger">{motivoBloqueo}</InfoNote>}
@@ -308,13 +310,13 @@ export function EditorCompra({ compraId, base, estado, lineaId, cerrar, actualiz
       {error && !error.campo && <div id={id + '-aviso'} tabIndex={-1}>
         <p role="alert" className="text-sm text-danger">{error.mensaje}</p>
       </div>}
-      <div className="flex flex-wrap gap-2">
+      <BarraAcciones fija className="justify-end">
+        <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
         {desactualizada && <Button onClick={() => void releer()} disabled={ocupado}>Revisar estado actualizado</Button>}
         {!desactualizada && <Button type="submit" disabled={ocupado || Boolean(motivoBloqueo) || capturaBloqueada || !hayCambios}>
           {ocupado ? 'Guardando…' : incierto ? 'Volver a intentar' : editaLinea ? 'Confirmar cambio de destino' : 'Guardar cambios'}
         </Button>}
-        <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
-      </div>
+      </BarraAcciones>
     </form>
   </FormDialog>
 }

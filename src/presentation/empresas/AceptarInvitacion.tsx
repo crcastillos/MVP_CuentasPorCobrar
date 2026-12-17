@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { revisarInvitacion } from '../../infrastructure/http/empresas'
 import { mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { sinPuntoFinal } from '../ui/formatos'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { InfoNote } from '../ui/Layout'
 import { ErrorState, LoadingState } from '../ui/States'
 
 export function AceptarInvitacion() {
@@ -36,15 +38,15 @@ export function AceptarInvitacion() {
       <Card className="w-full max-w-md space-y-4 p-6">
         <h1 className="text-lg font-semibold text-navy">Invitación de administrador</h1>
         {aceptada ? <>
-          <p role="status" className="text-sm text-ink">
-            Para iniciar sesión, solicita un código para {consulta.data?.email}.
-          </p>
+          <InfoNote role="status" tone="success">
+            Invitación aceptada. Para iniciar sesión, solicita un código para {consulta.data?.email}.
+          </InfoNote>
           <a href="/login" className="text-sm font-semibold text-link underline">Ir a iniciar sesión</a>
         </> : !token || consulta.error
           ? <ErrorState message={consulta.error ?? 'Abre el enlace de la invitación desde tu correo.'} />
           : consulta.data ? <>
             <p className="break-words text-sm text-ink">
-              <strong>{consulta.data.email}</strong> administrará <strong>{consulta.data.empresa}</strong>.
+              <strong>{consulta.data.email}</strong> administrará <strong>{sinPuntoFinal(consulta.data.empresa)}</strong>.
             </p>
             {error && <ErrorState message={error} />}
             <Button onClick={() => void aceptar()} disabled={aceptando}>

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import type { DestinoCompra, EstadoRecepcion as Estado } from '../../infrastructure/http/compras'
 import type { ApiError } from '../../infrastructure/http/client'
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import { Badge } from '../ui/Card'
-import { AlertIcon, CheckIcon, EditIcon, FileIcon, FolderIcon, InfoIcon } from '../ui/Icons'
+import { AlertIcon, EditIcon, FileIcon, FolderIcon } from '../ui/Icons'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { Money } from '../ui/Money'
-import { fechaCompra } from './formatCompra'
+import { datosRecepcion, fechaCompra } from './formatCompra'
 import { SelectInput } from '../ui/SelectInput'
 
 export function OrigenCompra({ manual }: { manual: boolean }) {
@@ -23,27 +25,22 @@ export function DestinoLinea({ destino }: { destino?: DestinoCompra | null }) {
   </Badge>
 }
 
-export function EstadoRecepcion({ texto, tono = 'neutral' }: { texto: string; tono?: 'neutral' | 'warn' | 'success' | 'danger' }) {
-  const Icon = tono === 'success' ? CheckIcon : tono === 'neutral' ? InfoIcon : AlertIcon
-  return <Badge tone={tono}><Icon aria-hidden="true" className="size-3.5 shrink-0" />{texto}</Badge>
-}
+const tonos = {
+  neutral: ['neutro', Info], warn: ['atencion', TriangleAlert], success: ['correcto', CircleCheck], danger: ['error', CircleAlert],
+} as const
 
-const estados: Record<Estado, [string, 'neutral' | 'warn' | 'success']> = {
-  sin_clasificar: ['Sin clasificar', 'warn'],
-  no_requiere_recepcion: ['No requiere recepción', 'neutral'],
-  por_recibir: ['Por recibir', 'neutral'],
-  parcial: ['Recepción parcial', 'warn'],
-  recibida: ['Recibida', 'success'],
-  requiere_revision: ['Ingreso por revisar', 'warn'],
+export function EstadoRecepcion({ texto, tono = 'neutral' }: { texto: string; tono?: keyof typeof tonos }) {
+  const [clase, icono] = tonos[tono]
+  return <InsigniaEstado tono={clase} icono={icono}>{texto}</InsigniaEstado>
 }
 
 export function RecepcionCompra({ estado }: { estado?: Estado }) {
-  const [texto, tono] = estados[estado ?? 'sin_clasificar'] ?? estados.sin_clasificar
-  return <EstadoRecepcion texto={texto} tono={tono} />
+  const { texto, tono, icono } = datosRecepcion(estado)
+  return <InsigniaEstado tono={tono} icono={icono}>{texto}</InsigniaEstado>
 }
 
 export function DatosCompra({ campos, total, moneda }: {
-  campos: [string, ReactNode][]; total: number | string; moneda: string
+  campos: [string, ReactNode][]; total?: number | string; moneda?: string
 }) {
   return <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
     <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
@@ -51,10 +48,10 @@ export function DatosCompra({ campos, total, moneda }: {
         <dt className="text-xs font-semibold text-slate">{nombre}</dt><dd>{valor}</dd>
       </div>)}
     </dl>
-    <dl className="self-start rounded-lg border border-line bg-surface-soft px-4 py-3 text-navy">
+    {total !== undefined && <dl className="self-start rounded-lg border border-line bg-surface-soft px-4 py-3 text-navy">
       <dt className="text-xs font-semibold">Total documentado</dt>
       <dd className="text-xl font-semibold wrap-anywhere"><Money value={total} moneda={moneda} /></dd>
-    </dl>
+    </dl>}
   </div>
 }
 

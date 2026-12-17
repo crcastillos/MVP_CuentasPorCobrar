@@ -46,6 +46,7 @@ export function AppHeader({
         {email ? (
           <DropdownMenu>
             <DropdownMenuTrigger
+              data-menu-cuenta
               aria-label={`Mi cuenta: ${email}`}
               className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2 text-sm text-brand-ink outline-hidden hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-muted lg:min-h-10"
             >

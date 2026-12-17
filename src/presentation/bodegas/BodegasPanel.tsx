@@ -3,7 +3,8 @@ import { ApiError } from '../../infrastructure/http/client'
 import { estadoUbicacion, guardarUbicacion, listarBodegas, listarEstantes, type Bodega, type Estante } from '../../infrastructure/http/bodegas'
 import { confirmarCambio, controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleCheck, CircleSlash } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { filtroActivos } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
@@ -79,9 +80,10 @@ function ListadoUbicaciones({ consulta, bodega, abrir, volver }: {
         encabezados={['Código', 'Nombre', 'Disponibilidad', 'Estado']} vacio={<EmptyState title={`Todavía no hay ${plural}.`} />}
         filas={consulta.data.map(item => ({
           id: item.id, codigo: item.codigo, titulo: item.nombre || item.codigo, texto: `${item.codigo} ${item.nombre ?? ''}`,
-          filtro: String(item.activo), estado: <Badge tone={item.activo ? 'success' : 'neutral'}>{bodega
+          filtro: String(item.activo), estado: <InsigniaEstado tono={item.activo ? 'correcto' : 'atencion'} icono={item.activo ? CircleCheck : CircleSlash}>{bodega
               ? item.activo ? 'Activo' : 'Inactivo'
-              : item.activo ? 'Activa' : 'Inactiva'}</Badge>,
+              : item.activo ? 'Activa' : 'Inactiva'}</InsigniaEstado>,
+          abrir: () => { if (abrir) abrir(item.id); else setEditor(item) },
           datos: 'operativo' in item && item.activo && !item.operativo ? 'Estante no disponible porque la bodega está inactiva.' : undefined,
           acciones: <>
               {abrir && <Button variant="secondary" size="sm" onClick={() => abrir(item.id)}>Ver estantes</Button>}
@@ -137,9 +139,9 @@ function UbicacionDialog({ item, bodega, cerrar, guardado }: { item?: Ubicacion;
         {error?.campo === 'nombre' && <p id={id + 'error'} role="alert" className="text-sm text-danger">{error.mensaje}</p>}
       </Field>
       {error && error.campo !== 'codigo' && error.campo !== 'nombre' && <p role="alert" className="text-sm text-danger">{error.mensaje}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={ocupado}>{`Guardar ${tipo}`}</Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
+        <Button type="submit" disabled={ocupado}>{`Guardar ${tipo}`}</Button>
       </div>
     </form>
   </FormDialog>

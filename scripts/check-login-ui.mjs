@@ -131,8 +131,8 @@ try {
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).pointerEvents), 'auto', 'El panel no deja la app bloqueada')
     await page.getByRole('button', { name: /^Mi cuenta/ }).click()
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click()
-    await page.getByRole('heading', { name: 'Iniciar sesión' }).waitFor()
-    assert.equal(new URL(page.url()).pathname, '/login')
+    await abrir.waitFor()
+    assert.equal(new URL(page.url()).pathname, '/', 'Al cerrar sesión se vuelve a la portada')
     // La ruta directa conserva la pantalla completa y sus comprobaciones.
     acceptPassword = false
     calls.length = 0
@@ -217,7 +217,7 @@ try {
     await page.getByRole('button', { name: 'Iniciar sesión' }).click()
     await page.getByRole('alert').filter({ hasText: 'Código inválido o expirado.' }).waitFor()
     assert.deepEqual(submissions['/api/auth/login-otp'], { email: 'usuario@ejemplo.test', otp: '12345678' })
-    await page.getByRole('button', { name: 'Reenviar código' }).click()
+    await page.getByRole('button', { name: 'Pedir otro código' }).click()
     await page.getByAltText('CAPTCHA').waitFor()
     await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click()
     await page.getByAltText('CAPTCHA').waitFor()
@@ -247,8 +247,9 @@ try {
     await page.getByRole('heading', { name: 'Menú principal', exact: true }).waitFor()
     await page.getByRole('main').getByText(empresa.razonSocial, { exact: true }).waitFor()
     const menu = page.getByRole('navigation', { name: 'Módulos del menú principal' })
-    const modules = await menu.getByRole('button').evaluateAll(buttons =>
-      buttons.map(button => document.getElementById(button.getAttribute('aria-labelledby').split(' ').at(-1))?.textContent))
+    // Los accesos rápidos no son tarjetas de módulo: cada tarjeta se llama «Abrir <módulo>».
+    const tarjetas = menu.locator('[data-slot="card"] > button[data-slot="button"]')
+    const modules = await tarjetas.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')?.replace(/^Abrir /, '')))
     assert.deepEqual(modules, ['Ventas', 'Cuentas por cobrar', 'Compras', 'Bodega', 'Administración INNOVASAL', 'Configuraciones'])
     assert.equal(await menu.getByText('Entrar', { exact: true }).count(), 0, 'Las tarjetas ya no repiten «Entrar»')
     await menu.getByRole('button', { name: 'Abrir Ventas', exact: true }).waitFor()
@@ -260,8 +261,8 @@ try {
     await page.screenshot({ path: resolve(output, `menu-${name}.png`), fullPage: true, animations: 'disabled' })
     await page.getByRole('button', { name: /^Mi cuenta/ }).click()
     await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click()
-    await page.getByRole('heading', { name: 'Iniciar sesión' }).waitFor()
-    assert.equal(new URL(page.url()).pathname, '/login', 'Al cerrar sesión se vuelve al login')
+    await abrir.waitFor()
+    assert.equal(new URL(page.url()).pathname, '/', 'Al cerrar sesión se vuelve a la portada')
     assert.deepEqual(unexpected, [], 'Solicitudes inesperadas')
     assert.deepEqual(errors, [], 'Errores de página')
     assert.ok(calls.includes('/api/auth/captcha') && calls.includes('/api/auth/otp') && calls.includes('/api/auth/password/request-reset'))

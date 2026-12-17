@@ -150,7 +150,7 @@ export function UploadPanel({
           </p>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Button size="sm" onClick={() => fileInput.current?.click()} disabled={isReading}>
+            <Button size="sm" variant={entries.length ? 'secondary' : 'primary'} onClick={() => fileInput.current?.click()} disabled={isReading}>
               <UploadIcon className="h-4 w-4" />
               Seleccionar archivos
             </Button>

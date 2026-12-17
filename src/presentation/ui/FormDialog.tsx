@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from 'react'
 import { DialogShell, type DialogSize } from './DialogShell'
+import type { TonoEstado } from './estados'
 
 /**
  * Diálogo de formulario accesible: foco inicial, trampa de foco, Escape,
@@ -17,6 +18,7 @@ export function FormDialog({
   returnFocusTo = null,
   focusTitle = false,
   footer,
+  tono,
   children,
 }: {
   open: boolean
@@ -30,6 +32,7 @@ export function FormDialog({
   returnFocusTo?: RefObject<HTMLElement | null> | HTMLElement | null
   focusTitle?: boolean
   footer?: ReactNode
+  tono?: TonoEstado
   children: ReactNode
 }) {
   return (
@@ -46,6 +49,7 @@ export function FormDialog({
       returnFocusTo={returnFocusTo}
       focusTitle={focusTitle}
       footer={footer}
+      tono={tono}
     >
       {children}
     </DialogShell>

@@ -6,7 +6,7 @@ public interface IDocumentService
         CrearDocumentoRequest request,
         string usuarioId,
         CancellationToken cancellationToken = default);
-    Task<PagedResult<DocumentoResumenDto>> ListAsync(
+    Task<ListadoDocumentosDto> ListAsync(
         string usuarioId,
         DocumentQuery query,
         CancellationToken cancellationToken = default);

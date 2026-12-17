@@ -7,6 +7,7 @@ import {
 } from '../../infrastructure/http/inventario'
 import { IngresoGuardado } from '../inventario/InventarioPanel'
 import { useClaveOperacion } from '../receivables/finanzasUi'
+import { BarraAcciones } from '../ui/BarraAcciones'
 import { Button } from '../ui/Button'
 import { controlClassName } from '../ui/controls'
 import { Field } from '../ui/Field'
@@ -230,7 +231,7 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
     'aria-describedby': invalido === campo ? 'conciliar-error' : undefined,
   })
   return <FormDialog open focusTitle title={revision.accion === 'corregir' ? 'Corregir conciliación' : 'Revisar ingreso existente'}
-    onClose={cerrar} saving={ocupado} size="lg">
+    onClose={cerrar} saving={ocupado} size="lg" tono="atencion">
     <div className="space-y-4">
       <div className="grid gap-3 rounded-lg bg-surface-soft p-3 text-sm wrap-anywhere sm:grid-cols-2">
         <div><p><strong>Factura de compra</strong></p><p>{respaldo.tipo} · {respaldo.numero}</p>
@@ -295,15 +296,15 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
       {confirmar && <InfoNote tone="warning">{accion === 'conciliar' ? '¿Reconocer este ingreso en la factura? Las existencias seguirán iguales.'
         : accion === 'descartar' ? '¿Descartar la coincidencia con esta factura?' : '¿Guardar esta corrección del vínculo? Las existencias seguirán iguales.'}</InfoNote>}
       {error && <p id="conciliar-error" role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex flex-wrap gap-2">
+      <BarraAcciones fija className="justify-end">
+        <Button variant="secondary" disabled={ocupado} onClick={cerrar}>Cancelar</Button>
         {codigo === 'CONCILIACION_RECEPCIONES_POSTERIORES' && <Button variant="secondary" onClick={verRecepciones}>Ver recepciones</Button>}
         {codigo === 'COMPRA_SALDO_INSUFICIENTE' && <Button variant="secondary" onClick={refrescar}>Revisar saldo</Button>}
+        {confirmar && !incierto && <Button variant="secondary" disabled={ocupado} onClick={() => setConfirmar(false)}>Volver a la revisión</Button>}
         {(!conciliar || verificable) && <Button id="conciliar-confirmar" disabled={ocupado} onClick={() => void revisar()}>
           {ocupado ? 'Guardando…' : incierto ? 'Volver a intentar' : confirmar ? textos[accion] : 'Revisar decisión'}
         </Button>}
-        {confirmar && !incierto && <Button variant="secondary" disabled={ocupado} onClick={() => setConfirmar(false)}>Volver a la revisión</Button>}
-        <Button variant="secondary" disabled={ocupado} onClick={cerrar}>Cancelar</Button>
-      </div>
+      </BarraAcciones>
     </div>
   </FormDialog>
 }

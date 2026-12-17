@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { CircleAlert } from 'lucide-react'
 import { ApiError } from '../../infrastructure/http/client'
 import {
   confirmarCompraManual, previsualizarCompraManual, proveedoresCompra,
@@ -7,6 +8,7 @@ import {
 import type { Proveedor } from '../../infrastructure/http/proveedores'
 import { FlujoProveedor } from '../proveedores/ProveedoresPanel'
 import { useLecturaFinanciera } from '../receivables/finanzasUi'
+import { BarraAcciones } from '../ui/BarraAcciones'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { controlClassName } from '../ui/controls'
@@ -190,6 +192,9 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
     limpiar('lineas-' + i + '-' + k)
   }
 
+  const porCorregir = Object.keys(erroresCampo).filter(k => erroresCampo[k])
+  const botonVolver = <Button variant="secondary" onClick={volver} disabled={ocupado}>Volver al listado</Button>
+
   function editarCaptura() {
     editar.current = true
     setRevision(undefined)
@@ -205,19 +210,23 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
       <InfoNote tone={resultado.repetida ? 'info' : 'success'} role="status">
         {resultado.repetida ? 'Esta compra ya está registrada.' : 'Compra registrada.'}
       </InfoNote>
-      <Button onClick={() => verCompra(resultado.id)}>Ver compra</Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        {botonVolver}
+        <Button onClick={() => verCompra(resultado.id)}>Ver compra</Button>
+      </div>
     </Card> : revision ? <>
       <ResumenManual revision={revision} />
       <InfoNote>La confirmación registra la compra. Las existencias se actualizan al confirmar la recepción física en Bodega.</InfoNote>
       {error && <ErrorState message={error} />}
       {coincidencia?.compra && <CoincidenciaCompra compra={coincidencia.compra} />}
       {coincidencia?.recursoId && <Button variant="secondary" onClick={() => verCompra(coincidencia.recursoId!)}>Ver compra existente</Button>}
-      <div className="flex flex-wrap gap-2">
+      <BarraAcciones fija className="justify-end">
+        {botonVolver}
+        <Button variant="secondary" onClick={editarCaptura} disabled={ocupado || incierto}>Volver a editar</Button>
         {!bloqueado && <Button onClick={() => void confirmar()} disabled={ocupado}>
           {ocupado ? 'Confirmando…' : incierto ? 'Volver a intentar' : 'Confirmar compra'}
         </Button>}
-        <Button variant="secondary" onClick={editarCaptura} disabled={ocupado || incierto}>Volver a editar</Button>
-      </div>
+      </BarraAcciones>
     </> : <form className="space-y-4" noValidate onSubmit={e => void revisar(e)}>
       <fieldset disabled={ocupado} className="space-y-4">
         <Card className="space-y-4 p-4">
@@ -271,9 +280,16 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
       {error && <ErrorState message={error} />}
       {coincidencia?.compra && <CoincidenciaCompra compra={coincidencia.compra} />}
       {coincidencia?.recursoId && <Button variant="secondary" onClick={() => verCompra(coincidencia.recursoId!)}>Ver compra existente</Button>}
-      <Button type="submit" id="manual-revisar" disabled={ocupado}>{ocupado ? 'Revisando…' : 'Revisar compra'}</Button>
+      <BarraAcciones fija className="justify-end">
+        {porCorregir.length > 0 && <div className="mr-auto flex flex-wrap items-center gap-2 text-sm text-danger">
+          <CircleAlert aria-hidden="true" className="size-4" />
+          <p role="status">{porCorregir.length === 1 ? 'Hay 1 dato por corregir.' : `Hay ${porCorregir.length} datos por corregir.`}</p>
+          <Button variant="ghost" size="sm" onClick={() => enfocar(porCorregir[0])}>Ir al primero</Button>
+        </div>}
+        {botonVolver}
+        <Button type="submit" id="manual-revisar" disabled={ocupado}>{ocupado ? 'Revisando…' : 'Revisar compra'}</Button>
+      </BarraAcciones>
     </form>}
-    <Button variant="secondary" onClick={volver} disabled={ocupado}>Volver al listado</Button>
     {altaProveedor && <FlujoProveedor modo="manual" cerrar={() => setAltaProveedor(false)} guardado={(_, __, p) => {
       setProveedor(p); limpiar('proveedorid'); setAltaProveedor(false)
     }} />}

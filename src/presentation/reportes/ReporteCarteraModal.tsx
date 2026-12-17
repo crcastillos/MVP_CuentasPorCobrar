@@ -1,3 +1,5 @@
+import { CollapsibleSection } from '../ui/Layout'
+import { InsigniaCobro } from '../documents/components/InsigniaCobro'
 import { useCallback, useRef, useState } from 'react'
 import { getMonthRange } from '../../application/documents/dateRange'
 import { ApiError } from '../../infrastructure/http/client'
@@ -7,8 +9,7 @@ import {
 } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
 import { ListadoLocal } from '../ui/ListadoRegistros'
-import { CircleCheck, Clock, Search, TriangleAlert } from 'lucide-react'
-import { Badge } from '../shadcn/ui/badge'
+import { Search } from 'lucide-react'
 import { CabeceraResultado, CargandoReporte, Cifra, Exportar, Importes } from './piezas'
 import { formatIsoDateShort as fecha } from '../payments/paymentTermsDisplay'
 import { mensajeError, monto, useLecturaFinanciera } from '../receivables/finanzasUi'
@@ -62,10 +63,13 @@ export function ReporteCarteraModal({ cerrar, pagina = false }: { cerrar: () => 
     <>
       <MarcoReporte pagina={pagina} title="Cuentas por cobrar" subtitle={subtitulo} size="xl" onClose={cerrar} suspended={detalle !== null}>
         <div className="space-y-3">
-          <FiltrosCartera iniciales={filtros} aplicar={(nuevos) => {
-            setFiltros(nuevos)
-            setRevision((actual) => actual + 1)
-          }} />
+          <CollapsibleSection title="Filtros del reporte"
+            summary={`${fecha(filtros.desde)}–${fecha(filtros.hasta)}${filtros.cliente ? ` · ${filtros.cliente}` : ''}`}>
+            <FiltrosCartera iniciales={filtros} aplicar={(nuevos) => {
+              setFiltros(nuevos)
+              setRevision((actual) => actual + 1)
+            }} />
+          </CollapsibleSection>
           <ResultadosCartera key={revision} reporte={reporte} errorConsulta={consulta.error}
             recargar={consulta.recargar} abrirDetalle={abrirDetalle} />
         </div>
@@ -90,7 +94,7 @@ function FiltrosCartera({ iniciales, aplicar }: {
   }
 
   return (
-    <form aria-label="Filtros de cuentas por cobrar" className="grid grid-cols-2 items-end gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-4"
+    <form aria-label="Filtros de cuentas por cobrar" className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4"
       onSubmit={(e) => { e.preventDefault(); aplicar({ ...borrador, cliente: borrador.cliente?.trim() }) }}>
       <Field label="Emisión desde" htmlFor="cartera-desde">
         <DateInput id="cartera-desde" required className={control}
@@ -217,7 +221,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
     return (
       <BotonBase unstyled type="button" aria-haspopup="dialog"
         aria-label={`Ver ${etiqueta} de ${documento.numeroControl} · ${importe}`}
-        className="cursor-pointer whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-link focus-visible:outline-sky"
+        className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-end whitespace-nowrap rounded-sm font-medium text-navy underline decoration-sky/60 underline-offset-2 hover:text-link focus-visible:outline-sky"
         onClick={(evento) => abrirDetalle(tipo, documento, evento.currentTarget)}>{importe}</BotonBase>
     )
   }
@@ -230,10 +234,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
       texto: [d.numeroControl, d.cliente, d.identificacionCliente, d.estadoTexto].join(' '),
       filtro: d.estadoTexto,
       estado: <div className="space-y-1">
-        <Badge variant={d.diasVencido > 0 ? 'destructive' : d.importes.saldo <= 0 ? 'success' : 'info'}>
-          {d.diasVencido > 0 ? <TriangleAlert aria-hidden="true" /> : d.importes.saldo <= 0 ? <CircleCheck aria-hidden="true" /> : <Clock aria-hidden="true" />}
-          {d.estadoTexto}
-        </Badge>
+        <InsigniaCobro tono={d.diasVencido > 0 ? 'vencido' : d.importes.saldo <= 0 ? 'correcto' : 'proceso'} texto={d.estadoTexto} />
         {d.diasVencido > 0 && <p className="text-xs font-semibold text-destructive">{d.diasVencido} días de mora</p>}
         <p className="text-xs text-muted-foreground">{d.condicionTexto}</p>
       </div>,

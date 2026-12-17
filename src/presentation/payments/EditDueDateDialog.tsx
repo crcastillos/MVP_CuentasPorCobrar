@@ -21,6 +21,7 @@ export function EditDueDateDialog({
   open,
   fileName,
   documentLabel,
+  contexto,
   fechaEmision,
   fechaVencimientoActual,
   saving,
@@ -31,6 +32,8 @@ export function EditDueDateDialog({
   open: boolean
   fileName?: string
   documentLabel?: string
+  /** Cliente e importe del documento. */
+  contexto?: string
   fechaEmision: string
   fechaVencimientoActual: string | null
   saving: boolean
@@ -60,7 +63,8 @@ export function EditDueDateDialog({
     <FormDialog
       open={open}
       title="Modificar fecha de vencimiento"
-      subtitle={fileName ?? documentLabel}
+      subtitle={[contexto, fileName ?? documentLabel].filter(Boolean).join(' · ')}
+      tono="atencion"
       saving={saving}
       onClose={onCancel}
       footer={

@@ -6,7 +6,9 @@ import {
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { filtroActivos } from '../ui/listadoOpciones'
 import { Button } from '../ui/Button'
-import { Badge, Card, CardHeader } from '../ui/Card'
+import { CircleCheck, CircleSlash } from 'lucide-react'
+import { Card, CardHeader } from '../ui/Card'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { ChevronLeftIcon, EditIcon, PlusIcon, TrashIcon } from '../ui/Icons'
@@ -53,6 +55,7 @@ export function CatalogosMaestrosPanel({ ocupado, setOcupado }: EstadoGuardado) 
       filas={elementos.map(item => ({
         id: item.codigo, codigo: item.codigo, titulo: item.titulo, datos: item.descripcion,
         texto: [item.codigo, item.titulo, item.descripcion].join(' '),
+        abrir: ocupado ? undefined : () => { setEditando(null); setCatalogo(item) },
         acciones: <>
           <Button size="sm" variant="secondary" disabled={ocupado} aria-label={`Editar encabezado de ${item.titulo}`}
             onClick={() => setEditando(item.codigo)}>Editar</Button>
@@ -197,7 +200,8 @@ function TablaRegistros({ catalogo, registros, departamentos, ocupado, editar, e
         datos: catalogo.territorial ? nombreDepartamento : undefined,
         texto: [registro.codigo, registro.nombre, departamento, nombreDepartamento].join(' '),
         filtro: String(registro.activo),
-        estado: <Badge tone={registro.activo ? 'success' : 'neutral'}>{registro.activo ? 'Activo' : 'Inactivo'}</Badge>,
+        estado: <InsigniaEstado tono={registro.activo ? 'correcto' : 'neutro'} icono={registro.activo ? CircleCheck : CircleSlash}>{registro.activo ? 'Activo' : 'Inactivo'}</InsigniaEstado>,
+        abrir: ocupado ? undefined : () => editar(registro),
         acciones: <>
           <Button size="sm" variant="secondary" icon={EditIcon} disabled={ocupado} onClick={() => editar(registro)}
             aria-label={'Editar registro ' + registro.codigo + (departamento ? ' del departamento ' + departamento : '')}>Editar</Button>
@@ -280,9 +284,9 @@ function RegistroCatalogoForm({ catalogo, departamentos, registro, ocupado, setO
 
 function AccionesFormulario({ ocupado, cancelar, guardar }: { ocupado: boolean; cancelar: () => void; guardar: string }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" size="sm" disabled={ocupado}>{guardar}</Button>
+    <div className="flex flex-wrap justify-end gap-2">
       <Button type="button" size="sm" variant="secondary" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
+      <Button type="submit" size="sm" disabled={ocupado}>{guardar}</Button>
     </div>
   )
 }

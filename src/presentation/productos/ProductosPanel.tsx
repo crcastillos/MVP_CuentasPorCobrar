@@ -3,7 +3,8 @@ import { ApiError } from '../../infrastructure/http/client'
 import { clasificacionesProductos, comprobarCodigoProducto, guardarProducto, listarProductos, type Producto, type TipoControl } from '../../infrastructure/http/productos'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleAlert, Package } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
@@ -37,8 +38,11 @@ export function ProductosPanel() {
         vacio={<EmptyState title="Todavía no hay productos." />}
         filas={lista.data.map(p => ({
           id: p.id, codigo: p.codigo, titulo: p.nombre, texto: `${p.codigo} ${p.nombre} ${p.tipoItemNombre}`, filtro: p.tipoItemCodigo,
-          datos: <>({p.tipoItemCodigo}) {p.tipoItemNombre}{!p.tipoItemActivo && ' · Inactiva'}</>,
-          estado: <Badge tone={p.tipoControlInventario ? 'neutral' : 'warn'}>{p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</Badge>,
+          datos: <span className="flex flex-wrap items-center gap-2">({p.tipoItemCodigo}) {p.tipoItemNombre}
+            {!p.tipoItemActivo && <InsigniaEstado tono="atencion" icono={CircleAlert}>Inactiva</InsigniaEstado>}</span>,
+          estado: <InsigniaEstado tono={p.tipoControlInventario ? 'neutro' : 'atencion'} icono={p.tipoControlInventario ? Package : CircleAlert}>
+            {p.tipoControlInventario ? controles[p.tipoControlInventario] : pendiente}</InsigniaEstado>,
+          abrir: () => { setMensaje(''); setEditor(p) },
           acciones: <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => { setMensaje(''); setEditor(p) }}>Editar producto</Button>,
         }))} />}
     {editor && <ProductoDialog producto={editor === 'nuevo' ? undefined : editor} cerrar={() => setEditor(null)}
@@ -147,9 +151,9 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
       </Field>
       {control === 'KIT' && !incompatible && <p className="text-slate text-sm">Los componentes se seleccionarán al usar el kit.</p>}
       {(error || incompatible) && <p id={id + 'error'} role="alert" className="text-danger text-sm">{error || incompatibilidad}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={guardando || !opciones || Boolean(clasificaciones.error) || (opciones.length === 0 && !conservar)}>Guardar producto</Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" disabled={guardando} onClick={cerrar}>Cancelar</Button>
+        <Button type="submit" disabled={guardando || !opciones || Boolean(clasificaciones.error) || (opciones.length === 0 && !conservar)}>Guardar producto</Button>
       </div>
     </form>
   </FormDialog>

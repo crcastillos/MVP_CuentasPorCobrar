@@ -90,7 +90,8 @@ try {
           default: return route.fulfill({ status: 401, json: {} })
         }
       })
-      await page.goto(base + '/login')
+      // El primer arranque de Vite compila bajo demanda y tarda más que una acción.
+      await page.goto(base + '/login', { timeout: 60000 })
       await page.locator('#login-email').fill('interna@example.test')
       await page.locator('#login-password').fill('Credencial-sintetica')
       await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()

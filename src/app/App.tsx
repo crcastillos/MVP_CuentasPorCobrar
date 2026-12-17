@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChartColumn, FileUp, ListChecks } from 'lucide-react'
 import { useAuth } from '../presentation/auth/AuthContext'
 import { useSessionManager } from '../presentation/auth/useSessionManager'
@@ -20,7 +20,7 @@ import { AceptarInvitacion } from '../presentation/empresas/AceptarInvitacion'
 import { useLecturaFinanciera } from '../presentation/receivables/finanzasUi'
 import { ErrorState, LoadingState } from '../presentation/ui/States'
 
-import '../presentation/layout/ventas.css'
+import '../presentation/layout/modulos.css'
 
 const LandingPage = lazy(() => import('../presentation/landing/LandingPage').then(m => ({ default: m.LandingPage })))
 const LeerDte = lazy(() => import('../presentation/documents/screens/LeerDte').then(m => ({ default: m.LeerDte })))
@@ -42,11 +42,10 @@ const pestanaInicialCobros: PestanaCobros = 'registrados'
 
 export default function App() {
   const { email, booting, notice } = useAuth()
-  // Sin sesión, `/` es la portada. El login se muestra en `/login` y al cerrarse o vencer una sesión.
-  const [huboSesion, setHuboSesion] = useState(false)
-  if (email && !huboSesion) setHuboSesion(true)
+  // Sin sesión, `/` es la portada, también al cerrar sesión. El login se muestra en `/login` y cuando
+  // una sesión vence, para explicar por qué hay que volver a entrar.
   const ruta = window.location.pathname
-  const pideLogin = ruta === '/login' || huboSesion || Boolean(notice)
+  const pideLogin = ruta === '/login' || Boolean(notice)
 
   useEffect(() => {
     if (booting || ruta === '/aceptar-invitacion' || ruta === '/conoce') return
@@ -85,6 +84,7 @@ function AppShell({ email }: { email: string }) {
   }
   const [pestana, setPestana] = useState<PestanaCobros>(pestanaInicialCobros)
   const [profileOpen, setProfileOpen] = useState(false)
+  const botonCuenta = useRef<HTMLElement>(null)
   const { data: acceso, error, recargar } = useLecturaFinanciera(consultarAccesoCuenta)
   const grupo = acceso?.soloRevisionPresupuestos ? undefined : grupoPadre[vista]
   const puedeAbrir = acceso?.soloRevisionPresupuestos ? vista === 'presupuestos' && acceso.presupuestos
@@ -119,7 +119,7 @@ function AppShell({ email }: { email: string }) {
       </a>
       {acceso && !error ? <AppSidebar acceso={acceso} vista={vistaActual} pestana={pestana} onNavigate={navegar} /> : null}
       <SidebarInset className="app-backdrop">
-        <AppHeader email={email} conMenu={Boolean(acceso && !error)} onLogout={() => void logout()} onProfile={() => setProfileOpen(true)} />
+        <AppHeader email={email} conMenu={Boolean(acceso && !error)} onLogout={() => void logout()} onProfile={() => { botonCuenta.current = document.querySelector<HTMLElement>('[data-menu-cuenta]'); setProfileOpen(true) }} />
 
         <main id="contenido-principal" tabIndex={-1} aria-label={tituloVista} className="mx-auto flex w-full max-w-[1760px] flex-1 flex-col outline-hidden">
           {!acceso || error ? (
@@ -135,6 +135,7 @@ function AppShell({ email }: { email: string }) {
               </div>
 
               {vistaActual === 'cobros' ? (
+                <div data-color-modulo="cobros">
                 <Tabs
                   ariaLabel="Cuentas por cobrar"
                   panelId="panel-cobros"
@@ -147,9 +148,10 @@ function AppShell({ email }: { email: string }) {
                     { id: 'reportes', label: <><ChartColumn aria-hidden="true" className="max-sm:hidden" />{titulosPestanaCobros.reportes}</> },
                   ]}
                 />
+                </div>
               ) : null}
 
-              <div id="panel-cobros" data-modulo={vistaActual === 'ventas' || grupoPadre[vistaActual] === 'ventas' ? 'ventas' : undefined} role={vistaActual === 'cobros' ? 'tabpanel' : undefined}
+              <div id="panel-cobros" data-color-modulo={['cobros', 'ventas', 'compras', 'bodega'].find(modulo => modulo === (grupoPadre[vistaActual] ?? vistaActual))} role={vistaActual === 'cobros' ? 'tabpanel' : undefined}
                 aria-labelledby={vistaActual === 'cobros' ? `panel-cobros-${pestana}` : undefined}
                 className="flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
                 {vistaActual === 'ventas' && <MenuVentas enfocar={accesoAnterior} abrirClientes={() => setVista('clientes')}
@@ -189,7 +191,7 @@ function AppShell({ email }: { email: string }) {
         <AppFooter />
       </SidebarInset>
 
-      <ProfileModal open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />
+      <ProfileModal returnFocusTo={botonCuenta} open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />
     </SidebarProvider>
   )
 }

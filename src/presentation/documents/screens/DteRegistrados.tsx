@@ -7,6 +7,8 @@ import {
   updateDueDate,
   type DocumentFilters,
   type DocumentListItem,
+  type EstadoCobroFiltro,
+  type ResumenCartera,
 } from '../../../infrastructure/http/dte'
 import { useGeneratedPdf } from '../hooks/useGeneratedPdf'
 import { DocumentSummary } from '../components/DocumentSummary'
@@ -35,6 +37,7 @@ import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { DetalleSkeleton } from '../components/DetalleSkeleton'
 import { deleteConfirmText } from '../deleteMessages'
+import { formatMoney } from '../../../shared/format'
 import { getMonthRange } from '../../../application/documents/dateRange'
 import { formatIsoDateLong, formatIsoDateShort, PAYMENT_CONDITION_LABELS } from '../../payments/paymentTermsDisplay'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
@@ -45,12 +48,23 @@ import { Input } from '@/presentation/shadcn/ui/input'
 import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
 import { DateInput } from '../../ui/DateInput'
 import { Plegable } from '../../ui/Plegable'
+import { FiltroEstados } from '../../ui/FiltroEstados'
+import { ResumenSaldos } from '../../ui/ResumenSaldos'
+import { Skeleton } from '@/presentation/shadcn/ui/skeleton'
 
 const PdfPreview = lazy(() =>
   import('../components/PdfPreview').then((module) => ({ default: module.PdfPreview })),
 )
 
 const inputClass = controlClassName
+
+const ESTADOS_COBRO: Array<{ valor: '' | EstadoCobroFiltro; texto: string; conteo: keyof ResumenCartera['conteos'] }> = [
+  { valor: '', texto: 'Todos', conteo: 'todos' },
+  { valor: 'VENCIDO', texto: 'Vencidos', conteo: 'vencido' },
+  { valor: 'PENDIENTE', texto: 'Pendientes', conteo: 'pendiente' },
+  { valor: 'PARCIAL', texto: 'Parciales', conteo: 'parcial' },
+  { valor: 'PAGADO', texto: 'Sin saldo', conteo: 'pagado' },
+]
 
 const PASOS = ['Selecciona un DTE', 'Revisa el resumen', 'Visualiza la representación']
 
@@ -93,6 +107,7 @@ export function DteRegistrados() {
 
   const [items, setItems] = useState<DocumentListItem[]>([])
   const [total, setTotal] = useState(0)
+  const [resumen, setResumen] = useState<ResumenCartera | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -206,14 +221,16 @@ export function DteRegistrados() {
       setError(null)
       try {
         const res = await listDocuments(
-          { ...query.filters, page: query.page, pageSize: query.pageSize },
+          { ...query.filters, page: query.page, pageSize: query.pageSize, incluirResumen: true },
           signal,
         )
         if (signal?.aborted) return
         setItems(res.items)
         setTotal(res.total)
+        setResumen(res.resumen ?? null)
       } catch (err) {
         if ((err as Error)?.name === 'AbortError' || signal?.aborted) return
+        setResumen(null)
         setError(err instanceof Error ? err.message : 'No se pudo cargar los documentos.')
       } finally {
         if (!signal?.aborted) setLoading(false)
@@ -419,6 +436,12 @@ export function DteRegistrados() {
     [editTarget, aplicarCondicionGuardada],
   )
 
+  /** Cliente e importe del documento, para las ventanas de condición y vencimiento. */
+  const contextoDe = (id: number) => {
+    const item = items.find((i) => i.id === id)
+    return item && `${item.receptorNombre} · ${formatMoney(item.totalPagar, item.moneda ?? 'USD')}`
+  }
+
   const cardData: DteCardData[] = items.map((item) => ({
     id: item.id,
     tipoDte: item.tipoDte,
@@ -492,6 +515,12 @@ export function DteRegistrados() {
     setDraft((d) => ({ ...d, [campo]: valor }))
   }
 
+  const filtrarPorCobro = (estadoCobro: string) => {
+    const siguiente = { ...draft, estadoCobro }
+    setDraft(siguiente)
+    aplicar(siguiente)
+  }
+
   const quitarFiltro = (campo: keyof DocumentFilters) => {
     const siguiente = { ...query.filters }
     delete siguiente[campo]
@@ -533,6 +562,36 @@ export function DteRegistrados() {
           </div>
         </Plegable>
       </div>
+
+      <div className="space-y-1.5">
+        <FiltroEstados etiqueta="Filtrar por estado de cobro" valor={query.filters.estadoCobro ?? ''} alCambiar={filtrarPorCobro}
+          opciones={ESTADOS_COBRO.map(({ valor, texto, conteo }) => ({ valor, texto, cantidad: resumen?.conteos[conteo] }))} />
+        <p className="text-xs text-slate">
+          Pendientes: sin cobros. Parciales: con cobros y saldo. Los vencidos también cuentan en uno de esos dos.
+        </p>
+      </div>
+
+      {error || (!loading && !resumen) ? null : (
+        <Card className="px-4 py-3 sm:px-5">
+          <section aria-label="Saldo de los DTE filtrados" aria-busy={loading} className={loading && resumen ? 'opacity-60' : ''}>
+            {resumen ? (
+              <ResumenSaldos totales={resumen.totales} vacio="No hay saldo pendiente con estos filtros." />
+            ) : loading ? (
+              <>
+                <span className="sr-only">Calculando saldos…</span>
+                <Skeleton className="h-14 w-full" />
+              </>
+            ) : null}
+            {resumen?.totales.length ? (
+              <p className="mt-1 text-xs text-slate">
+                Ventas que coinciden con los filtros, con emisión{' '}
+                {query.filters.fechaDesde ? `desde ${formatIsoDateShort(query.filters.fechaDesde)}` : 'sin fecha inicial'}
+                {query.filters.fechaHasta ? ` hasta ${formatIsoDateShort(query.filters.fechaHasta)}` : ''}.
+              </p>
+            ) : null}
+          </section>
+        </Card>
+      )}
 
       <Card className="overflow-hidden">
         <SectionHeader
@@ -654,7 +713,7 @@ export function DteRegistrados() {
             <Button variant="secondary" size="sm" onClick={limpiar} className="w-full sm:w-auto">
               Limpiar
             </Button>
-            <Button size="sm" onClick={buscar} className="w-full sm:w-auto">
+            <Button size="sm" variant="secondary" onClick={buscar} className="w-full sm:w-auto">
               Buscar
             </Button>
           </div>
@@ -739,6 +798,13 @@ export function DteRegistrados() {
             <p className="sr-only" role="status">{mostrarEsqueleto ? 'Cargando el DTE…' : ''}</p>
             {mostrarEsqueleto ? <DetalleSkeleton /> : (
             <div className="space-y-4" inert={cargandoDetalle} aria-busy={cargandoDetalle}>
+              {selectedTarget && entry.document ? (
+                <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
+                  tipo={entry.document.identificacion.tipoDte} cliente={entry.document.receptor.nombre}
+                  condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
+                  asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
+              ) : null}
+
               <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
                 ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
                 : undefined} />
@@ -753,13 +819,6 @@ export function DteRegistrados() {
                   busy={termsSaving}
                 />
               ) : null}
-              {selectedTarget && entry.document ? (
-                <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
-                  tipo={entry.document.identificacion.tipoDte}
-                  condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
-                  asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
-              ) : null}
-
               <Card className="px-4 py-2.5 sm:px-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -768,7 +827,7 @@ export function DteRegistrados() {
                       Abre, imprime o descarga el documento en una ventana modal.
                     </p>
                   </div>
-                  <Button size="sm" onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading'}>
+                  <Button size="sm" variant="secondary" onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading'}>
                     {pdf.status === 'loading' ? 'Generando…' : 'Ver representación'}
                   </Button>
                 </div>
@@ -824,12 +883,14 @@ export function DteRegistrados() {
               </div>
             }
           >
-            <PdfPreview
-              variants={{ estandar: pdf.estandar, institucional: pdf.institucional }}
-              fileName={nombreArchivoPdf(document)}
-              title="Vista del documento"
-              subtitle="Documento guardado en tu cuenta"
-            />
+            <div data-sin-color>
+              <PdfPreview
+                variants={{ estandar: pdf.estandar, institucional: pdf.institucional }}
+                fileName={nombreArchivoPdf(document)}
+                title="Vista del documento"
+                subtitle="Documento guardado en tu cuenta"
+              />
+            </div>
           </Suspense>
         ) : null}
       </Modal>
@@ -849,6 +910,7 @@ export function DteRegistrados() {
           open
           mode="assign"
           documentLabel={assignTarget.numeroControl}
+          contexto={contextoDe(assignTarget.id)}
           fechaEmision={assignTarget.fechaEmision}
           saving={termsSaving}
           serverError={termsError}
@@ -862,6 +924,7 @@ export function DteRegistrados() {
           key={editTarget.id}
           open
           documentLabel={editTarget.numeroControl}
+          contexto={contextoDe(editTarget.id)}
           fechaEmision={editTarget.fechaEmision}
           fechaVencimientoActual={editTarget.fechaVencimiento}
           saving={termsSaving}

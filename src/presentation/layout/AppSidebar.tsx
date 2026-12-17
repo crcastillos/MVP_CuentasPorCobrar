@@ -75,7 +75,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                     const conPortada = !item.hijos.some(({ destino }) =>
                       destino.vista === item.destino.vista && destino.pestana === item.destino.pestana)
                     return (
-                      <SidebarMenuItem key={item.id}>
+                      <SidebarMenuItem key={item.id} data-nav-modulo={item.id}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <SidebarMenuButton tooltip={item.titulo} isActive={activo}
@@ -84,7 +84,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                               <span>{item.titulo}</span>
                             </SidebarMenuButton>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
+                          <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60" data-nav-modulo={item.id}>
                             <DropdownMenuLabel>{item.titulo}</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             {conPortada ? (
@@ -106,7 +106,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                     )
                   }
                   return (
-                    <SidebarMenuItem key={item.id}>
+                    <SidebarMenuItem key={item.id} data-nav-modulo={item.id}>
                       {/* Con un hijo activo, el módulo solo se resalta en texto: el relleno marca la página actual. */}
                       <SidebarMenuButton tooltip={item.titulo} isActive={activo && !enHijo}
                         className={enHijo ? 'font-semibold text-foreground [&>svg]:text-sidebar-ring group-data-[collapsible=icon]:bg-sidebar-accent' : undefined}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
 import { Alert, AlertDescription } from '@/presentation/shadcn/ui/alert'
@@ -34,6 +34,15 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  // Al cambiar de paso, el foco va al primer campo por llenar; no al abrir la tarjeta.
+  const tarjeta = useRef<HTMLDivElement>(null)
+  const enfocar = useRef(false)
+  useEffect(() => {
+    if (!enfocar.current) return
+    enfocar.current = false
+    tarjeta.current?.querySelector<HTMLInputElement>('form input:not([readonly])')?.focus()
+  }, [view, sent])
 
   useEffect(() => {
     if (!sent) return
@@ -72,6 +81,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
   }
 
   const changeView = (next: 'login' | 'recovery') => {
+    enfocar.current = true
     setView(next)
     setMethod('password')
     setSent(false)
@@ -100,6 +110,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
     resetFeedback()
     try {
       const res = await requestOtp(email, captcha.challengeId, captcha.answer)
+      enfocar.current = true
       setSent(true)
       setNotice(res.message)
     } catch (err) {
@@ -128,6 +139,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
     resetFeedback()
     try {
       const res = await requestPasswordReset(email, captcha.challengeId, captcha.answer)
+      enfocar.current = true
       setSent(true)
       setNotice(res.message)
     } catch (err) {
@@ -156,7 +168,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
   const entradilla = <p className="login-intro">{intro}</p>
 
   return (
-          <Card className="login-card">
+          <Card ref={tarjeta} className="login-card">
             {view === 'login' && <p className="login-eyebrow">Qué bueno verte</p>}
             {enPanel ? (
               <>
@@ -260,6 +272,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
                   <Button variant="ghost"
                     type="button"
                     onClick={() => {
+                      enfocar.current = true
                       setSent(false)
                       setOtp('')
                       setCaptcha(EMPTY_CAPTCHA)
@@ -267,7 +280,7 @@ export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
                     }}
                     className="login-secondary"
                   >
-                    Reenviar código
+                    Pedir otro código
                   </Button>
                 </form>
               )}

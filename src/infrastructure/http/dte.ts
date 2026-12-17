@@ -23,11 +23,30 @@ export interface DocumentListItem extends PaymentTermsFields {
   createdAt: string
 }
 
+/** Saldo abierto de una moneda y un ambiente; el servidor nunca los mezcla. */
+export interface TotalSaldo {
+  moneda: string
+  ambiente: string
+  documentos: number
+  saldoPendiente: number
+  documentosVencidos: number
+  saldoVencido: number
+}
+
+export type EstadoCobroFiltro = 'PENDIENTE' | 'PARCIAL' | 'VENCIDO' | 'PAGADO'
+
+export interface ResumenCartera {
+  fechaCorte: string
+  totales: TotalSaldo[]
+  conteos: { todos: number; pendiente: number; parcial: number; vencido: number; pagado: number }
+}
+
 export interface DocumentListResponse {
   items: DocumentListItem[]
   total: number
   page: number
   pageSize: number
+  resumen?: ResumenCartera
 }
 
 export interface DocumentFilters {
@@ -39,9 +58,11 @@ export interface DocumentFilters {
   condicionPago?: string
   vencimientoDesde?: string
   vencimientoHasta?: string
+  estadoCobro?: string
 }
 
 export interface DocumentListQuery extends DocumentFilters {
+  incluirResumen?: boolean
   page?: number
   pageSize?: number
   soloVentas?: boolean
@@ -55,6 +76,8 @@ export function listDocuments(query: DocumentListQuery = {}, signal?: AbortSigna
   if (query.codigoGeneracion?.trim()) params.set('codigoGeneracion', query.codigoGeneracion.trim())
   if (query.numeroControl?.trim()) params.set('numeroControl', query.numeroControl.trim())
   if (query.condicionPago) params.set('condicionPago', query.condicionPago)
+  if (query.estadoCobro) params.set('estadoCobro', query.estadoCobro)
+  if (query.incluirResumen) params.set('incluirResumen', 'true')
   if (query.vencimientoDesde) params.set('vencimientoDesde', query.vencimientoDesde)
   if (query.vencimientoHasta) params.set('vencimientoHasta', query.vencimientoHasta)
   if (query.page) params.set('page', String(query.page))

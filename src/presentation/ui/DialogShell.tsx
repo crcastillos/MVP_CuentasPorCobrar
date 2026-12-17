@@ -4,6 +4,8 @@ import { Button } from '@/presentation/shadcn/ui/button'
 import {
   Dialog, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle,
 } from '@/presentation/shadcn/ui/dialog'
+import { claseTono, type TonoEstado } from './estados'
+import './estados.css'
 
 const sizes = {
   xs: 'max-w-[420px]',
@@ -46,6 +48,8 @@ type DialogShellProps = {
   footer?: ReactNode
   bodyClassName?: string
   panelClassName?: string
+  /** Ventana de una acción: franja con el color de su tono. */
+  tono?: TonoEstado
   children: ReactNode
 }
 
@@ -70,6 +74,7 @@ function Panel({
   footer,
   bodyClassName = 'min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5',
   panelClassName = '',
+  tono,
   children,
 }: DialogShellProps) {
   const [anterior] = useState(enfocado)
@@ -91,7 +96,7 @@ function Panel({
             aria-modal="true"
             aria-busy={saving || undefined}
             {...(texto ? {} : { 'aria-describedby': undefined })}
-            className={`${sizes[size]} ${panelClassName} ${permitirDesplegables ? 'relative overflow-visible' : 'overflow-hidden'}`}
+            className={`${sizes[size]} ${panelClassName} ${tono ? `franja-estado ${claseTono[tono]}` : ''} ${permitirDesplegables ? 'relative overflow-visible' : 'overflow-hidden'}`}
             onOpenAutoFocus={evento => {
               if (!focusTitle) return
               evento.preventDefault()

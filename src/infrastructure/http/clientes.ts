@@ -1,5 +1,6 @@
 import { apiFetch } from './client'
 import type { Pagina } from './cobros'
+import type { TotalSaldo } from './dte'
 
 export interface DatosCliente {
   nombre: string | null
@@ -37,6 +38,8 @@ export function listarClientes(buscar: string, activo: string, page: number, pag
 }
 export const guardarCliente = (id: number | undefined, datos: DatosCliente, documentoId?: number) =>
   enviar<Cliente>(id ? `/${id}` : '', id ? 'PUT' : 'POST', { datos, documentoId })
+export const carteraCliente = (id: number, signal: AbortSignal) =>
+  apiFetch<{ fechaCorte: string; totales: TotalSaldo[] }>(`${raiz}/${id}/cartera`, {}, signal)
 export const cambiarEstadoCliente = (id: number, activo: boolean) =>
   enviar<Cliente>(`/${id}/estado`, 'PUT', { activo })
 export const receptorDeVenta = (id: number, signal?: AbortSignal) =>

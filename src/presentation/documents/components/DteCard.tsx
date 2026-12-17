@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Button, IconButton } from '../../ui/Button'
 import { Badge } from '../../ui/Card'
-import { AlertIcon, CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, ResumenGeneralIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
-import { Badge as EstadoBadge } from '../../shadcn/ui/badge'
+import { CashIcon, CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, ResumenGeneralIcon, RetencionesIcon, SaveIcon, SpinnerIcon, TrashIcon } from '../../ui/Icons'
+import { InsigniaCobro } from './InsigniaCobro'
 import { estadoCobro } from './estadoCobro'
 import { formatMoney } from '../../../shared/format'
 import { formatIsoDateShort, paymentTermsSummary } from '../../payments/paymentTermsDisplay'
@@ -106,11 +106,7 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
       {item.fechaEmision && <p className="text-xs text-muted-foreground">Emitido el {formatIsoDateShort(item.fechaEmision)}</p>}
       {item.nota && <p className="text-xs text-destructive">{item.nota}</p>}
     </div>
-    const insignia = estado && <EstadoBadge variant={estado.variante}>
-      {estado.variante === 'success' ? <CheckIcon aria-hidden="true" />
-        : estado.variante === 'info' ? <CashIcon aria-hidden="true" /> : <AlertIcon aria-hidden="true" />}
-      {estado.texto}
-    </EstadoBadge>
+    const insignia = estado && <InsigniaCobro {...estado} />
     const claseSaldo = `whitespace-nowrap tabular-nums ${conSaldo ? 'text-lg font-bold text-foreground' : 'text-sm font-medium text-muted-foreground'}`
     const saldo = item.saldo == null ? <span className="text-sm text-muted-foreground">—</span>
       : onSaldo ? <BotonBase unstyled type="button" aria-haspopup="dialog"

@@ -18,6 +18,9 @@ public sealed class ClientesController(ClientesService servicio, ICurrentUserSer
     public Task<PagedResult<ClienteDto>> Listar(string? buscar, bool? activo, CancellationToken ct, int page = 1, int pageSize = 20)
         => servicio.ListarAsync(buscar, activo, page, pageSize, ct);
 
+    [HttpGet("{id:long}/cartera")]
+    public Task<CarteraClienteDto> Cartera(long id, CancellationToken ct) => servicio.CarteraAsync(id, Usuario, ct);
+
     [HttpGet("ventas/{id:long}")]
     public Task<ClienteVentaDto> Venta(long id, CancellationToken ct) => servicio.VentaAsync(id, Usuario, ct);
 

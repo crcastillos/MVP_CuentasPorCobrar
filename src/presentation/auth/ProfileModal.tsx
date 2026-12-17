@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
 import { Tabs } from '../ui/Tabs'
 import { controlClassName } from '../ui/controls'
 import { OtpInput } from './OtpInput'
+import { InfoNote } from '../ui/Layout'
 import { useAuth } from './AuthContext'
 import { formatCountdown, IDLE_TIMEOUT_MS, nextAccessRefreshDelayMs } from '../../application/session/session'
 import { getMe, type MeResponse } from '../../infrastructure/http/auth'
@@ -34,7 +35,11 @@ const EMPTY_SMTP: SmtpSettingsDto = {
 
 type Tab = 'datos' | 'password' | 'smtp'
 
-export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; onClose: () => void; accesoLegado: boolean }) {
+export function ProfileModal({ open, onClose, accesoLegado, returnFocusTo }: {
+  open: boolean; onClose: () => void; accesoLegado: boolean
+  /** La opción del menú que lo abre desaparece: el foco vuelve a este control. */
+  returnFocusTo?: RefObject<HTMLElement | null>
+}) {
   const { session } = useAuth()
   const [me, setMe] = useState<MeResponse | null>(null)
   const [tab, setTab] = useState<Tab>('datos')
@@ -179,7 +184,7 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
   ]
 
   return (
-    <Modal open={open} title="Mi perfil" subtitle="Gestiona tus datos, contraseña y correo saliente." onClose={onClose}>
+    <Modal open={open} title="Mi perfil" subtitle="Gestiona tus datos, contraseña y correo saliente." onClose={onClose} returnFocusTo={returnFocusTo}>
       <div className="p-4 sm:p-5">
         <Tabs className="mb-4" ariaLabel="Configuración del perfil" panelId="panel-perfil" value={tab}
           onChange={valor => { setTab(valor); setError(null); setNotice(null) }} items={tabs} />
@@ -188,7 +193,7 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
         {tab === 'datos' ? (
           <div className="flex flex-col gap-3">
             <Field label="Correo electrónico" htmlFor="perfil-email">
-              <Input id="perfil-email" className={inputClass} value={me?.email ?? ''} readOnly />
+              <Input id="perfil-email" className={inputClass + ' bg-surface-soft'} value={me?.email ?? ''} readOnly />
             </Field>
             <Field label="Nombre completo" htmlFor="perfil-nombre">
               <Input id="perfil-nombre" className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -208,7 +213,7 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
               </div>
             ) : null}
             <div className="flex justify-end">
-              <Button size="sm" onClick={() => void saveProfile()} disabled={savingProfile}>
+              <Button onClick={() => void saveProfile()} disabled={savingProfile}>
                 {savingProfile ? 'Guardando…' : 'Guardar datos'}
               </Button>
             </div>
@@ -219,11 +224,11 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
           <div className="flex flex-col gap-3">
             {!sentOtp ? (
               <>
-                <p className="text-[12px] leading-relaxed text-slate">
+                <p className="text-sm leading-relaxed text-slate">
                   Para cambiar tu contraseña, te enviaremos un código de 8 dígitos a tu correo.
                 </p>
                 <div className="flex justify-end">
-                  <Button size="sm" onClick={() => void requestPasswordChange()} disabled={busyPassword}>
+                  <Button onClick={() => void requestPasswordChange()} disabled={busyPassword}>
                     {busyPassword ? 'Enviando…' : 'Enviar código'}
                   </Button>
                 </div>
@@ -246,7 +251,6 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                   {seconds <= 0 ? (
                     <Button
                       variant="secondary"
-                      size="sm"
                       onClick={() => void requestPasswordChange()}
                       disabled={busyPassword}
                     >
@@ -266,7 +270,6 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                 <div className="flex justify-end gap-2">
                   <Button
                     variant="secondary"
-                    size="sm"
                     onClick={() => {
                       setSentOtp(false)
                       setSeconds(0)
@@ -277,7 +280,6 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                     Cancelar
                   </Button>
                   <Button
-                    size="sm"
                     onClick={() => void confirmPasswordChange()}
                     disabled={busyPassword || otp.length !== 8 || seconds <= 0}
                   >
@@ -291,10 +293,11 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
 
         {tab === 'smtp' && isAdmin ? (
           <div className="flex flex-col gap-3">
-            <p className="text-[12px] leading-relaxed text-slate">
+            <p className="text-sm leading-relaxed text-slate">
               Servidor SMTP externo usado para enviar los códigos OTP. La contraseña se guarda cifrada.
             </p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold text-navy">Servidor</legend>
               <Field label="Host" htmlFor="perfil-smtp-host">
                 <Input id="perfil-smtp-host" className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
               </Field>
@@ -319,6 +322,13 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                   onChange={(e) => setSmtp({ ...smtp, password: e.target.value })}
                 />
               </Field>
+            </fieldset>
+            <label className="flex items-center gap-2 text-sm text-slate">
+              <CheckboxInput checked={smtp.useSsl} onChange={(e) => setSmtp({ ...smtp, useSsl: e.target.checked })} />
+              Usar TLS/SSL
+            </label>
+            <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold text-navy">Remitente</legend>
               <Field label="Remitente (nombre)" htmlFor="perfil-smtp-remitente-nombre">
                 <Input id="perfil-smtp-remitente-nombre" className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
               </Field>
@@ -330,28 +340,20 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                   onChange={(e) => setSmtp({ ...smtp, fromEmail: e.target.value })}
                 />
               </Field>
-            </div>
-            <label className="flex items-center gap-2 text-[12px] text-slate">
-              <CheckboxInput
-               
-                checked={smtp.useSsl}
-                onChange={(e) => setSmtp({ ...smtp, useSsl: e.target.checked })}
-              />
-              Usar TLS/SSL
-            </label>
+            </fieldset>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => void sendTest()} disabled={busySmtp}>
+              <Button variant="secondary" onClick={() => void sendTest()} disabled={busySmtp}>
                 Probar envío
               </Button>
-              <Button size="sm" onClick={() => void saveSmtp()} disabled={busySmtp}>
+              <Button onClick={() => void saveSmtp()} disabled={busySmtp}>
                 {busySmtp ? 'Guardando…' : 'Guardar SMTP'}
               </Button>
             </div>
           </div>
         ) : null}
 
-        {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
-        {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
+        {error ? <p role="alert" className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
+        {notice ? <div className="mt-3"><InfoNote role="status" tone="success">{notice}</InfoNote></div> : null}
         </div>
       </div>
     </Modal>

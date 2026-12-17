@@ -12,8 +12,10 @@ import {
   AlertIcon, CheckIcon, ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, EyeIcon, MessageIcon, SendIcon,
 } from '../ui/Icons'
 import { VistaPreviaPresupuesto } from './VistaPreviaPresupuesto'
-import { claseEstado, estadosPresupuesto } from './estadosPresupuesto'
-import { fechaCorta, precio, vigencia } from './formato'
+import { estadosPresupuesto, tonoEstado } from './estadosPresupuesto'
+import { fechaCorta, precio, vigencia } from '../ui/formatos'
+import { FichaResumen } from '../ui/FichaResumen'
+import { claseTono, type TonoEstado } from '../ui/estados'
 import { formatMoney } from '../../shared/format'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/shadcn/ui/table'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
@@ -44,11 +46,14 @@ function resultadoAccion(accion: AccionPresupuesto, version: number) {
   }
 }
 
-const claseAccion: Record<AccionPresupuesto, string> = {
-  enviar: 'estado-revision', aprobar: 'estado-aprobado', observar: 'estado-observado',
-  rechazar: 'estado-rechazado', comentar: 'estado-borrador', versionar: 'estado-borrador',
+const tonoAccion: Record<AccionPresupuesto, TonoEstado> = {
+  enviar: 'proceso', aprobar: 'correcto', observar: 'atencion',
+  rechazar: 'error', comentar: 'neutro', versionar: 'neutro',
 }
-const claseEvento = { ...claseAccion, editar: 'estado-borrador' }
+const claseEvento = {
+  ...Object.fromEntries(Object.entries(tonoAccion).map(([accion, tono]) => [accion, claseTono[tono]])) as Record<AccionPresupuesto, string>,
+  editar: claseTono.neutro,
+}
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 
 function iconoAccion(accion: AccionPresupuesto) {
@@ -226,29 +231,15 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       id={datos.id} version={flujo.numeroVersion} origen={vistaPrevia?.id === datos.id ? vistaPrevia.origen : undefined}
       cerrar={() => setVistaPrevia(actual => actual === vistaPrevia ? undefined : actual)} />}
 
-    <Card className={`ficha-estado ${claseEstado[flujo.estado]} p-5 sm:p-6`}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <EstadoPresupuestoBadge estado={flujo.estado} />
-            {plazo.urgente ? <BadgeVencido texto={datos.validoHasta ? `${plazo.texto} · ${fechaCorta(datos.validoHasta)}` : plazo.texto} />
-              : <span className="text-xs tabular-nums text-slate">{plazo.texto}</span>}
-          </div>
-          <h2 className="text-xl font-semibold text-navy [overflow-wrap:anywhere]">{datos.cliente.nombre}</h2>
-        </div>
-        <div className="sm:text-right">
-          <p className="text-xs font-semibold text-slate">{conIva ? 'Total con IVA' : 'Total'}</p>
-          <p className="text-3xl font-extrabold tabular-nums tracking-tight text-navy sm:text-4xl">{formatMoney(datos.total)}</p>
-        </div>
-      </div>
-      <div className="mt-4 rounded-xl bg-(--estado-suave) px-4 py-3 text-sm text-(--estado)">
-        <p className="font-semibold">{paso}</p>
-        {detallePaso && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{detallePaso}</p>}
-        {!actual && <Button size="sm" variant="secondary" className="mt-2" onClick={() => abrirVersion(flujo.actualId)}>
-          Ver versión actual{versionActual && ` · ${versionActual.numeroVersion}`}
-        </Button>}
-      </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" role="group" aria-label="Acciones del presupuesto">
+    <FichaResumen tono={tonoEstado[flujo.estado]} titulo={datos.cliente.nombre}
+      etiquetaCifra={conIva ? 'Total con IVA' : 'Total'} cifra={formatMoney(datos.total)}
+      insignias={<>
+        <EstadoPresupuestoBadge estado={flujo.estado} />
+        {plazo.urgente ? <BadgeVencido texto={datos.validoHasta ? `${plazo.texto} · ${fechaCorta(datos.validoHasta)}` : plazo.texto} />
+          : <span className="text-xs tabular-nums text-slate">{plazo.texto}</span>}
+      </>}
+      etiquetaAcciones="Acciones del presupuesto"
+      acciones={<>
         {principal === 'previa' && <Button size="md" variant="primary" className="col-span-2" disabled={cargando || ocupado}
           onClick={event => verVistaPrevia(event.currentTarget)}>
           <EyeIcon className="h-[18px] w-[18px]" />
@@ -264,8 +255,13 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
           size="md" disabled={ocupado || cargando}
           className={a === principal ? 'order-first col-span-2' : a === 'rechazar' ? 'sm:ml-auto' : a === 'comentar' ? 'col-span-2 sm:col-span-1' : ''}
           onClick={e => pedir(a, e.currentTarget)}>{iconoAccion(a)}{acciones[a]}</Button>)}
-      </div>
-    </Card>
+      </>}>
+      <p className="font-semibold">{paso}</p>
+      {detallePaso && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{detallePaso}</p>}
+      {!actual && <Button size="sm" variant="secondary" className="mt-2" onClick={() => abrirVersion(flujo.actualId)}>
+        Ver versión actual{versionActual && ` · ${versionActual.numeroVersion}`}
+      </Button>}
+    </FichaResumen>
 
     <Card className="p-5 sm:p-6">
       <h2 className="text-base font-semibold text-navy">{productos} {productos === 1 ? 'producto o servicio' : 'productos y servicios'}</h2>
@@ -324,7 +320,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
 
     <DialogShell open={Boolean(solicitud)} title={tituloAccion} size="sm"
       subtitle={`${datos.cliente.nombre} · ${formatMoney(datos.total)}`}
-      panelClassName={solicitud ? `franja-estado ${claseAccion[solicitud.accion]}` : ''}
+      tono={solicitud && tonoAccion[solicitud.accion]}
       saving={ocupado} closeOnBackdrop={false} returnFocusTo={destinoFoco} onClose={cancelar}
       footer={solicitud && <>
         <Button size="md" variant="secondary" disabled={ocupado} onClick={cancelar}>Cancelar</Button>

@@ -4,9 +4,10 @@ import { ApiError } from '../../infrastructure/http/client'
 import { listDocuments, type DocumentListItem } from '../../infrastructure/http/dte'
 import { descargarReporteExcel, obtenerReporteVenta } from '../../infrastructure/http/reportes'
 import { descargarBlob } from '../../infrastructure/pdf/pdfFiles'
-import { BookOpenText, ChartColumn, CircleCheck, Clock, HandCoins, Percent, Receipt, TriangleAlert } from 'lucide-react'
-import { Badge } from '../shadcn/ui/badge'
-import { estadoCobro } from '../documents/components/estadoCobro'
+import { BookOpenText, ChartColumn, HandCoins, Percent, Receipt } from 'lucide-react'
+import { estadoCobro, pasoCobro } from '../documents/components/estadoCobro'
+import { InsigniaCobro } from '../documents/components/InsigniaCobro'
+import { FichaResumen } from '../ui/FichaResumen'
 import { Cifra, CargandoReporte, Exportar, Importes } from './piezas'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { Pagination } from '../documents/components/Pagination'
@@ -208,7 +209,7 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
                 ...(venta.saldoPendiente != null ? [{ etiqueta: 'Saldo', valor: monto(venta.saldoPendiente, moneda), fuerte: true }] : []),
               ]} />
             </>,
-            estado: estado ? <Badge variant={estado.variante}>{estado.texto}</Badge> : undefined,
+            estado: estado ? <InsigniaCobro {...estado} /> : undefined,
             acciones: <Button size="sm" variant="secondary" onClick={() => elegir(venta)}>Ver detalle</Button>,
           }
         })} />
@@ -229,8 +230,7 @@ function VistaReporte({ id }: { id: number }) {
 
   const r = reporte.resumen
   const moneda = r.moneda
-  const variante = r.vencido ? 'destructive' : r.estado === 'LIQUIDADO' ? 'success' : 'info'
-  const IconoEstado = r.vencido ? TriangleAlert : r.estado === 'LIQUIDADO' ? CircleCheck : Clock
+  const paso = pasoCobro({ saldo: r.saldo, condicionPago: r.condicionPago, fechaVencimiento: r.fechaVencimiento, vencido: r.vencido })
 
   async function descargar(formato: 'pdf' | 'xlsx') {
     if (!reporte || descarga) return
@@ -252,29 +252,26 @@ function VistaReporte({ id }: { id: number }) {
 
   return (
     <div className="space-y-4">
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <h3 className="break-words text-lg font-semibold text-foreground">{reporte.cliente}</h3>
-            <p className="break-all text-xs text-muted-foreground">{reporte.numeroControl}</p>
-            <Badge variant={variante}><IconoEstado aria-hidden="true" />{reporte.estado}</Badge>
-          </div>
-          <div className="ml-auto text-right">
-            <p className="text-xs text-muted-foreground">Saldo a la fecha</p>
-            <p className="text-3xl font-bold tabular-nums text-foreground">{monto(r.saldo, moneda)}</p>
-          </div>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-3 text-[13px] sm:grid-cols-4">
-          <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
-          <Dato etiqueta="Condición" valor={reporte.condicion} />
-          <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
-          <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
-          {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
-        </dl>
-        <Exportar descarga={descarga} excel={() => void descargar('xlsx')} pdf={() => void descargar('pdf')} />
-        {error ? <ErrorState message={error} size="sm" /> : null}
-        {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
-      </section>
+      <FichaResumen tono={paso.tono} titulo={reporte.cliente} etiquetaCifra="Saldo a la fecha" cifra={monto(r.saldo, moneda)}
+        insignias={<>
+          <InsigniaCobro tono={paso.tono} texto={reporte.estado} />
+          <span className="break-all text-xs text-slate">{reporte.numeroControl}</span>
+        </>}
+        etiquetaAcciones="Descargas del resumen"
+        acciones={<div className="col-span-2">
+          <Exportar descarga={descarga} excel={() => void descargar('xlsx')} pdf={() => void descargar('pdf')} />
+        </div>}>
+        <p className="font-semibold">{paso.texto}</p>
+      </FichaResumen>
+      {error ? <ErrorState message={error} size="sm" /> : null}
+      {consulta.error ? <ErrorLectura mensaje={consulta.error} reintentar={consulta.recargar} /> : null}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-border bg-card p-4 text-[13px] sm:grid-cols-4">
+        <Dato etiqueta="Emisión" valor={formatIsoDateShort(reporte.fechaEmision)} />
+        <Dato etiqueta="Condición" valor={reporte.condicion} />
+        <Dato etiqueta="Vencimiento" valor={r.fechaVencimiento ? formatIsoDateShort(r.fechaVencimiento) : 'No aplica'} />
+        <Dato etiqueta="Corte" valor={formatIsoDateShort(reporte.fechaCorte)} />
+        {r.retencionFiscal > 0 ? <Dato etiqueta="Retención fiscal" valor={monto(r.retencionFiscal, moneda)} /> : null}
+      </dl>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra etiqueta="Total de la venta" valor={monto(r.totalPagar, moneda)} />
         <Cifra etiqueta="Total abonado" valor={monto(r.totalCobrado, moneda)} />

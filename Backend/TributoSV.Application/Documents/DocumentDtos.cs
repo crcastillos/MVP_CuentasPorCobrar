@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TributoSV.Application.Documents;
 
 public sealed record DocumentoResumenDto(
@@ -71,9 +73,15 @@ public sealed record DocumentQuery(
     DateOnly? VencimientoHasta = null,
     int Page = 1,
     int PageSize = 20,
-    bool SoloVentas = false);
+    bool SoloVentas = false,
+    string? EstadoCobro = null,
+    bool IncluirResumen = false);
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
+
+/// <summary>Página de documentos; el resumen solo viaja cuando se pide.</summary>
+public sealed record ListadoDocumentosDto(IReadOnlyList<DocumentoResumenDto> Items, int Total, int Page, int PageSize,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ResumenCarteraDto? Resumen = null);
 
 /// <summary>Solicitud para saber cuáles códigos de generación ya están almacenados en el servidor.</summary>
 public sealed record VerificarExistenciasRequest(string[]? CodigosGeneracion);

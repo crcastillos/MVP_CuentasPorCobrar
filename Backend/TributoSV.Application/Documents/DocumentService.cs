@@ -90,7 +90,7 @@ public class DocumentService : IDocumentService
         return ToDetalle(documento);
     }
 
-    public async Task<PagedResult<DocumentoResumenDto>> ListAsync(
+    public async Task<ListadoDocumentosDto> ListAsync(
         string usuarioId,
         DocumentQuery q,
         CancellationToken cancellationToken)
@@ -145,7 +145,21 @@ public class DocumentService : IDocumentService
                 d.CondicionPago.FechaVencimiento <= q.VencimientoHasta.Value);
         }
 
+        var estado = SaldosCartera.NormalizarEstado(q.EstadoCobro);
+        if (estado == "")
+            throw Validacion("estadoCobro", "El estado de cobro debe ser PENDIENTE, PARCIAL, VENCIDO o PAGADO.");
+        var corte = SaldosCartera.FechaCorte();
+        var sinEstado = query;
+        if (estado is not null) query = SaldosCartera.Filtrar(query, _db, estado, corte);
+
         var total = await query.CountAsync(cancellationToken);
+        ResumenCarteraDto? resumen = null;
+        if (q.IncluirResumen)
+        {
+            var grupos = await SaldosCartera.AgruparAsync(SaldosCartera.Filas(sinEstado, _db), corte, cancellationToken);
+            var todos = estado is null ? total : await sinEstado.CountAsync(cancellationToken);
+            resumen = new(corte, SaldosCartera.Totales(grupos, estado), SaldosCartera.Contar(grupos, todos));
+        }
         var page = Math.Max(1, q.Page);
         var pageSize = Math.Clamp(q.PageSize, 1, MaxPageSize);
 
@@ -204,7 +218,7 @@ public class DocumentService : IDocumentService
                 x.TipoDte is "01" or "03" ? x.Retenido : null))
             .ToList();
 
-        return new PagedResult<DocumentoResumenDto>(items, total, page, pageSize);
+        return new ListadoDocumentosDto(items, total, page, pageSize, resumen);
     }
 
     public async Task<IReadOnlyList<string>> ExistentesAsync(

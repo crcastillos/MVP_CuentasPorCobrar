@@ -33,7 +33,7 @@ export function PaymentTermsCard({
         description="Dato interno de gestión; el archivo original no cambia."
         action={
           pendiente && onAssign ? (
-            <Button size="sm" onClick={onAssign} disabled={busy}>
+            <Button size="sm" variant="secondary" onClick={onAssign} disabled={busy}>
               Asignar condición
             </Button>
           ) : credito && onEdit ? (

@@ -4,7 +4,8 @@ import {
   type BancoCobro, type CatalogosCobros,
 } from '../../infrastructure/http/cobros'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleCheck, CircleSlash } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { filtroActivos } from '../ui/listadoOpciones'
 import { ErrorState, LoadingState } from '../ui/States'
@@ -182,7 +183,7 @@ function FormasPanel({ datos, ocupado, cambiar }: {
           return {
             id: forma.id, codigo: forma.codigo, titulo: <span className="inline-flex items-center gap-2"><Icono className="size-4 shrink-0" />{forma.nombre}</span>,
             texto: forma.codigo + ' ' + forma.nombre, filtro: String(forma.activo),
-            estado: <Badge tone={forma.activo ? 'success' : 'neutral'}>{forma.activo ? 'Activa' : 'Inactiva'}</Badge>,
+            estado: <InsigniaEstado tono={forma.activo ? 'correcto' : 'neutro'} icono={forma.activo ? CircleCheck : CircleSlash}>{forma.activo ? 'Activa' : 'Inactiva'}</InsigniaEstado>,
             acciones: <Button size="sm" variant="secondary" disabled={ocupado}
               aria-label={(forma.activo ? 'Desactivar ' : 'Activar ') + forma.nombre}
               onClick={() => void cambiar(() => cambiarForma(forma.id, !forma.activo))}>{forma.activo ? 'Desactivar' : 'Activar'}</Button>,
@@ -210,7 +211,8 @@ function BancosPanel({ datos, ocupado, editor, setEditor, guardado, borrar }: {
         id: banco.id, codigo: banco.id, titulo: <span className="inline-flex items-center gap-2"><BankIcon className="size-4 shrink-0" />{banco.nombre}</span>,
         texto: banco.nombre, filtro: String(banco.activo),
         datos: banco.enUso ? 'En uso: no se puede eliminar' : undefined,
-        estado: <Badge tone={banco.activo ? 'success' : 'neutral'}>{banco.activo ? 'Activa' : 'Inactiva'}</Badge>,
+        estado: <InsigniaEstado tono={banco.activo ? 'correcto' : 'neutro'} icono={banco.activo ? CircleCheck : CircleSlash}>{banco.activo ? 'Activa' : 'Inactiva'}</InsigniaEstado>,
+        abrir: () => setEditor({ tipo: 'editar', banco }),
         acciones: <>
           <Button size="sm" variant="secondary" icon={EditIcon} onClick={() => setEditor({ tipo: 'editar', banco })}>Editar institución</Button>
           {!banco.enUso && <Button size="sm" variant="danger" icon={TrashIcon} disabled={ocupado} onClick={() => void borrar(banco)}>Eliminar institución</Button>}
@@ -256,9 +258,9 @@ function FormBanco({ banco, onGuardado, onCancelar }: {
         Activa para nuevos cobros
       </label>
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-      <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={saving}>{banco ? 'Guardar cambios' : 'Guardar institución'}</Button>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" size="sm" variant="secondary" onClick={onCancelar} disabled={saving}>Cancelar</Button>
+        <Button type="submit" size="sm" disabled={saving}>{banco ? 'Guardar cambios' : 'Guardar institución'}</Button>
       </div>
     </form>
   )

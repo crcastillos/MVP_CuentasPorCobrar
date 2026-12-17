@@ -2,12 +2,13 @@ import { useCallback, useId, useState, type FormEvent } from 'react'
 import { detalleCatalogoMaestro, type RegistroCatalogo } from '../../infrastructure/http/catalogosMaestros'
 import { ApiError } from '../../infrastructure/http/client'
 import {
-  distritosDeMunicipio, guardarCliente, revisarClienteVenta, type Cliente, type ClienteVenta, type DatosCliente,
+  distritosDeMunicipio, carteraCliente, guardarCliente, revisarClienteVenta, type Cliente, type ClienteVenta, type DatosCliente,
 } from '../../infrastructure/http/clientes'
 import { Button } from '../ui/Button'
 import { ErrorState, LoadingState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
+import { ResumenSaldos } from '../ui/ResumenSaldos'
 import { Combobox } from '../ui/Combobox'
 import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Input } from '@/presentation/shadcn/ui/input'
@@ -22,6 +23,19 @@ const textoBusqueda = (texto: string) => texto.normalize('NFD').replace(/\p{M}/g
 async function leerCatalogos(signal: AbortSignal) {
   const datos = await Promise.all(codigos.map((codigo) => detalleCatalogoMaestro(codigo, signal)))
   return Object.fromEntries(codigos.map((codigo, indice) => [codigo, datos[indice].registros]))
+}
+
+function CarteraDeCliente({ id }: { id: number }) {
+  const leer = useCallback((signal: AbortSignal) => carteraCliente(id, signal), [id])
+  const consulta = useLecturaFinanciera(leer)
+  return <section aria-labelledby="cartera-cliente" className="mb-4 space-y-2 rounded-lg border border-line bg-surface-soft p-3">
+    <h3 id="cartera-cliente" className="font-semibold text-navy">Saldo del cliente</h3>
+    {consulta.error
+      ? <ErrorState message="No pudimos consultar el saldo de este cliente." onRetry={consulta.recargar} />
+      : consulta.data
+        ? <ResumenSaldos totales={consulta.data.totales} vacio="Este cliente no tiene documentos con saldo pendiente." />
+        : <LoadingState label="Consultando saldo…" size="sm" />}
+  </section>
 }
 
 export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }: {
@@ -129,6 +143,7 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
 
   return <FormDialog open title={cliente ? 'Editar cliente' : venta ? 'Guardar como cliente' : 'Crear cliente'} size="lg"
     onClose={cerrar} saving={ocupado}>
+    {cliente ? <CarteraDeCliente id={cliente.id} /> : null}
     {!consulta.data ? (consulta.error
       ? <ErrorState message={consulta.error} />
       : <LoadingState label="Cargando catálogos…" />) : (
@@ -172,9 +187,9 @@ export function ClienteDialog({ cliente, venta, documentoId, cerrar, guardado }:
           {texto('correo', 'Correo electrónico', 100, false, 'email')}
         </fieldset>
         {error && !campoError ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar cliente'}</Button>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
+          <Button type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar cliente'}</Button>
         </div>
       </form>
     )}
