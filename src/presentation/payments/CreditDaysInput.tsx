@@ -1,7 +1,9 @@
 import { useId, type RefObject } from 'react'
 import { Field } from '../ui/Field'
 import { CalendarIcon } from '../ui/Icons'
+import { controlClassName } from '../ui/controls'
 import { formatIsoDateLong } from './paymentTermsDisplay'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 /** Entrada de días de crédito: solo admite enteros positivos y muestra el vencimiento calculado. */
 export function CreditDaysInput({
@@ -36,7 +38,7 @@ export function CreditDaysInput({
         required
       >
         <div className="relative">
-          <input
+          <Input
             ref={inputRef}
             id={inputId}
             type="text"
@@ -51,7 +53,7 @@ export function CreditDaysInput({
             aria-describedby={describedBy}
             placeholder="Ej. 30"
             onChange={(event) => onChange(event.target.value)}
-            className="h-10 w-full rounded-lg border border-line bg-white px-3 pr-16 text-[13px] text-ink tabular-nums focus:border-navy/40 focus:outline-none disabled:bg-mist disabled:text-slate"
+            className={`${controlClassName} pr-16 tabular-nums`}
           />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate">
             días

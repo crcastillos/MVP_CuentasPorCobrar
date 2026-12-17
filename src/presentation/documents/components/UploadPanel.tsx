@@ -10,6 +10,7 @@ import { type DteCardData } from './DteCard'
 import { FolderIcon, SpinnerIcon, UploadIcon, FileIcon } from '../../ui/Icons'
 import { removeFromListConfirmText } from '../deleteMessages'
 import type { DteFileEntry } from '../../../domain/documents/dte'
+import { Input } from '@/presentation/shadcn/ui/input'
 
 interface UploadPanelProps {
   entries: DteFileEntry[]
@@ -160,7 +161,7 @@ export function UploadPanel({
           </div>
         </div>
 
-        <input
+        <Input
           ref={fileInput}
           type="file"
           accept=".json,application/json"
@@ -172,7 +173,7 @@ export function UploadPanel({
             if (files.length) setPendingFiles(files)
           }}
         />
-        <input
+        <Input
           ref={folderInput}
           type="file"
           multiple
@@ -191,7 +192,7 @@ export function UploadPanel({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-soft px-3 py-2">
             <p className="min-w-0 text-xs text-slate">{notice ?? 'Revisa el detalle de la carga.'}</p>
             {entries.length || discarded.length ? (
-              <Button variant="info" size="sm" onClick={() => setDetailOpen(true)}>
+              <Button variant="secondary" size="sm" onClick={() => setDetailOpen(true)}>
                 <FileIcon className="h-4 w-4" />
                 Detalle de la carga
               </Button>
@@ -257,7 +258,7 @@ export function UploadPanel({
         open={pendingFiles !== null}
         title={`¿Cargar ${pendingFiles?.length ?? 0} ${(pendingFiles?.length ?? 0) === 1 ? 'archivo' : 'archivos'}?`}
         message="Se leerán y validarán los archivos seleccionados. Solo se procesarán los .json."
-        confirmLabel="Cargar"
+        confirmLabel="Cargar JSON"
         cancelLabel="Cancelar"
         onCancel={() => setPendingFiles(null)}
         onConfirm={() => {

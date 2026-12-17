@@ -1,5 +1,6 @@
 import type { PaymentCondition } from '../../domain/payments/paymentTypes'
 import { Badge } from '../ui/Card'
+import { AlertIcon } from '../ui/Icons'
 
 /** Indicador visual reutilizable de la condición de pago registrada. */
 export function PaymentConditionBadge({
@@ -14,13 +15,14 @@ export function PaymentConditionBadge({
   if (condition === null) {
     return (
       <Badge tone="warn" className={className}>
+        <AlertIcon className="size-3.5 shrink-0" />
         Pendiente
       </Badge>
     )
   }
 
   return condition === 'CONTADO' ? (
-    <Badge tone="teal" className={className}>
+    <Badge tone="neutral" className={className}>
       Contado
     </Badge>
   ) : (

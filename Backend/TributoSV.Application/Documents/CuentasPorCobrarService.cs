@@ -44,10 +44,17 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion);
     }
 
-    public async Task<PagedResult<CobroDto>> CobrosAsync(long id, string usuario, int page, int size, CancellationToken ct)
+    public async Task<PagedResult<CobroDto>> CobrosAsync(long id, string usuario, int page, int size, CancellationToken ct, string? buscar = null, string? estado = null)
     {
         await ExigirVentaAsync(id, usuario, ct);
         var query = _db.CobrosDocumentos.AsNoTracking().Where(c => c.DocumentoId == id);
+        if (estado == "vigente") query = query.Where(c => c.AnuladoEn == null);
+        if (estado == "anulado") query = query.Where(c => c.AnuladoEn != null);
+        if (TextoListado(buscar) is { } texto)
+            query = query.Where(c => c.FormaPago.Nombre.ToUpper().Contains(texto)
+                || (c.Referencia ?? "").ToUpper().Contains(texto)
+                || (c.Comentario ?? "").ToUpper().Contains(texto)
+                || (c.InstitucionBancaria != null && c.InstitucionBancaria.Nombre.ToUpper().Contains(texto)));
         var total = await query.CountAsync(ct);
         (page, size) = Pagina(page, size, total);
         var filas = await query.OrderByDescending(c => c.FechaUtc).ThenByDescending(c => c.Id)
@@ -65,17 +72,23 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         return new(items, total, page, size);
     }
 
-    public async Task<PagedResult<AuditoriaFinancieraDto>> HistorialAsync(long id, string usuario, int page, int size, CancellationToken ct)
+    public async Task<PagedResult<AuditoriaFinancieraDto>> HistorialAsync(long id, string usuario, int page, int size, CancellationToken ct, string? buscar = null, string? estado = null)
     {
         if (!await _db.DocumentosDeCartera(usuario).AnyAsync(d => d.Id == id, ct))
             throw new NotFoundException("Documento no encontrado.");
         var query = _db.AuditoriasFinancieras.AsNoTracking().Where(x => x.DocumentoId == id || x.NotaId == id);
+        if (!string.IsNullOrEmpty(estado)) query = query.Where(x => x.Operacion == estado);
+        if (TextoListado(buscar) is { } texto)
+            query = query.Where(x => x.UsuarioId.ToUpper().Contains(texto) || (x.Motivo ?? "").ToUpper().Contains(texto));
         var total = await query.CountAsync(ct);
         (page, size) = Pagina(page, size, total);
         var filas = await query.OrderByDescending(x => x.Id).Skip((page - 1) * size).Take(size).ToListAsync(ct);
         return new(filas.Select(x => new AuditoriaFinancieraDto(x.Revision, x.Operacion, x.UsuarioId,
             x.FechaUtc, x.Motivo, LeerJson(x.AntesJson), LeerJson(x.DespuesJson))).ToList(), total, page, size);
     }
+
+    private static string? TextoListado(string? valor)
+        => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim().ToUpperInvariant();
 
     public async Task<RetencionConsultaDto> RetencionAsync(long id, string usuario, IReadOnlyList<long>? seleccion, CancellationToken ct)
     {

@@ -1,8 +1,6 @@
-import { useId } from 'react'
 import { Button } from './Button'
 import { DeleteIllustration } from './DeleteIllustration'
-import { DialogPortal } from './DialogPortal'
-import { useDialogFocus } from './useDialogFocus'
+import { DialogShell } from './DialogShell'
 
 export function ConfirmDialog({
   open,
@@ -23,59 +21,35 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
-  const id = useId()
-  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose: onCancel, saving: loading })
-
-  if (!open) return null
 
   return (
-    <DialogPortal>
-    <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-navy/45 p-4 backdrop-blur-sm"
-      role="presentation"
-      onMouseDown={() => {
-        if (!loading) onCancel()
-      }}
+    <DialogShell
+      open={open}
+      role="alertdialog"
+      title={title}
+      description={message}
+      hideHeader
+      onClose={onCancel}
+      saving={loading}
+      zIndex={70}
+      size="md"
+      bodyClassName="p-6 sm:p-8"
     >
-      <div
-        ref={dialogRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-message`}
-        tabIndex={-1}
-        className="w-full max-w-[620px] rounded-2xl border border-line bg-surface-page p-6 shadow-2xl sm:p-8"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
-          <div className="min-w-0 flex-1 text-center sm:text-left">
-            <h2 id={`${id}-title`} className="font-display text-[18px] font-semibold leading-snug text-navy">
-              {title}
-            </h2>
-            <p id={`${id}-message`} className="mt-2 text-[12.5px] leading-relaxed text-slate">
-              {message}
-            </p>
-
-            <div className="mt-5 flex items-center justify-center gap-2 sm:justify-start">
-              <Button variant="secondary" onClick={onCancel} disabled={loading}>
-                {cancelLabel}
-              </Button>
-              <Button
-                variant="dangerSolid"
-                onClick={onConfirm}
-                disabled={loading}
-              >
-                {loading ? 'Eliminando…' : confirmLabel}
-              </Button>
-            </div>
-          </div>
-
-          <div className="shrink-0">
-            <DeleteIllustration className="h-[150px] w-[190px]" />
+      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:gap-8">
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <h2 aria-hidden="true" className="text-lg font-semibold leading-snug text-navy">{title}</h2>
+          <p aria-hidden="true" className="mt-2 text-sm leading-relaxed text-slate">{message}</p>
+          <div className="mt-5 flex items-center justify-center gap-2 sm:justify-start">
+            <Button variant="secondary" onClick={onCancel} disabled={loading}>{cancelLabel}</Button>
+            <Button variant="dangerSolid" onClick={onConfirm} disabled={loading}>
+              {loading ? 'Eliminando…' : confirmLabel}
+            </Button>
           </div>
         </div>
+        <div className="shrink-0">
+          <DeleteIllustration className="h-[150px] w-[190px]" />
+        </div>
       </div>
-    </div>
-    </DialogPortal>
+    </DialogShell>
   )
 }

@@ -9,6 +9,33 @@ export const money = (value: number | null | undefined) => {
   return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+const currencyCode = (moneda?: string | null) => String(moneda ?? 'USD').trim().toUpperCase() || 'USD'
+const currencyPrefix = (moneda?: string | null) => {
+  const code = currencyCode(moneda)
+  return code === 'USD' ? '$' : `${code} `
+}
+const groupInteger = (integer: string) => integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
+/**
+ * Representa un importe para lectura sin usar coma flotante cuando el valor
+ * ya llega como cadena decimal. No modifica el dato original.
+ */
+export const formatMoney = (value: number | string | null | undefined, moneda?: string | null) => {
+  const prefix = currencyPrefix(moneda)
+  if (typeof value === 'string') {
+    const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim())
+    if (!match) return `${prefix}${value.trim()}`
+    const [, sign, integer, decimals = ''] = match
+    const cents = BigInt(integer) * 100n + BigInt((decimals + '00').slice(0, 2))
+    const rounded = cents + (decimals.length > 2 && Number(decimals[2]) >= 5 ? 1n : 0n)
+    const digits = rounded.toString().padStart(3, '0')
+    const entero = digits.slice(0, -2).replace(/^0+(?=\d)/, '') || '0'
+    return `${sign}${prefix}${groupInteger(entero)}.${digits.slice(-2)}`
+  }
+  const n = Number(value ?? 0)
+  return `${n < 0 ? '-' : ''}${prefix}${money(Math.abs(n))}`
+}
+
 export const decimals = (value: number | null | undefined, digits = 2) => {
   const n = Number(value ?? 0)
   return n.toLocaleString('en-US', {

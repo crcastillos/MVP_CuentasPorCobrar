@@ -18,8 +18,8 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
         => service.ResumenAsync(id, UsuarioId, ct);
 
     [HttpGet("cobros")]
-    public Task<PagedResult<CobroDto>> Cobros(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
-        => service.CobrosAsync(id, UsuarioId, page, pageSize, ct);
+    public Task<PagedResult<CobroDto>> Cobros(long id, int page = 1, int pageSize = 10, CancellationToken ct = default, string? buscar = null, string? estado = null)
+        => service.CobrosAsync(id, UsuarioId, page, pageSize, ct, buscar, estado);
 
     [HttpPost("cobros")]
     public Task<ResultadoFinancieroDto> CrearCobro(long id, GuardarCobroRequest request, CancellationToken ct)
@@ -50,8 +50,8 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
         => service.CorregirRetencionAsync(id, UsuarioId, request, ct);
 
     [HttpGet("notas-credito")]
-    public Task<PagedResult<NotaCreditoDto>> Notas(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
-        => service.NotasAsync(id, UsuarioId, page, pageSize, ct);
+    public Task<PagedResult<NotaCreditoDto>> Notas(long id, int page = 1, int pageSize = 10, CancellationToken ct = default, string? buscar = null, string? estado = null)
+        => service.NotasAsync(id, UsuarioId, page, pageSize, ct, buscar, estado);
 
     [HttpGet("aplicacion")]
     public Task<NotaCreditoDto> Aplicacion(long id, CancellationToken ct)
@@ -62,6 +62,6 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
         => service.MutarNotaAsync(id, UsuarioId, request, ct);
 
     [HttpGet("auditoria-financiera")]
-    public Task<PagedResult<AuditoriaFinancieraDto>> Historial(long id, int page = 1, int pageSize = 10, CancellationToken ct = default)
-        => service.HistorialAsync(id, UsuarioId, page, pageSize, ct);
+    public Task<PagedResult<AuditoriaFinancieraDto>> Historial(long id, int page = 1, int pageSize = 10, CancellationToken ct = default, string? buscar = null, string? estado = null)
+        => service.HistorialAsync(id, UsuarioId, page, pageSize, ct, buscar, estado);
 }

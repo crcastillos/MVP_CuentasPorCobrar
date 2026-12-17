@@ -72,17 +72,23 @@ public static class DependencyInjection
             options.AddPolicy(RequisitoAccesoCuenta.Legado, options.DefaultPolicy);
             options.AddPolicy(RequisitoAccesoCuenta.Personal, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Personal));
             options.AddPolicy(RequisitoAccesoCuenta.Cartera, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Cartera));
+            options.AddPolicy(RequisitoAccesoCuenta.Presupuestos, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Presupuestos));
             options.AddPolicy(RequisitoAccesoCuenta.Configuraciones,
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Configuraciones));
             options.AddPolicy(RequisitoAccesoCuenta.ConsultarCatalogosMaestros,
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.ConsultarCatalogosMaestros));
             options.AddPolicy(RequisitoAccesoCuenta.Proveedores, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.Compras, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.Productos, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.Bodegas, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
+            options.AddPolicy(RequisitoAccesoCuenta.Inventario, RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.Proveedores));
             options.AddPolicy(RequisitoAccesoCuenta.AdministrarCartera,
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.AdministrarCartera));
             options.AddPolicy(RequisitoAccesoCuenta.AdministracionInnovasal,
                 RequisitoAccesoCuenta.CrearPolitica(AmbitoCuenta.AdministracionInnovasal));
         });
         services.AddScoped<AccesoCuenta>();
+        services.AddScoped<ProvisionRevisorPresupuestos>();
         services.AddScoped<TributoSV.Infrastructure.Proveedores.ProveedoresService>();
         services.AddScoped<IAuthorizationHandler, AutorizarAccesoCuenta>();
         services.AddScoped<EmpresasService>();
@@ -95,7 +101,8 @@ public static class DependencyInjection
         services.AddScoped<ICaptchaService, CaptchaService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ISmtpSettingsService, SmtpSettingsService>();
-        services.AddHostedService<RefreshTokenCleanupService>();
+        if (configuration.GetValue("Inicio:EjecutarMantenimiento", true))
+            services.AddHostedService<RefreshTokenCleanupService>();
 
         return services;
     }

@@ -174,7 +174,7 @@ function iniciarApi() {
 
 async function iniciarUI(usuario) {
   const page = await browser.newPage()
-  await page.goto(web)
+  await page.goto(web + '/login')
   await page.locator('#login-email').fill(usuario.email)
   await page.locator('#login-password').fill(usuario.password)
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
@@ -281,23 +281,26 @@ try {
     await listo(vite, web)
     browser = await chromium.launch({ executablePath: edge, headless: true, args: ['--disable-background-networking'] })
     internaUI = await iniciarUI(interna)
-    await internaUI.getByRole('button', { name: 'Administración INNOVASAL', exact: true }).click()
+    await internaUI.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).click()
     await internaUI.getByRole('heading', { name: 'Empresas', exact: true }).waitFor()
   }
   async function altaValidada(nit, nombre, cuenta, extras = {}) {
     if (!internaUI) return alta(tokenInterno, nit, nombre, cuenta.id, 201, { administradorEmail: cuenta.email, ...extras })
     const juridica = extras.tipoPersona === '2'
     async function seleccionar(etiqueta, codigo) {
-      await internaUI.getByRole('combobox', { name: etiqueta, exact: true }).and(internaUI.locator('.select2-selection')).click()
-      await internaUI.getByRole('searchbox', { name: `Buscar ${etiqueta.toLowerCase()}` }).fill(codigo)
+      await internaUI.getByRole('combobox', { name: etiqueta, exact: true }).click()
+      await internaUI.getByRole('combobox', { name: `Buscar ${etiqueta.toLowerCase()}` }).fill(codigo)
       await internaUI.getByRole('option').filter({ hasText: `(${codigo})` }).click()
     }
-    await internaUI.getByRole('button', { name: 'Nueva empresa' }).click()
+    await internaUI.getByRole('button', { name: 'Registrar empresa' }).click()
     await seleccionar('Tipo de persona', extras.tipoPersona ?? '1')
     if (nit) await internaUI.getByLabel(/^NIT/).fill(nit)
     if (extras.dui) await internaUI.getByLabel(/^DUI/).fill(extras.dui)
     if (extras.nrc) await internaUI.getByLabel(/^NRC/).fill(extras.nrc)
-    if (extras.identificadorFiscal) await internaUI.getByLabel('Identificador fiscal registrado').selectOption(extras.identificadorFiscal)
+    if (extras.identificadorFiscal) {
+      await internaUI.getByLabel('Identificador fiscal registrado').click()
+      await internaUI.locator(`[role="option"][data-valor="${extras.identificadorFiscal}"]`).click()
+    }
     await internaUI.getByLabel(juridica ? 'Razón social' : 'Nombre completo').fill(nombre)
     await seleccionar('Actividad económica', datosFiscales.actividad)
     await seleccionar('Departamento', datosFiscales.departamento)
@@ -379,11 +382,11 @@ try {
   if (!soloApi) {
     const clienteUI = await iniciarUI(empresaA)
     await clienteUI.getByRole('heading', { name: 'Empresa sintética A' }).waitFor()
-    assert.equal(await clienteUI.getByRole('button', { name: 'Administración INNOVASAL' }).count(), 0)
-    assert.equal(await clienteUI.getByRole('button', { name: 'Cuentas por cobrar' }).count(), 0)
+    assert.equal(await clienteUI.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).count(), 0)
+    assert.equal(await clienteUI.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).count(), 0)
     const legadoUI = await iniciarUI(legado)
-    await legadoUI.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).waitFor()
-    assert.equal(await legadoUI.getByRole('button', { name: 'Administración INNOVASAL' }).count(), 0)
+    await legadoUI.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).waitFor()
+    assert.equal(await legadoUI.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).count(), 0)
     console.log('OK alta en la SPA y visibilidad por tipo de cuenta.')
   }
 
@@ -540,11 +543,11 @@ try {
   assert.equal(importada.body.nuevos, 1)
   await solicitar('/api/catalogos/importar', { token: tokenInterno, datos: operaciones.at(-1)[2], estado: 409 })
   if (internaUI) {
-    await internaUI.getByRole('button', { name: 'Volver al menú principal' }).click()
-    assert.equal(await internaUI.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).count(), 0)
-    assert.equal(await internaUI.getByRole('button', { name: 'Clientes', exact: true }).count(), 0)
-    await internaUI.getByRole('button', { name: 'Administración INNOVASAL', exact: true }).waitFor()
-    await internaUI.getByRole('button', { name: 'Configuraciones', exact: true }).click()
+    await internaUI.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('button', { name: 'Inicio', exact: true }).click()
+    assert.equal(await internaUI.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).count(), 0)
+    assert.equal(await internaUI.getByRole('main').getByRole('button', { name: 'Abrir Clientes', exact: true }).count(), 0)
+    await internaUI.getByRole('main').getByRole('button', { name: 'Abrir Administración INNOVASAL', exact: true }).waitFor()
+    await internaUI.getByRole('main').getByRole('button', { name: 'Abrir Configuraciones', exact: true }).click()
     const abrir = nombre => internaUI.getByRole('button', { name: nombre, exact: true }).click()
     const cerrar = () => abrir('Cerrar')
     await abrir('Formas de pago')

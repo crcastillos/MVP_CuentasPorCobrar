@@ -4,12 +4,18 @@ import { consultarCatalogosFiscales, crearEmpresa, listarEmpresas, previsualizar
 import { ApiError } from '../../infrastructure/http/client'
 import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Card } from '../ui/Card'
+import { Badge } from '../ui/Card'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
 import { PageHeader } from '../ui/Layout'
-import { Select2 } from '../ui/Select2'
+import { PlusIcon, SendIcon } from '../ui/Icons'
+import { Combobox } from '../ui/Combobox'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const catalogosObligatorios = {
   tipoPersona: 'Tipo de persona',
@@ -30,6 +36,9 @@ const estadosInvitacion: Record<EstadoInvitacion['estado'], string> = {
   aceptada: 'Invitación aceptada', vencida: 'Invitación vencida', falloEnvio: 'Falló el envío',
   pendiente: 'Invitación pendiente', envioSinConfirmar: 'Envío sin confirmar',
 }
+const tonoInvitacion = {
+  aceptada: 'success', vencida: 'warn', falloEnvio: 'danger', pendiente: 'sky', envioSinConfirmar: 'warn',
+} as const
 
 export function EmpresasPanel() {
   const consulta = useLecturaFinanciera(listarEmpresas)
@@ -55,56 +64,38 @@ export function EmpresasPanel() {
 
   return (
     <>
-      <PageHeader eyebrow="Administración INNOVASAL" title="Empresas"
-        actions={<Button onClick={() => setAlta(true)}>Nueva empresa</Button>} />
-      {mensaje && <p className="mb-3 text-sm text-teal-deep" role="status">{mensaje}</p>}
+      <PageHeader eyebrow="Administración INNOVASAL" title="Empresas" description="Empresas dadas de alta y sus administradores."
+        actions={<Button icon={PlusIcon} onClick={() => setAlta(true)}>Registrar empresa</Button>} />
+      {mensaje && <p className="mb-3 text-sm text-navy" role="status">{mensaje}</p>}
       {error && <ErrorState message={error} />}
       {consulta.error
         ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
-        : <Card>
-          {consulta.data === undefined ? <div className="p-4"><LoadingState label="Cargando empresas…" /></div>
-            : consulta.data.length === 0 ? <div className="p-4"><EmptyState title="Aún no hay empresas registradas." /></div>
-            : <div className="overflow-x-auto">
-              <table aria-label="Empresas registradas" className="w-full text-left text-sm">
-                <thead className="bg-surface-alt text-xs text-slate">
-                  <tr>
-                    <th scope="col" className="px-4 py-3 font-medium">Nombre legal</th>
-                    <th scope="col" className="px-4 py-3 font-medium">NIT</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Fecha de alta</th>
-                    <th scope="col" className="px-4 py-3 font-medium">Administración actual</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line text-ink">
-                  {consulta.data.map((empresa) => (
-                    <tr key={empresa.id}>
-                      <td className="px-4 py-3 font-medium">{empresa.razonSocial}</td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">{empresa.nit ?? '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
-                          timeZone: 'America/El_Salvador',
-                        })}</time>
-                      </td>
-                      <td className="px-4 py-3">
-                        {empresa.administradoresActuales?.length
-                          ? empresa.administradoresActuales.map(correo => <p className="break-all" key={correo}>{correo}</p>)
-                          : <p>Sin administrador asignado</p>}
-                        {empresa.invitacion ? <>
-                          <p>{estadosInvitacion[empresa.invitacion.estado]}</p>
-                          <p className="break-all text-xs text-slate">Destinatario de la invitación: {empresa.invitacion.email}</p>
-                          {empresa.invitacion.estado !== 'aceptada' && (
-                            <Button size="sm" variant="secondary" className="mt-2"
-                              disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
-                              {reenviando === empresa.id ? 'Reenviando…' : 'Reenviar invitación'}
-                            </Button>
-                          )}
-                        </> : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>}
-        </Card>}
+        : consulta.data === undefined ? <LoadingState label="Cargando empresas…" />
+        : <ListadoLocal etiqueta="Empresas registradas" placeholder="NIT, nombre o correo"
+          encabezados={['NIT', 'Nombre legal', 'Alta y administración actual', 'Invitación']}
+          filtro={{ etiqueta: 'Invitación', opciones: Object.entries(estadosInvitacion).map(([valor, texto]) => ({ valor, texto })) }}
+          vacio={<EmptyState title="Aún no hay empresas registradas." />}
+          filas={consulta.data.map(empresa => ({
+            id: empresa.id, codigo: empresa.nit ?? '—', titulo: empresa.razonSocial,
+            texto: [empresa.nit, empresa.razonSocial, ...(empresa.administradoresActuales ?? []), empresa.invitacion?.email].join(' '),
+            filtro: empresa.invitacion?.estado,
+            estado: empresa.invitacion && <Badge tone={tonoInvitacion[empresa.invitacion.estado]}>
+              {estadosInvitacion[empresa.invitacion.estado]}</Badge>,
+            datos: <>
+              <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
+                timeZone: 'America/El_Salvador',
+              })}</time>
+              {empresa.administradoresActuales?.length
+                ? empresa.administradoresActuales.map(correo => <p key={correo}>{correo}</p>)
+                : <p>Sin administrador asignado</p>}
+              {empresa.invitacion && <p className="text-xs text-slate">Destinatario de la invitación: {empresa.invitacion.email}</p>}
+            </>,
+            acciones: empresa.invitacion && empresa.invitacion.estado !== 'aceptada' ? (
+              <Button size="sm" variant="secondary" icon={SendIcon} disabled={reenviando !== undefined} onClick={() => void reenviar(empresa.id)}>
+                {reenviando === empresa.id ? 'Reenviando…' : 'Reenviar invitación'}
+              </Button>
+            ) : undefined,
+          }))} />}
       {alta && <AltaEmpresa cerrar={() => setAlta(false)} guardada={(razonSocial, invitacion) => {
         setAlta(false)
         setMensaje(invitacion ? `Se registró ${razonSocial}. ${estadosInvitacion[invitacion.estado]}.`
@@ -158,7 +149,7 @@ function AltaEmpresa({ cerrar, guardada }: {
 
   function texto(campo: keyof typeof fiscal, label: string, maxLength: number, required = false, type = 'text') {
     return <Field label={label} htmlFor={id + campo} required={required}>
-      <input id={id + campo} className={controlFinanciero} type={type} maxLength={maxLength}
+      <Input id={id + campo} className={controlFinanciero} type={type} maxLength={maxLength}
         required={required} disabled={ocupado} value={fiscal[campo]} onChange={e => cambiar(campo, e.target.value)} />
     </Field>
   }
@@ -168,7 +159,7 @@ function AltaEmpresa({ cerrar, guardada }: {
     const label = catalogosObligatorios[campo]
     const resultados = opciones.map(x => ({ id: x.codigo, text: `(${x.codigo}) ${x.nombre}` }))
     return <Field label={label} htmlFor={id + campo} required>
-      <Select2 id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
+      <Combobox id={id + campo} etiqueta={label} placeholder="Selecciona una opción" requerido
         disabled={ocupado || disabled} valor={resultados.find(x => x.id === fiscal[campo]) ?? null}
         alCambiar={opcion => cambiar(campo, opcion?.id ?? '')}
         buscar={async texto => {
@@ -253,12 +244,12 @@ function AltaEmpresa({ cerrar, guardada }: {
               {natural && texto('dui', 'DUI', 32, !fiscal.nit)}
               {texto('nrc', 'NRC', 32, juridica)}
               <Field label="Identificador fiscal registrado" htmlFor={id + 'identificadorFiscal'}>
-                <select id={id + 'identificadorFiscal'} className={controlFinanciero} disabled={ocupado}
+                <SelectInput id={id + 'identificadorFiscal'} className={controlFinanciero} disabled={ocupado}
                   value={fiscal.identificadorFiscal} onChange={e => cambiar('identificadorFiscal', e.target.value)}>
                   <option value="">Sin confirmar</option>
                   {fiscal.nit.trim() && <option value="NIT">NIT ingresado</option>}
                   {natural && fiscal.dui.trim() && <option value="DUI">DUI ingresado</option>}
-                </select>
+                </SelectInput>
               </Field>
               {selector('actividad', datos.actividades)}
               {texto('nombreComercial', 'Nombre comercial', 500)}
@@ -270,14 +261,14 @@ function AltaEmpresa({ cerrar, guardada }: {
               {selector('distrito', distritos, !fiscal.municipio)}
               <div className="sm:col-span-2">
                 <Field label="Domicilio fiscal" htmlFor={id + 'complemento'} required>
-                  <textarea id={id + 'complemento'} className={controlFinanciero + ' w-full resize-y'} rows={3}
+                  <Textarea id={id + 'complemento'} className={controlFinanciero + ' w-full resize-y'} rows={3}
                     maxLength={500} required disabled={ocupado} value={fiscal.complemento}
                     onChange={e => cambiar('complemento', e.target.value)} />
                 </Field>
               </div>
               {texto('telefono', 'Teléfono', 50, true, 'tel')}
               <Field label="Correo fiscal" htmlFor={id + 'correoFiscal'} required error={errorCorreo} errorId={id + '-errorCorreo'}>
-                <input id={id + 'correoFiscal'} className={controlFinanciero} type="email" maxLength={250} required
+                <Input id={id + 'correoFiscal'} className={controlFinanciero} type="email" maxLength={250} required
                   disabled={ocupado} value={fiscal.correoFiscal} aria-invalid={errorCorreo ? true : undefined}
                   aria-describedby={errorCorreo ? id + '-errorCorreo' : undefined}
                   onChange={e => {
@@ -296,7 +287,7 @@ function AltaEmpresa({ cerrar, guardada }: {
           </>}
         <Field label="Correo del administrador" htmlFor={id + '-correo'} required
           error={errorAdministrador} errorId={id + '-errorAdministrador'}>
-          <input id={id + '-correo'} type="email" className={controlFinanciero}
+          <Input id={id + '-correo'} type="email" className={controlFinanciero}
             maxLength={256} required disabled={ocupado} value={correo}
             aria-invalid={errorAdministrador ? true : undefined}
             aria-describedby={errorAdministrador ? id + '-errorAdministrador' : undefined}
@@ -308,7 +299,7 @@ function AltaEmpresa({ cerrar, guardada }: {
             }} />
         </Field>
         {administrador && <label className="flex items-start gap-2 rounded-lg border border-line bg-surface-alt p-3 text-sm text-ink">
-          <input type="checkbox" className="mt-1" autoFocus required checked={confirmado} disabled={ocupado}
+          <CheckboxInput className="mt-1" autoFocus required checked={confirmado} disabled={ocupado}
             onChange={(evento) => setConfirmado(evento.target.checked)} />
           <span className="min-w-0 break-words">
             {administrador.id === null

@@ -2,9 +2,11 @@ import type { ReactNode } from 'react'
 import type { DteFileEntry } from '../../../domain/documents/dte'
 import { Badge, Card } from '../../ui/Card'
 import { getTemplate } from '../../../application/documents/registry'
-import { formatDate, formatNit, money } from '../../../shared/format'
+import { formatDate, formatNit } from '../../../shared/format'
+import { Money } from '../../ui/Money'
 import { nombreCondicionOperacion, TIPO_DTE_LABELS } from '../../../infrastructure/catalogs/dteLabels'
 import { AlertIcon, ShieldIcon } from '../../ui/Icons'
+import { Plegable } from '../../ui/Plegable'
 
 export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry; accionReceptor?: ReactNode }) {
   const document = entry.document
@@ -20,7 +22,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge tone="navy">DTE-{identificacion.tipoDte}</Badge>
             <Badge tone="sky">Ver. {identificacion.version}</Badge>
-            {template ? <Badge tone="teal">{template.layout}</Badge> : <Badge tone="danger">Sin plantilla</Badge>}
+            {template ? <Badge tone="neutral">{template.layout}</Badge> : <Badge tone="danger">Sin plantilla</Badge>}
             <Badge tone="neutral">Ambiente {identificacion.ambiente}</Badge>
           </div>
           <h2 className="mt-1.5 font-display text-[16px] font-semibold leading-tight tracking-[-0.015em] text-navy">
@@ -31,7 +33,9 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
 
         <div className="text-right">
           <p className="text-xs font-medium uppercase tracking-[0.09em] text-slate">Total a pagar</p>
-          <p className="font-display text-[20px] font-semibold leading-tight text-navy">${money(resumen.totalPagar)}</p>
+          <p className="font-display text-[20px] font-semibold leading-tight text-navy">
+            <Money value={resumen.totalPagar} />
+          </p>
           <p className="text-xs text-slate" title="Condición declarada en el JSON original del DTE">
             Condición declarada: {nombreCondicionOperacion(resumen.condicionOperacion) ?? '—'}
           </p>
@@ -64,8 +68,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
         </div>
       </dl>
 
-      <details className="mx-4 mb-3 rounded-lg border border-line bg-surface-alt px-3 py-2 sm:mx-5">
-        <summary className="cursor-pointer text-xs font-medium text-link">Ver datos completos</summary>
+      <Plegable titulo="Ver datos completos" className="mx-4 mb-3 rounded-lg border border-line bg-surface-alt px-3 py-2 sm:mx-5" tituloClassName="text-xs font-medium text-link">
         <dl className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-xs font-medium uppercase tracking-[0.08em] text-slate">Código de generación</dt>
@@ -76,7 +79,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
             <dd className="break-all font-mono text-xs text-ink">{identificacion.numeroControl}</dd>
           </div>
         </dl>
-      </details>
+      </Plegable>
 
       {entry.warnings.length ? (
         <div className="mx-4 mb-4 flex gap-2 rounded-lg border border-warn/20 bg-warn-soft px-3 py-2 text-xs leading-relaxed text-warn sm:mx-5">

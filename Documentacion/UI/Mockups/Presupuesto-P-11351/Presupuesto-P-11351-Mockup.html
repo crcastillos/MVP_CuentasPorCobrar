@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="es-SV">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presupuesto P-11351 · INNOVASAL</title>
+  <meta name="description" content="Mockup ejecutivo del presupuesto P-11351 para CORPORACION NOBLE S.A. de C.V.">
+  <style>
+    @font-face {
+      font-family: "InterMockup";
+      src: url("./assets/inter-latin-wght-normal.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #0B2241;
+      --slate: #475569;
+      --muted: #64748B;
+      --line: #DCE4EC;
+      --line-soft: #EDF2F6;
+      --line-strong: #CBD5E1;
+      --white: #FFFFFF;
+      --page-width: 8.5in;
+      --page-height: 11in;
+      --pad-x: 0.78in;
+      --pad-top: 0.42in;
+      --pad-bottom: 0.55in;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #E8ECF0;
+      color: var(--ink);
+      font-family: "InterMockup", "Inter", "Segoe UI", sans-serif;
+      font-optical-sizing: auto;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      color-scheme: light;
+    }
+
+    .stage {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 36px 24px;
+    }
+
+    .sheet {
+      display: flex;
+      flex-direction: column;
+      width: var(--page-width);
+      height: var(--page-height);
+      padding: var(--pad-top) var(--pad-x) var(--pad-bottom);
+      overflow: hidden;
+      background: var(--white);
+      box-shadow:
+        0 24px 60px -34px rgb(11 34 65 / 0.35),
+        0 2px 8px rgb(11 34 65 / 0.06);
+    }
+
+    .doc-header {
+      display: flex;
+      flex: 0 0 auto;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line-strong);
+    }
+
+    .doc-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+    }
+
+    .doc-meta {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 10.5px;
+      line-height: 1.4;
+    }
+
+    .doc-reference {
+      color: var(--ink);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .doc-meta-separator {
+      color: var(--line-strong);
+    }
+
+    .doc-date {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .logo {
+      display: block;
+      width: 148px;
+      height: auto;
+      margin-top: 0;
+    }
+
+    .client {
+      flex: 0 0 auto;
+      margin-top: 12px;
+    }
+
+    .client-list {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      column-gap: 16px;
+      row-gap: 4px;
+      align-items: baseline;
+      margin: 0;
+    }
+
+    .client-list dt {
+      margin: 0;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1.45;
+      white-space: nowrap;
+    }
+
+    .client-list dd {
+      min-width: 0;
+      margin: 0;
+      color: var(--slate);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .client-list dd.client-name {
+      margin-top: 0;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.008em;
+    }
+
+    .client-list a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .contact-separator {
+      margin: 0 6px;
+      color: var(--line-strong);
+    }
+
+    .items {
+      flex: 0 0 auto;
+      width: 100%;
+      margin-top: 16px;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .items caption {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    .items .col-qty {
+      width: 76px;
+    }
+
+    .items .col-unit {
+      width: 124px;
+    }
+
+    .items .col-amount {
+      width: 102px;
+    }
+
+    .items thead th {
+      padding: 8px 12px;
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.3;
+      text-align: left;
+    }
+
+    .items thead th.num {
+      text-align: right;
+    }
+
+    .items tbody th,
+    .items tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line-soft);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .items tbody th {
+      font-weight: 400;
+    }
+
+    .items th:first-child,
+    .items td:first-child {
+      padding-left: 0;
+    }
+
+    .items th:last-child,
+    .items td:last-child {
+      padding-right: 0;
+    }
+
+    .item-title {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .item-code {
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+
+    .item-separator {
+      margin: 0 4px;
+      color: var(--line-strong);
+      font-weight: 400;
+    }
+
+    .item-name {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .item-comment {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .num {
+      color: var(--slate);
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .items tbody td.num {
+      text-align: right;
+    }
+
+    .items tbody td.amount {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .totals {
+      flex: 0 0 auto;
+      width: 252px;
+      margin-top: 18px;
+      margin-left: auto;
+    }
+
+    .totals-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 4px 0;
+      color: var(--slate);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .totals-row .value {
+      color: var(--ink);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .grand-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 20px;
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--ink);
+    }
+
+    .grand-total .label {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .grand-total .value {
+      color: var(--ink);
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .comments {
+      flex: 0 0 auto;
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .comments-title {
+      margin: 0;
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .comments p {
+      margin: 8px 0 0;
+      color: var(--slate);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .doc-footer {
+      display: flex;
+      flex: 0 0 auto;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .doc-footer .reference {
+      color: var(--slate);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .page-number {
+      font-variant-numeric: tabular-nums;
+    }
+
+    @media screen and (max-width: 900px) {
+      .stage {
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding: 16px 8px;
+      }
+    }
+
+    @media print {
+      @page {
+        size: Letter portrait;
+        margin: 0;
+      }
+
+      html,
+      body {
+        background: #FFFFFF;
+      }
+
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      .stage {
+        display: block;
+        min-height: 0;
+        padding: 0;
+        background: #FFFFFF;
+      }
+
+      .sheet {
+        margin: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <article class="sheet" aria-labelledby="documento-titulo">
+      <header class="doc-header">
+        <div>
+          <h1 class="doc-title" id="documento-titulo">Presupuesto</h1>
+          <div class="doc-meta">
+            <span class="doc-reference">P-11351</span>
+            <span class="doc-meta-separator" aria-hidden="true">·</span>
+            <time class="doc-date" datetime="2026-12-14">14/12/2026</time>
+          </div>
+        </div>
+        <img class="logo" src="./assets/logo-innovasal.png" alt="INNOVASAL">
+      </header>
+
+      <section class="client" aria-label="Datos del cliente">
+        <dl class="client-list">
+          <dt>Cliente</dt>
+          <dd class="client-name">CORPORACION NOBLE S.A. de C.V.</dd>
+          <dt>Domicilio</dt>
+          <dd>31 Av. Sur #632 Col. Flor Blanca., SAN SALVADOR, SAN SALVADOR CENTRO, El Salvador</dd>
+          <dt>Contacto</dt>
+          <dd>
+            <a href="mailto:comprasdte@corporacionnoble.com">comprasdte@corporacionnoble.com</a>
+            <span class="contact-separator" aria-hidden="true">·</span>
+            25007100
+          </dd>
+        </dl>
+      </section>
+
+      <table class="items">
+        <caption>Detalle del presupuesto P-11351</caption>
+        <colgroup>
+          <col>
+          <col class="col-qty">
+          <col class="col-unit">
+          <col class="col-amount">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Descripción</th>
+            <th scope="col" class="num">Cantidad</th>
+            <th scope="col" class="num">Unitario sin IVA</th>
+            <th scope="col" class="num">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">
+              <p class="item-title">
+                <span class="item-code">SERV-Servicio</span>
+                <span class="item-separator" aria-hidden="true">·</span>
+                <span class="item-name">Servicio</span>
+              </p>
+              <p class="item-comment">Reparación equipo Alicia</p>
+            </th>
+            <td class="num">1</td>
+            <td class="num">$80.00</td>
+            <td class="num amount">$80.00</td>
+          </tr>
+          <tr>
+            <th scope="row">
+              <p class="item-title">
+                <span class="item-code">SERV-Servicio-preventivo</span>
+                <span class="item-separator" aria-hidden="true">·</span>
+                <span class="item-name">Servicio</span>
+              </p>
+              <p class="item-comment">mantenimiento preventivo</p>
+            </th>
+            <td class="num">1</td>
+            <td class="num">$40.00</td>
+            <td class="num amount">$40.00</td>
+          </tr>
+          <tr>
+            <th scope="row">
+              <p class="item-title">
+                <span class="item-code">SODIMM-DDR4</span>
+                <span class="item-separator" aria-hidden="true">·</span>
+                <span class="item-name">Módulo 8GB</span>
+              </p>
+              <p class="item-comment">Módulo de memoria RAM</p>
+            </th>
+            <td class="num">1</td>
+            <td class="num">$144.43</td>
+            <td class="num amount">$144.43</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <section class="totals" aria-label="Resumen de importes">
+        <div class="totals-row">
+          <span>Subtotal</span>
+          <span class="value">$264.43</span>
+        </div>
+        <div class="totals-row">
+          <span>IVA</span>
+          <span class="value">$34.38</span>
+        </div>
+        <div class="grand-total">
+          <span class="label">Total</span>
+          <span class="value">$298.81</span>
+        </div>
+      </section>
+
+      <section class="comments" aria-labelledby="comentarios-titulo">
+        <h2 class="comments-title" id="comentarios-titulo">Comentarios generales</h2>
+        <p>Garantía de hardware: 12 meses por defectos de fabricación.</p>
+        <p>Trabajo en sitio no requiere retiro.</p>
+      </section>
+
+      <footer class="doc-footer">
+        <span><span class="reference">P-11351</span></span>
+        <span class="page-number">Página 1 de 1</span>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>

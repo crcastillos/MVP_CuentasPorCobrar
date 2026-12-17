@@ -14,17 +14,26 @@ import {
   ZoomOutIcon,
 } from '../../ui/Icons'
 import type { PdfVariant } from '../hooks/useGeneratedPdf'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
 export type PdfPreviewVariant = 'estandar' | 'institucional'
 
-interface PdfPreviewProps {
-  variants: Record<PdfPreviewVariant, PdfVariant>
-  fileName: string
+type PdfPreviewProps = {
   title: string
   subtitle: string
-}
+  /** Oculta la identidad del documento cuando el contenedor ya la muestra en su cabecera. */
+  mostrarInfo?: boolean
+} & ({
+  variants: Record<PdfPreviewVariant, PdfVariant>
+  fileName: string
+} | {
+  archivo: PdfVariant
+  ocupado: boolean
+  bloqueoExportacion?: string
+  ejecutar: (accion: 'imprimir' | 'descargar' | 'abrir') => void
+})
 
 const MIN_ZOOM = 0.6
 const MAX_ZOOM = 2.4
@@ -35,9 +44,12 @@ const DISEÑOS: Array<{ id: PdfPreviewVariant; label: string }> = [
   { id: 'estandar', label: 'Estándar' },
 ]
 
-export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewProps) {
+export function PdfPreview(props: PdfPreviewProps) {
+  const { title, subtitle, mostrarInfo = true } = props
   const [vista, setVista] = useState<PdfPreviewVariant>('institucional')
-  const activo = variants[vista]
+  const unico = 'archivo' in props
+  const activo = unico ? props.archivo : props.variants[vista]
+  const exportacionDeshabilitada = unico && (props.ocupado || Boolean(props.bloqueoExportacion))
 
   const [documento, setDocumento] = useState<pdfjs.PDFDocumentProxy | null>(null)
   const [pageCount, setPageCount] = useState(0)
@@ -141,17 +153,16 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
     setZoom((current) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((current + delta) * 100) / 100)))
   }, [])
 
-  const descargar = useCallback((id: PdfPreviewVariant) => {
-    const nombre = id === 'institucional' ? fileName.replace(/\.pdf$/i, '-institucional.pdf') : fileName
-    descargarBlob(variants[id].blob, nombre)
-  }, [variants, fileName])
-
-  const imprimir = useCallback(() => imprimirBlob(activo.blob), [activo.blob])
+  function descargar(id: PdfPreviewVariant) {
+    if (unico) return
+    const nombre = id === 'institucional' ? props.fileName.replace(/\.pdf$/i, '-institucional.pdf') : props.fileName
+    descargarBlob(props.variants[id].blob, nombre)
+  }
 
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
+        {mostrarInfo && <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy/5 text-navy">
             <FileIcon className="h-4.5 w-4.5" />
           </span>
@@ -159,12 +170,12 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
             <p className="truncate font-display text-[13px] font-semibold text-navy">{title}</p>
             <p className="truncate text-xs text-slate">{subtitle}</p>
           </div>
-        </div>
+        </div>}
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
+          {!unico && <div className="flex items-center gap-0.5 rounded-lg border border-line-strong bg-white p-0.5" role="group" aria-label="Diseño del PDF">
             {DISEÑOS.map((diseno) => (
-              <button
+              <BotonBase unstyled
                 key={diseno.id}
                 type="button"
                 aria-pressed={vista === diseno.id}
@@ -174,9 +185,9 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
                 }`}
               >
                 {diseno.label}
-              </button>
+              </BotonBase>
             ))}
-          </div>
+          </div>}
 
           <div className="flex items-center rounded-lg border border-line-strong bg-white">
             <IconButton
@@ -205,16 +216,27 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
               <ZoomOutIcon className="h-4 w-4" />
             </IconButton>
             <span className="min-w-11 text-center font-mono text-xs text-slate">{zoomLabel}</span>
-            <IconButton label="Ampliar" onClick={() => cambiarZoom(STEP)} disabled={zoom >= MAX_ZOOM} className="h-8">
+            <IconButton label="Ampliar" onClick={() => cambiarZoom(STEP)} disabled={zoom >= MAX_ZOOM}
+              className={unico ? 'h-8 min-w-max gap-1.5 px-2 sm:min-w-0 sm:px-0' : 'h-8'}>
               <ZoomInIcon className="h-4 w-4" />
+              {unico && <span className="text-xs sm:hidden">Ampliar</span>}
             </IconButton>
           </div>
 
-          <Button variant="secondary" size="sm" onClick={imprimir} className="h-8">
+          <Button variant="secondary" size="sm" className="h-8" aria-label="Imprimir"
+            disabled={exportacionDeshabilitada}
+            onClick={() => unico ? props.ejecutar('imprimir') : void imprimirBlob(activo.blob)}>
             <PrintIcon className="h-4 w-4" />
-            <span className="hidden sm:inline">Imprimir</span>
+            <span className={unico ? undefined : 'hidden sm:inline'}>Imprimir</span>
           </Button>
-          <Button
+          {unico ? <>
+            <Button size="sm" className="h-8" disabled={exportacionDeshabilitada} onClick={() => props.ejecutar('descargar')}>
+              <DownloadIcon className="h-4 w-4" /> Descargar PDF
+            </Button>
+            <Button size="sm" variant="ghost" className="h-8" disabled={exportacionDeshabilitada} onClick={() => props.ejecutar('abrir')}>
+              Abrir PDF para imprimir
+            </Button>
+          </> : <><Button
             variant="secondary"
             size="sm"
             onClick={() => descargar('estandar')}
@@ -234,7 +256,9 @@ export function PdfPreview({ variants, fileName, title, subtitle }: PdfPreviewPr
           >
             <DownloadIcon className="h-4 w-4" />
             <span className="hidden md:inline">Institucional</span>
-          </Button>
+          </Button></>}
+          {unico && props.bloqueoExportacion &&
+            <p className="basis-full text-xs text-slate" role="status">{props.bloqueoExportacion}</p>}
         </div>
       </div>
 

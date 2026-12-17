@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TributoSV.Api.Proveedores;
 using TributoSV.Application.Catalogos;
 using TributoSV.Application.Common.Interfaces;
@@ -41,6 +42,10 @@ public sealed class ProveedoresController(ProveedoresService servicio, AccesoCue
     [HttpGet("catalogos")]
     public Task<CatalogosFichaFiscal> Catalogos([FromServices] CatalogosMaestrosService catalogos, CancellationToken ct)
         => catalogos.FichaFiscalAsync(ct);
+
+    [HttpGet("paises")]
+    public async Task<IActionResult> Paises(CancellationToken ct) =>
+        Ok(await servicio.PaisesExtranjeros().OrderBy(x => x.Nombre).Select(x => new { x.Codigo, x.Nombre }).ToListAsync(ct));
 
     [HttpPost]
     public async Task<ActionResult<ProveedorDto>> Crear(AltaProveedorRequest request, CancellationToken ct)

@@ -1,43 +1,143 @@
 @import 'tailwindcss';
 
+/*
+ * Paleta A «Azul tinta y turquesa» (modo claro) como variables semánticas de shadcn/ui.
+ * Contrastes verificados con WCAG 2.2 en el mockup aprobado. Los tokens --color-* de
+ * @theme más abajo se conservan como alias para migrar por etapas.
+ */
+:root {
+  --radius: 0.75rem; /* referencia de shadcn; no redefine rounded-* de Tailwind */
+  --background: #f6f8fb;
+  --foreground: #0f1b2d;
+  --card: #ffffff;
+  --card-foreground: #0f1b2d;
+  --popover: #ffffff;
+  --popover-foreground: #0f1b2d;
+  --primary: #1a4d91;
+  --primary-hover: #123c75;
+  --primary-foreground: #ffffff;
+  --secondary: #edf1f6;
+  --secondary-foreground: #0b2241;
+  --muted: #edf1f6;
+  --muted-foreground: #435069;
+  --accent: #e3f5f6;
+  --accent-foreground: #095f68;
+  --accent-brand: #0b7c86;
+  --brand-ink: #0b2241;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fde7e4;
+  --border: #d8dfea;
+  --input: #7f8ba0;
+  --ring: #0b7c86;
+  --success: #146c43;
+  --success-foreground: #ffffff;
+  --success-soft: #e4f5ec;
+  --warning: #7a4e00;
+  --warning-soft: #fff3d6;
+  --warning-icon: #b26a00;
+  --info: #1e58b8;
+  --info-soft: #e5eefc;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #435069;
+  --sidebar-primary: #1a4d91;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3f5f6;
+  --sidebar-accent-foreground: #095f68;
+  --sidebar-border: #d8dfea;
+  --sidebar-ring: #0b7c86;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-brand: var(--accent-brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-icon: var(--warning-icon);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
 @theme {
   --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-display: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy: #0f2f63;
-  --color-navy-deep: #0a2247;
-  --color-navy-soft: #1e4a8c;
-  --color-sky: #0b84c7;
-  --color-link: #086a9e;
-  --color-sky-soft: #e6f2fb;
-  --color-teal: #0a7c6c;
-  --color-teal-deep: #0a7c6c;
-  --color-sky-deep: #085d8e;
-  --color-teal-soft: #e6f7f2;
-  --color-mint: #2bc48a;
-  --color-ink: #0b1b33;
-  --color-slate: #5b6b80;
-  --color-slate-soft: #8fa0b5;
-  --color-help: #5b6b80;
-  --color-mist: #f1f5fa;
-  --color-surface-soft: #f8fbff;
-  --color-surface-muted: #f4f7fb;
-  --color-surface-alt: #fbfdff;
-  --color-surface-input: #f5f8fc;
-  --color-surface-page: #f7f9fc;
-  --color-teal-line: #c8ece2;
-  --color-sky-line: #cfe6f6;
-  --color-warn-line: #fbe4b8;
-  --color-warn-deep: #755100;
+  /* Paleta INNOVASAL Finanzas · referencia Stitch */
+  --color-navy: #0b2241;
+  --color-navy-deep: #000b20;
+  --color-navy-soft: #334768;
+  --color-sky: #4b5f81;
+  --color-link: #006970;
+  --color-sky-soft: #d6e3ff;
+  --color-teal: #0b7c86;
+  --color-teal-deep: #095f68;
+  --color-sky-deep: #334768;
+  --color-teal-soft: #e3f5f6;
+  --color-ink: #0f172a;
+  --color-slate: #435069;
+  --color-slate-soft: #566379;
+  --color-help: #435069;
+  --color-mist: #f6f8fb;
+  --color-surface-soft: #edf1f6;
+  --color-surface-muted: #eceef0;
+  --color-surface-alt: #f6f8fb;
+  --color-surface-input: #edf1f6;
+  --color-surface-page: #f6f8fb;
+  --color-teal-line: #b9e0e3;
+  --color-sky-line: #b3c7ef;
+  --color-warn-line: #f5d9a8;
+  --color-warn-deep: #7a4e00;
   --color-warn-soft-strong: #fff1cf;
-  --color-danger-line: #fbd9d5;
-  --color-line: #e2eaf4;
-  --color-line-strong: #cfdcec;
+  --color-danger-line: #f2b8b5;
+  --color-line: #d8dfea;
+  --color-line-strong: #7f8ba0;
   --color-danger: #b42318;
-  --color-danger-soft: #fef3f2;
+  --color-danger-soft: #ffdad6;
+  --color-success: #146c43;
+  --color-success-soft: #e4f5ec;
+  --color-success-line: #abd9bd;
   --color-warn: #b54708;
-  --color-warn-soft: #fffaeb;
+  --color-warn-soft: #fff3d6;
+
+  /* Menú principal · paleta de la landing */
+  --color-menu-tinta: #0b1020;
+  --color-menu-gris: #464e68;
+  --color-menu-niebla: #eceff9;
+  --color-menu-azul: #0b2fa6;
+  --color-menu-azul-hondo: #082385;
+  --color-menu-filete: #d9dee8;
+  --color-menu-lima: #c8f031;
 }
 
 @layer base {
@@ -55,18 +155,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-sky);
+    outline: 2px solid var(--color-teal);
     outline-offset: 2px;
   }
 }
 
 @utility app-backdrop {
-  background-image:
-    radial-gradient(circle at 1px 1px, rgb(15 47 99 / 0.06) 1px, transparent 0),
-    linear-gradient(180deg, #f7fafd 0%, var(--color-mist) 55%);
-  background-size:
-    22px 22px,
-    100% 100%;
+  background-color: var(--color-mist);
 }
 
 @utility scrollbar-thin {
@@ -74,74 +169,15 @@
   scrollbar-color: var(--color-line-strong) transparent;
 }
 
-/* SweetAlert2 — avisos de sesión alineados con la identidad visual */
-.session-swal-popup {
-  font-family: var(--font-sans);
-  border-radius: 1rem;
-}
+/* Animaciones mínimas para Sheet y menús (sin tw-animate-css); respetan prefers-reduced-motion. */
+@keyframes sheet-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes sheet-out-left { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
 
-.session-swal-title {
-  font-family: var(--font-display);
-  color: var(--color-navy);
-}
-
-.session-swal-confirm {
-  background-color: var(--color-navy) !important;
-  border-radius: 0.6rem !important;
-  font-weight: 500;
-}
-
-.session-swal-confirm:focus {
-  box-shadow: 0 0 0 3px rgb(11 132 199 / 0.35) !important;
-}
-
-.session-swal-deny {
-  background: transparent !important;
-  color: var(--color-danger) !important;
-  border: 1px solid #fbd9d5 !important;
-  border-radius: 0.6rem !important;
-}
-
-.swal-session-text {
-  color: var(--color-ink);
-  font-size: 0.9rem;
-}
-
-.swal-session-hint {
-  color: var(--color-slate);
-  font-size: 0.8rem;
-  margin-top: 0.4rem;
-}
-.swal2-popup.finanzas-alerta {
-  grid-template-columns: minmax(0, 1fr) auto;
-  text-align: left;
-}
-
-.finanzas-alerta .finanzas-alerta-titulo,
-.finanzas-alerta .finanzas-alerta-texto {
-  grid-column: 1;
-  text-align: left;
-}
-
-.finanzas-alerta .finanzas-alerta-titulo { grid-row: 1; }
-.finanzas-alerta .finanzas-alerta-texto { grid-row: 2; }
-.finanzas-alerta .finanzas-alerta-icono {
-  grid-area: 1 / 2 / 3;
-  align-self: center;
-  margin: 0.75rem 1rem;
-  font-size: 0.7rem;
-}
-
-.finanzas-alerta .swal2-actions,
-.finanzas-alerta .swal2-textarea,
-.finanzas-alerta .swal2-input-label,
-.finanzas-alerta .swal2-validation-message {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 420px) {
-  .finanzas-alerta .finanzas-alerta-icono {
-    margin-inline: 0.5rem;
-    font-size: 0.54rem;
-  }
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot='sheet-content'][data-state='open'] { animation: sheet-in-left 0.25s ease-out; }
+  [data-slot='sheet-content'][data-state='closed'] { animation: sheet-out-left 0.2s ease-in; }
+  [data-slot='sheet-overlay'][data-state='open'] { animation: overlay-in 0.2s ease-out; }
+  [data-slot='sheet-overlay'][data-state='closed'] { animation: overlay-out 0.2s ease-in; }
 }

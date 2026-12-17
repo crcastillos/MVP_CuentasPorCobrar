@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import { obtenerReporteVenta } from '../../infrastructure/http/reportes'
 import { monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { ErrorState, LoadingState } from '../ui/States'
+import { ErrorState } from '../ui/States'
+import { CargandoReporte } from './piezas'
 import { FormDialog } from '../ui/FormDialog'
 import { ListaAbonos } from './ListaAbonos'
 
@@ -26,11 +27,11 @@ export function DetalleAbonosModal({ documentoId, numeroControl, cliente, cerrar
         ) : datos ? (
           <>
             <ListaAbonos cobros={datos.cobros.filter((cobro) => !cobro.anulado)} moneda={datos.resumen.moneda} />
-            <p className="flex flex-wrap justify-between gap-2 rounded-lg bg-mist px-3 py-2 text-sm font-semibold text-navy">
-              <span>Total abonado</span><span className="tabular-nums">{monto(datos.resumen.totalCobrado, datos.resumen.moneda)}</span>
+            <p className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-primary/40 bg-info-soft px-4 py-3 text-sm font-semibold text-foreground">
+              <span>Total abonado</span><span className="text-2xl font-bold tabular-nums">{monto(datos.resumen.totalCobrado, datos.resumen.moneda)}</span>
             </p>
           </>
-        ) : <LoadingState label="Consultando abonos…" />}
+        ) : <CargandoReporte label="Consultando abonos…" />}
       </div>
     </FormDialog>
   )

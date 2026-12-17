@@ -547,22 +547,22 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
   const credito = semilla.creados.find((item) => item.condicion === 'CREDITO') ?? semilla.creados[0]
   const contado = semilla.creados.find((item) => item.condicion === 'CONTADO') ?? semilla.creados[0]
 
-  await page.goto(frontend.href, { waitUntil: 'domcontentloaded' })
+  await page.goto(new URL('/login', frontend).href, { waitUntil: 'domcontentloaded' })
   await page.locator('#login-email').waitFor({ timeout: 20000 })
   await capturar('login')
 
   await page.getByRole('button', { name: 'Código (OTP)', exact: true }).click()
   await page.waitForTimeout(400)
   await capturar('login-otp')
-  await page.getByRole('button', { name: 'Contraseña', exact: true }).click()
+  await page.getByRole('tab', { name: 'Contraseña', exact: true }).click()
 
   await page.locator('#login-email').fill(credenciales.email)
   await page.locator('#login-password').fill(credenciales.password)
   await page.locator('button[type=submit]').click()
-  await page.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).waitFor({ timeout: 20000 })
+  await page.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).waitFor({ timeout: 20000 })
 
   // Verificación de teclado del menú de cuenta: flecha abajo abre y enfoca, Escape cierra y devuelve el foco.
-  await page.locator('header button[aria-expanded]').focus()
+  await page.getByRole('button', { name: /^Mi cuenta:/ }).focus()
   await page.keyboard.press('ArrowDown')
   await page.waitForTimeout(250)
   const menuFoco = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? null)
@@ -576,7 +576,7 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
 
   await capturar('menu')
 
-  await page.getByRole('button', { name: 'Cuentas por cobrar', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Abrir Cuentas por cobrar', exact: true }).click()
   await page.getByRole('heading', { name: 'Leer DTE' }).waitFor({ timeout: 20000 })
   await capturar('leer-vacio')
 
@@ -631,7 +631,7 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
   })
   await capturar('registrados-ficha')
 
-  await page.getByRole('button', { name: 'Reportes', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reportes', exact: true }).click()
   await page.getByRole('heading', { name: 'Reportes' }).waitFor({ timeout: 20000 })
   await capturar('reportes-hub')
 
@@ -655,17 +655,17 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
     await dialogo.waitFor({ state: 'hidden' })
   })
 
-  await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('button', { name: 'Inicio', exact: true }).click()
   const configuracion = await page.context().browser().newPage({
     viewport: page.viewportSize(), timezoneId: 'America/El_Salvador',
     ...(viewportNombre === 'movil' ? { isMobile: true, hasTouch: true } : {}),
   })
   try {
-    await configuracion.goto(frontend.href)
+    await configuracion.goto(new URL('/login', frontend).href)
     await configuracion.locator('#login-email').fill(semilla.configuracion.email)
     await configuracion.locator('#login-password').fill(semilla.configuracion.password)
     await configuracion.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
-    await configuracion.getByRole('button', { name: 'Configuraciones', exact: true }).click()
+    await configuracion.getByRole('main').getByRole('button', { name: 'Abrir Configuraciones', exact: true }).click()
     await configuracion.getByRole('heading', { name: 'Configuraciones' }).waitFor()
     await capturar('configuraciones', configuracion)
     await intentar('formas de pago', async () => {
@@ -676,15 +676,15 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
   } finally {
     await configuracion.close()
   }
-  await page.getByRole('button', { name: 'Clientes', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Abrir Clientes', exact: true }).click()
   await page.getByRole('heading', { name: 'Clientes' }).waitFor({ timeout: 20000 })
   await page.waitForTimeout(900)
   await capturar('clientes')
 
-  await page.getByRole('button', { name: 'Volver al menú principal', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Ruta de navegación' }).getByRole('button', { name: 'Inicio', exact: true }).click()
   await intentar('mi perfil', async () => {
-    await page.locator('header button[aria-expanded]').click()
-    await page.getByRole('button', { name: 'Mi perfil', exact: true }).click()
+    await page.getByRole('button', { name: /^Mi cuenta:/ }).click()
+    await page.getByRole('menuitem', { name: 'Mi perfil', exact: true }).click()
     const dialogo = page.getByRole('dialog', { name: 'Mi perfil' })
     await dialogo.waitFor({ timeout: 20000 })
     await page.waitForTimeout(900)
@@ -693,7 +693,7 @@ async function recorrer(page, capturar, semilla, viewportNombre) {
       texto: document.activeElement?.textContent?.trim() ?? null,
     }))
     await capturar('perfil')
-    await dialogo.getByRole('button', { name: 'Contraseña', exact: true }).click()
+    await dialogo.getByRole('tab', { name: 'Contraseña', exact: true }).click()
     await page.waitForTimeout(500)
     await capturar('perfil-password')
     const pestanaSmtp = dialogo.getByRole('button', { name: 'SMTP', exact: true })

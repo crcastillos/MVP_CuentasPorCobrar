@@ -140,7 +140,13 @@ export interface GuardarCobro {
 
 const raiz = (id: number) => `/api/dte/${id}`
 const rutaCatalogos = '/api/catalogos/cobros'
-const pagina = (page: number, pageSize: number) => `?page=${page}&pageSize=${pageSize}`
+type FiltroFinanciero = { buscar: string; estado: string }
+const pagina = (page: number, pageSize: number, filtro?: FiltroFinanciero) => {
+  const parametros = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (filtro?.buscar.trim()) parametros.set('buscar', filtro.buscar.trim())
+  if (filtro?.estado) parametros.set('estado', filtro.estado)
+  return '?' + parametros
+}
 
 function enviar<T>(path: string, method: string, data?: unknown, signal?: AbortSignal) {
   return apiFetch<T>(path, { method, body: data === undefined ? undefined : JSON.stringify(data) }, signal)
@@ -148,12 +154,12 @@ function enviar<T>(path: string, method: string, data?: unknown, signal?: AbortS
 
 export const resumenFinanciero = (id: number, signal?: AbortSignal) =>
   apiFetch<ResumenFinanciero>(`${raiz(id)}/cobros/resumen`, {}, signal)
-export const listarCobros = (id: number, page: number, size: number, signal?: AbortSignal) =>
-  apiFetch<Pagina<Cobro>>(`${raiz(id)}/cobros${pagina(page, size)}`, {}, signal)
-export const listarNotas = (id: number, page: number, size: number, signal?: AbortSignal) =>
-  apiFetch<Pagina<NotaCredito>>(`${raiz(id)}/notas-credito${pagina(page, size)}`, {}, signal)
-export const listarAuditoria = (id: number, page: number, size: number, signal?: AbortSignal) =>
-  apiFetch<Pagina<Auditoria>>(`${raiz(id)}/auditoria-financiera${pagina(page, size)}`, {}, signal)
+export const listarCobros = (id: number, page: number, size: number, signal?: AbortSignal, filtro?: FiltroFinanciero) =>
+  apiFetch<Pagina<Cobro>>(`${raiz(id)}/cobros${pagina(page, size, filtro)}`, {}, signal)
+export const listarNotas = (id: number, page: number, size: number, signal?: AbortSignal, filtro?: FiltroFinanciero) =>
+  apiFetch<Pagina<NotaCredito>>(`${raiz(id)}/notas-credito${pagina(page, size, filtro)}`, {}, signal)
+export const listarAuditoria = (id: number, page: number, size: number, signal?: AbortSignal, filtro?: FiltroFinanciero) =>
+  apiFetch<Pagina<Auditoria>>(`${raiz(id)}/auditoria-financiera${pagina(page, size, filtro)}`, {}, signal)
 export const notaCredito = (id: number, signal?: AbortSignal) =>
   apiFetch<NotaCredito>(`${raiz(id)}/aplicacion`, {}, signal)
 export const retencionDocumento = (id: number, signal?: AbortSignal) =>

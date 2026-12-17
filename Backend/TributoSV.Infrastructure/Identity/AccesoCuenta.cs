@@ -8,9 +8,11 @@ namespace TributoSV.Infrastructure.Identity;
 
 public sealed record PerfilEmpresa(long Id, string? Nit, string RazonSocial);
 
-public sealed record AccesoCuentaDto(bool AdministracionInnovasal, bool Legado, PerfilEmpresa? Empresa, bool CarteraEmpresa)
+public sealed record AccesoCuentaDto(bool AdministracionInnovasal, bool Legado, PerfilEmpresa? Empresa, bool CarteraEmpresa,
+    bool SoloRevisionPresupuestos, bool PuedeRevisarPresupuestos)
 {
     public bool Configuraciones => AdministracionInnovasal;
+    public bool Presupuestos => Empresa is not null && (CarteraEmpresa || PuedeRevisarPresupuestos);
 }
 
 public sealed class AccesoCuenta(AppDbContext db, ICurrentUserService usuario)
@@ -29,6 +31,10 @@ public sealed class AccesoCuenta(AppDbContext db, ICurrentUserService usuario)
             {
                 user.AdministracionEmpresasInnovasal,
                 user.ReservadaParaEmpresa,
+                user.EmailConfirmed,
+                SoloRevision = db.PertenenciasEmpresa.Any(p => p.UsuarioId == user.Id && p.SoloRevisionPresupuestos),
+                RevisorHabilitado = db.PertenenciasEmpresa.Any(p => p.UsuarioId == user.Id && p.SoloRevisionPresupuestos
+                    && p.PuedeDecidirPresupuestos && p.Empresa.CarteraHabilitada),
                 CarteraEmpresa = db.PertenenciasEmpresa.Any(pertenencia =>
                     pertenencia.UsuarioId == user.Id && pertenencia.Empresa.CarteraHabilitada),
                 Empresa = db.PertenenciasEmpresa.Where(pertenencia => pertenencia.UsuarioId == user.Id)
@@ -42,7 +48,8 @@ public sealed class AccesoCuenta(AppDbContext db, ICurrentUserService usuario)
         return new AccesoCuentaDto(
             cuenta.Empresa is null && !cuenta.ReservadaParaEmpresa && cuenta.AdministracionEmpresasInnovasal == true,
             cuenta.Empresa is null && !cuenta.ReservadaParaEmpresa && cuenta.AdministracionEmpresasInnovasal is null,
-            cuenta.Empresa, cuenta.CarteraEmpresa);
+            cuenta.Empresa, cuenta.CarteraEmpresa && !cuenta.SoloRevision, cuenta.SoloRevision,
+            cuenta.EmailConfirmed && cuenta.RevisorHabilitado);
     }
 }
 
@@ -56,6 +63,7 @@ public enum AmbitoCuenta
     Configuraciones,
     ConsultarCatalogosMaestros,
     Proveedores,
+    Presupuestos,
 }
 
 public sealed record RequisitoAccesoCuenta(AmbitoCuenta Ambito) : IAuthorizationRequirement
@@ -68,6 +76,11 @@ public sealed record RequisitoAccesoCuenta(AmbitoCuenta Ambito) : IAuthorization
     public const string Configuraciones = "AdministrarConfiguraciones";
     public const string ConsultarCatalogosMaestros = "ConsultarCatalogosMaestros";
     public const string Proveedores = "ProveedoresEmpresa";
+    public const string Compras = "ComprasEmpresa";
+    public const string Productos = "ProductosEmpresa";
+    public const string Bodegas = "BodegasEmpresa";
+    public const string Inventario = "InventarioEmpresa";
+    public const string Presupuestos = "PresupuestosEmpresa";
 
     public static AuthorizationPolicy CrearPolitica(AmbitoCuenta ambito)
         => new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
@@ -82,6 +95,8 @@ public sealed class AutorizarAccesoCuenta(AccesoCuenta cuentas, AppDbContext db)
         var ct = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
         var acceso = await cuentas.ConsultarAsync(ct);
         if (acceso is null) return;
+        if (acceso.SoloRevisionPresupuestos && requirement.Ambito is not (AmbitoCuenta.Personal or AmbitoCuenta.Presupuestos))
+            return;
 
         var autorizado = requirement.Ambito switch
         {
@@ -93,6 +108,7 @@ public sealed class AutorizarAccesoCuenta(AccesoCuenta cuentas, AppDbContext db)
             AmbitoCuenta.Configuraciones => acceso.Configuraciones,
             AmbitoCuenta.ConsultarCatalogosMaestros => acceso.Configuraciones || acceso.Legado || acceso.CarteraEmpresa,
             AmbitoCuenta.Proveedores => acceso.Empresa is not null,
+            AmbitoCuenta.Presupuestos => acceso.Presupuestos,
             _ => false,
         };
         if (!autorizado) return;

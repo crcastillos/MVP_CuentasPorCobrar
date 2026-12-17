@@ -8,7 +8,7 @@ namespace TributoSV.Application.Documents;
 
 public sealed partial class CuentasPorCobrarService
 {
-    public async Task<PagedResult<NotaCreditoDto>> NotasAsync(long id, string usuario, int page, int size, CancellationToken ct)
+    public async Task<PagedResult<NotaCreditoDto>> NotasAsync(long id, string usuario, int page, int size, CancellationToken ct, string? buscar = null, string? estado = null)
     {
         var ccf = await _db.DocumentosDeCartera(usuario).AsNoTracking()
             .Where(d => d.Id == id && d.TipoDte == "03")
@@ -18,6 +18,14 @@ public sealed partial class CuentasPorCobrarService
         var query = _db.DocumentosDeCartera(usuario).AsNoTracking().Where(d => d.TipoDte == "05"
             && d.Relacionados.Any(r => r.TipoDocumento == "03" && r.TipoGeneracion == 2
                 && r.NumeroDocumento.ToUpper() == codigo));
+        if (TextoListado(buscar) is { } texto)
+            query = query.Where(d => d.NumeroControl.ToUpper().Contains(texto) || d.CodigoGeneracion.ToUpper().Contains(texto));
+        if (estado == "PENDIENTE") query = query.Where(d => !_db.AplicacionesNotasCredito
+            .Any(a => a.NotaId == d.Id && a.DocumentoId == id));
+        if (estado == "APLICADA") query = query.Where(d => _db.AplicacionesNotasCredito
+            .Any(a => a.NotaId == d.Id && a.DocumentoId == id && a.RetiradaEn == null));
+        if (estado == "RETIRADA") query = query.Where(d => _db.AplicacionesNotasCredito
+            .Any(a => a.NotaId == d.Id && a.DocumentoId == id && a.RetiradaEn != null));
         var total = await query.CountAsync(ct);
         (page, size) = Pagina(page, size, total);
         var filas = await query.OrderByDescending(d => d.FechaEmision).ThenByDescending(d => d.Id)

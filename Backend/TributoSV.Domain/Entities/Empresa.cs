@@ -32,6 +32,8 @@ public sealed class Empresa
 // En este hito, la pertenencia representa al administrador de la empresa.
 public sealed class PertenenciaEmpresa
 {
+    public bool SoloRevisionPresupuestos { get; set; }
+    public bool PuedeDecidirPresupuestos { get; set; }
     public required string UsuarioId { get; set; }
     public Empresa Empresa { get; set; } = null!;
     public long EmpresaId { get; set; }

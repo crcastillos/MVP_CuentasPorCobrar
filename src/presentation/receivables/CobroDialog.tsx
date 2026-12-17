@@ -13,6 +13,10 @@ import {
   centavos, confirmarCambio, controlFinanciero, esConflicto, importeSeleccionado, mensajeError,
   monto, seleccionVacia, useClaveOperacion, useLecturaFinanciera,
 } from './finanzasUi'
+import { SelectInput } from '../ui/SelectInput'
+import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { DateTimeInput } from '../ui/DateTimeInput'
 
 function fechaInicial(cobro?: Cobro) {
   const ahora = new Date()
@@ -136,7 +140,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
     <FormDialog open title={cobro ? 'Editar cobro' : 'Registrar cobro'} size="lg" onClose={cerrar} saving={saving} footer={
       <>
         <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
-        <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar y confirmar</Button>
+        <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar cobro</Button>
       </>
     }>
       <form id="form-cobro" className="space-y-4" onSubmit={(e) => void guardar(e)}>
@@ -146,14 +150,14 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
         {admiteRetencion ? (
           <>
             <Field label="¿Aplicar retención de renta en este cobro?" htmlFor="cobro-retencion">
-              <select id="cobro-retencion" className={controlFinanciero} value={aplicarRetencion ? 'si' : 'no'}
+              <SelectInput id="cobro-retencion" className={controlFinanciero} value={aplicarRetencion ? 'si' : 'no'}
                 onChange={(e) => {
                   const si = e.target.value === 'si'
                   setAplicarRetencion(si)
                   if (!si) setSeleccion(seleccionVacia)
                 }}>
                 <option value="no">No</option><option value="si">Sí</option>
-              </select>
+              </SelectInput>
             </Field>
             {selecciona && retencion.data
               ? <RetencionCampos consulta={retencion.data} valor={seleccion} onChange={setSeleccion} moneda={moneda} />
@@ -164,62 +168,62 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
         ) : resumen.tieneRetencion ? <p className="text-sm text-slate">Retención vigente {monto(resumen.totalRetenido, moneda)}</p> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Forma de pago" htmlFor="cobro-forma" required>
-            <select id="cobro-forma" className={controlFinanciero} required value={formaId || ''}
+            <SelectInput id="cobro-forma" className={controlFinanciero} required value={formaId || ''}
               onChange={(e) => cambiarForma(Number(e.target.value))}>
               <option value="">Selecciona una forma</option>
               {formas.map((item) => <option key={item.id} value={item.id}>{item.codigo} · {item.nombre}</option>)}
               {formaOriginal && !formas.some((item) => item.id === formaOriginal.id)
                 ? <option value={formaOriginal.id}>{formaOriginal.nombre} (inactiva)</option> : null}
-            </select>
+            </SelectInput>
           </Field>
           <Field label={`Importe (${moneda})`} htmlFor="cobro-importe" required>
-            <input id="cobro-importe" className={controlFinanciero} type="number" step="0.01" min="0.01"
+            <Input id="cobro-importe" className={controlFinanciero} type="number" step="0.01" min="0.01"
               inputMode="decimal" required value={importe} onChange={(e) => setImporte(e.target.value)} />
           </Field>
           {forma && forma.banco !== 'noAplica' ? (
             <Field label="Institución bancaria" htmlFor="cobro-banco" required={forma.banco === 'obligatorio'}
               hint={forma.banco === 'obligatorio' && bancos.length === 0 && !bancoAnterior
                 ? 'Un administrador debe habilitar una institución en Configuraciones.' : undefined}>
-              <select id="cobro-banco" className={controlFinanciero} required={forma.banco === 'obligatorio'}
+              <SelectInput id="cobro-banco" className={controlFinanciero} required={forma.banco === 'obligatorio'}
                 value={banco || ''} onChange={(e) => setBanco(Number(e.target.value))}>
                 <option value="">Selecciona una institución</option>
                 {bancos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
                 {bancoAnterior ? <option value={cobro!.institucionBancariaId ?? ''}>{bancoAnterior} (inactiva)</option> : null}
-              </select>
+              </SelectInput>
             </Field>
           ) : null}
           <Field label="Cuenta de origen" htmlFor="cobro-cuenta-origen"
             required={forma?.cuentaOrigenObligatoria}
             hint={forma?.cuentaOrigenObligatoria ? 'Obligatoria para transferencias y depósitos bancarios.' : undefined}>
-            <input id="cobro-cuenta-origen" className={controlFinanciero} maxLength={150}
+            <Input id="cobro-cuenta-origen" className={controlFinanciero} maxLength={150}
               required={forma?.cuentaOrigenObligatoria} value={cuentaOrigen}
               onChange={(e) => setCuentaOrigen(e.target.value)} />
           </Field>
           <Field label="Referencia" htmlFor="cobro-referencia" required={forma?.referenciaObligatoria}>
-            <input id="cobro-referencia" className={controlFinanciero} maxLength={150}
+            <Input id="cobro-referencia" className={controlFinanciero} maxLength={150}
               required={forma?.referenciaObligatoria} value={referencia} onChange={(e) => setReferencia(e.target.value)} />
           </Field>
           {forma?.otroMedioObligatorio ? (
             <Field label="Describe el medio de pago" htmlFor="cobro-otro" required>
-              <input id="cobro-otro" className={controlFinanciero} required maxLength={150} value={otro} onChange={(e) => setOtro(e.target.value)} />
+              <Input id="cobro-otro" className={controlFinanciero} required maxLength={150} value={otro} onChange={(e) => setOtro(e.target.value)} />
             </Field>
           ) : null}
           <Field label="Fecha y hora del cobro" htmlFor="cobro-fecha" hint={inicial.zona} required>
-            <input id="cobro-fecha" className={controlFinanciero} type="datetime-local" step="1" required
+            <DateTimeInput id="cobro-fecha" className={controlFinanciero} required
               value={fecha} onChange={(e) => { setFecha(e.target.value); setDesfase(undefined) }} />
           </Field>
           {opcionesDesfase.length > 1 ? (
             <Field label="Desfase de la hora seleccionada" htmlFor="cobro-desfase" required>
-              <select id="cobro-desfase" className={controlFinanciero} required value={desfase ?? ''}
+              <SelectInput id="cobro-desfase" className={controlFinanciero} required value={desfase ?? ''}
                 onChange={(e) => setDesfase(e.target.value === '' ? undefined : Number(e.target.value))}>
                 <option value="">Selecciona el desfase</option>
                 {opcionesDesfase.map((offset) => <option key={offset} value={offset}>UTC{indicarDesfase(offset)}</option>)}
-              </select>
+              </SelectInput>
             </Field>
           ) : null}
         </div>
         <Field label="Comentario" htmlFor="cobro-comentario">
-          <textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
+          <Textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
             value={comentario} onChange={(e) => setComentario(e.target.value)} />
         </Field>
         {error || catalogos.error ? <ErrorState message={error ?? catalogos.error ?? ''} /> : null}

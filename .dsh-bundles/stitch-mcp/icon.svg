@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <mask id="needle-eye" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <rect width="36" height="36" fill="#ffffff"/>
+      <circle cx="24.6" cy="12.2" r="1.1" fill="#000000"/>
+    </mask>
+  </defs>
+  <path d="M6.8 27.6c4.2-7.1 9.4-8.4 13.5-5.7 3.6 2.3 6.4 1.8 9.2-2.2" fill="none" stroke="#5c8f8a" stroke-width="1.9" stroke-linecap="round"/>
+  <g mask="url(#needle-eye)">
+    <path d="M14.6 26.9 26.5 10.1c.7-.9 2-1.1 2.8-.4.8.7.9 2 .2 2.8L17.7 29.2c-.6.7-1.7.8-2.4.2-.7-.6-1-1.7-.7-2.5Z" fill="#c58a45"/>
+  </g>
+</svg>

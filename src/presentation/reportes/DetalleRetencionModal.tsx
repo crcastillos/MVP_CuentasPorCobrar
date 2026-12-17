@@ -3,8 +3,10 @@ import { retencionDocumento } from '../../infrastructure/http/cobros'
 import { formatIsoDateShort } from '../payments/paymentTermsDisplay'
 import { monto, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { ErrorState, LoadingState } from '../ui/States'
+import { EmptyState, ErrorState } from '../ui/States'
+import { CargandoReporte, Importes } from './piezas'
 import { FormDialog } from '../ui/FormDialog'
+import { ListadoLocal } from '../ui/ListadoRegistros'
 
 interface DocumentoDetalleRetencion {
   documentoId: number
@@ -35,34 +37,22 @@ export function DetalleRetencionModal({ dte, cerrar }: { dte: DocumentoDetalleRe
           <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-slate">Sello de recepción</dt>
             <dd className="mt-0.5 break-all font-mono text-xs text-ink">{dte.selloRecibido || 'No consta'}</dd></div>
         </dl>
-        {!consulta.error && !consulta.data ? <LoadingState label="Consultando detalle…" />
+        {!consulta.error && !consulta.data ? <CargandoReporte label="Consultando detalle…" />
           : consulta.error ? <ErrorState message={consulta.error} onRetry={consulta.recargar} />
             : <>
-              <div className="overflow-hidden rounded-xl border border-line">
-                <div className="max-h-[min(55vh,28rem)] overflow-y-auto">
-                  <div className="sticky top-0 z-10 grid grid-cols-[minmax(0,1fr)_auto] gap-3 bg-navy px-3 py-2 text-xs font-semibold text-white sm:grid-cols-[minmax(0,1fr)_9rem_8rem]">
-                    <span>Ítem</span><span className="hidden sm:block sm:text-right">Base de retención</span>
-                    <span className="text-right">Retención</span>
-                  </div>
-                  <ul className="divide-y divide-line">
-                    {items.map((item) => (
-                      <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_9rem_8rem] sm:items-center sm:gap-3">
-                        <div className="min-w-0">
-                          <p className="text-xs text-slate">Ítem {item.numero}</p>
-                          <p className="break-words text-sm font-medium text-ink">{item.descripcion}</p>
-                          <p className="text-xs text-slate sm:hidden">Base de retención {monto(item.base ?? 0, dte.moneda)}</p>
-                        </div>
-                        <span className="hidden text-right text-sm tabular-nums text-ink sm:block">{monto(item.base ?? 0, dte.moneda)}</span>
-                        <span className="text-right font-display text-sm font-semibold tabular-nums text-navy">{monto(item.importe ?? 0, dte.moneda)}</span>
-                      </li>
-                    ))}
-                    {items.length === 0 ? <li className="px-3 py-3 text-sm text-slate">No hay ítems asociados a esta retención.</li> : null}
-                  </ul>
-                </div>
-              </div>
-              <div className="flex items-center justify-between rounded-lg bg-mist px-3 py-2 font-semibold text-navy">
+              <ListadoLocal etiqueta="Ítems con retención" placeholder="Número o descripción"
+                encabezados={['Ítem', 'Descripción', 'Importes', 'Estado']}
+                vacio={<EmptyState title="No hay ítems asociados a esta retención." />}
+                filas={items.map(item => ({
+                  id: item.id, codigo: item.numero, titulo: item.descripcion, texto: item.numero + ' ' + item.descripcion,
+                  datos: <Importes filas={[
+                    { etiqueta: 'Base de retención', valor: monto(item.base ?? 0, dte.moneda) },
+                    { etiqueta: 'Retención', valor: monto(item.importe ?? 0, dte.moneda), fuerte: true },
+                  ]} />,
+                }))} />
+              <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-primary/40 bg-info-soft px-4 py-3 text-sm font-semibold text-foreground">
                 <span>Retención total</span>
-                <span className="font-display tabular-nums">{monto(consulta.data?.total ?? 0, dte.moneda)}</span>
+                <span className="text-2xl font-bold tabular-nums">{monto(consulta.data?.total ?? 0, dte.moneda)}</span>
               </div>
             </>}
       </div>

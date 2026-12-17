@@ -32,7 +32,7 @@ public sealed class EmpresasService(AppDbContext db, UserManager<ApplicationUser
                 x.Id, x.NitNormalizado, x.RazonSocial, x.AdministradorInicialId, x.CreadaPorId, x.CreadaEnUtc,
                 Administradores = (from p in db.PertenenciasEmpresa
                                     join u in db.Users on p.UsuarioId equals u.Id
-                                    where p.EmpresaId == x.Id
+                                    where p.EmpresaId == x.Id && !p.SoloRevisionPresupuestos
                                     orderby u.Email
                                     select u.Email ?? u.UserName ?? u.Id).ToList(),
                 Invitacion = x.InvitacionAdministrador == null ? null : new EstadoInvitacion(

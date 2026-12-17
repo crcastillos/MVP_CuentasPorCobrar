@@ -29,22 +29,28 @@ import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
 import { CuentasPorCobrarPanel } from '../../receivables/CuentasPorCobrarPanel'
 import { ClienteDialog } from '../../clientes/ClienteDialog'
+import { controlClassName } from '../../ui/controls'
 import { receptorDeVenta, ventasSinCliente, type ClienteVenta } from '../../../infrastructure/http/clientes'
 import { validarEstructuraDte } from '../../../domain/documents/dteValidation'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
+import { DetalleSkeleton } from '../components/DetalleSkeleton'
 import { deleteConfirmText } from '../deleteMessages'
 import { getMonthRange } from '../../../application/documents/dateRange'
 import { formatIsoDateLong, formatIsoDateShort, PAYMENT_CONDITION_LABELS } from '../../payments/paymentTermsDisplay'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
 import type { PaymentCondition } from '../../../domain/payments/paymentTypes'
 import type { DteFileEntry } from '../../../domain/documents/dte'
+import { SelectInput } from '../../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
+import { DateInput } from '../../ui/DateInput'
+import { Plegable } from '../../ui/Plegable'
 
 const PdfPreview = lazy(() =>
   import('../components/PdfPreview').then((module) => ({ default: module.PdfPreview })),
 )
 
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink focus:border-navy/40 focus:outline-none'
+const inputClass = controlClassName
 
 const PASOS = ['Selecciona un DTE', 'Revisa el resumen', 'Visualiza la representación']
 
@@ -98,6 +104,8 @@ export function DteRegistrados() {
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
   const [verListaMovil, setVerListaMovil] = useState(true)
+  const [esqueletoPara, setEsqueletoPara] = useState<number | null>(null)
+  const resultadosRef = useRef<HTMLDivElement | null>(null)
   const saldoTrigger = useRef<HTMLButtonElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<DocumentListItem | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -165,6 +173,14 @@ export function DteRegistrados() {
   }
 
   const document = entry?.document ?? null
+  const cargandoDetalle = entry !== null && selectedId !== null && entry.id !== String(selectedId)
+  const mostrarEsqueleto = cargandoDetalle && esqueletoPara === selectedId
+  // Cargas de menos de 300 ms no muestran esqueleto, para evitar un parpadeo.
+  useEffect(() => {
+    if (!cargandoDetalle) return
+    const id = window.setTimeout(() => setEsqueletoPara(selectedId), 300)
+    return () => window.clearTimeout(id)
+  }, [cargandoDetalle, selectedId])
   const pdf = useGeneratedPdf(document)
   const currentStep = !entry ? 1 : viewerOpen ? 3 : 2
   const hasFilters = Object.values(query.filters).some((value) => Boolean(value && value.trim()))
@@ -219,13 +235,14 @@ export function DteRegistrados() {
     const apertura = new AbortController()
     aperturaActual.current = apertura
     setSelectedId(item.id)
-    setSelectedTarget(toTermsTarget(item))
+    setEsqueletoPara(null)
     setError(null)
-    setEntry(null)
+    // El detalle anterior permanece hasta que llegue el nuevo: vaciarlo devolvía la vista a la lista general.
     try {
       const json = await getDocumentJson(item.id, apertura.signal)
       if (apertura.signal.aborted) return
       const doc = validarEstructuraDte(json)
+      setSelectedTarget(toTermsTarget(item))
       setEntry({
         id: String(item.id),
         fileName: nombreArchivoPdf(doc),
@@ -236,21 +253,26 @@ export function DteRegistrados() {
         warnings: [],
       })
     } catch (err) {
-      if (!apertura.signal.aborted)
-        setError(err instanceof Error ? err.message : 'No se pudo abrir el documento.')
+      if (apertura.signal.aborted) return
+      setEntry(null)
+      setSelectedTarget(null)
+      setError(err instanceof Error ? err.message : 'No se pudo abrir el documento.')
     }
+  }, [])
+
+  const enfocarAccionVisible = useCallback((etiqueta: string | null) => {
+    if (!etiqueta) return
+    const acciones = resultadosRef.current?.querySelectorAll<HTMLButtonElement>('button[aria-label]')
+    const accion = acciones && [...acciones].find(boton =>
+      boton.getAttribute('aria-label') === etiqueta && boton.getClientRects().length > 0)
+    accion?.focus({ preventScroll: true })
   }, [])
 
   const enfocarDisparadorSaldo = useCallback(() => {
     const activo = window.document.activeElement
     if (activo && activo !== window.document.body) return
-    const etiqueta = saldoTrigger.current?.getAttribute('aria-label') ?? null
-    const candidatos = [...window.document.querySelectorAll<HTMLButtonElement>('button')]
-    const destino = (etiqueta
-      ? candidatos.find((boton) => boton.getAttribute('aria-label') === etiqueta)
-      : null) ?? saldoTrigger.current
-    destino?.focus({ preventScroll: true })
-  }, [])
+    enfocarAccionVisible(saldoTrigger.current?.getAttribute('aria-label') ?? null)
+  }, [enfocarAccionVisible])
 
   const cerrarConsultaSaldo = useCallback(() => {
     setConsultaSaldo(null)
@@ -432,6 +454,17 @@ export function DteRegistrados() {
     [items],
   )
 
+  const cerrarDetalle = () => {
+    const etiqueta = selectedTarget ? `Ver detalle de ${selectedTarget.numeroControl}` : null
+    aperturaActual.current?.abort()
+    setSelectedId(null)
+    setSelectedTarget(null)
+    setEntry(null)
+    setViewerOpen(false)
+    setVerListaMovil(true)
+    window.requestAnimationFrame(() => enfocarAccionVisible(etiqueta))
+  }
+
   const buscar = () => aplicar(draft)
   const verPendientes = () => {
     const filtros: DocumentFilters = { condicionPago: 'PENDIENTE' }
@@ -494,12 +527,11 @@ export function DteRegistrados() {
         <span className="text-xs text-slate" role="status">
           {loading ? 'Buscando…' : `${total} DTE${total === 1 ? '' : 's'}`}
         </span>
-        <details className="text-xs text-slate">
-          <summary className="cursor-pointer font-medium text-link">Cómo funciona</summary>
+        <Plegable titulo="Cómo funciona" className="text-xs text-slate" tituloClassName="font-medium text-link">
           <div className="mt-2 rounded-lg border border-line bg-white px-3 py-2">
             <Steps current={currentStep} items={PASOS} />
           </div>
-        </details>
+        </Plegable>
       </div>
 
       <Card className="overflow-hidden">
@@ -516,7 +548,7 @@ export function DteRegistrados() {
         <div className="space-y-3 px-4 pb-3 sm:px-5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Field label="Cliente" htmlFor="filtro-cliente">
-              <input
+              <Input
                 id="filtro-cliente"
                 className={inputClass}
                 placeholder="Nombre o NIT"
@@ -525,7 +557,7 @@ export function DteRegistrados() {
               />
             </Field>
             <Field label="Número de DTE" htmlFor="filtro-numero-control">
-              <input
+              <Input
                 id="filtro-numero-control"
                 className={inputClass}
                 placeholder="Ej. DTE-03-M001…"
@@ -534,7 +566,7 @@ export function DteRegistrados() {
               />
             </Field>
             <Field label="Condición de pago" htmlFor="filtro-condicion">
-              <select
+              <SelectInput
                 id="filtro-condicion"
                 className={inputClass}
                 value={draft.condicionPago ?? ''}
@@ -544,7 +576,7 @@ export function DteRegistrados() {
                 <option value="CONTADO">Contado</option>
                 <option value="CREDITO">Crédito</option>
                 <option value="PENDIENTE">Pendiente de asignación</option>
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
@@ -554,7 +586,7 @@ export function DteRegistrados() {
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Código de generación" htmlFor="filtro-codigo-generacion">
-                <input
+                <Input
                   id="filtro-codigo-generacion"
                   className={inputClass}
                   placeholder="Ej. 628433F1…"
@@ -563,38 +595,38 @@ export function DteRegistrados() {
                 />
               </Field>
               <Field label="Emisión desde" htmlFor="filtro-emision-desde">
-                <input
+                <DateInput
                   id="filtro-emision-desde"
                   className={inputClass}
-                  type="date"
-                  value={draft.fechaDesde ?? ''}
+                 
+                  value={draft.fechaDesde ?? ''} max={draft.fechaHasta || undefined}
                   onChange={(e) => setCampo('fechaDesde', e.target.value)}
                 />
               </Field>
               <Field label="Emisión hasta" htmlFor="filtro-emision-hasta">
-                <input
+                <DateInput
                   id="filtro-emision-hasta"
                   className={inputClass}
-                  type="date"
-                  value={draft.fechaHasta ?? ''}
+                 
+                  value={draft.fechaHasta ?? ''} min={draft.fechaDesde || undefined}
                   onChange={(e) => setCampo('fechaHasta', e.target.value)}
                 />
               </Field>
               <Field label="Vence desde" htmlFor="filtro-vencimiento-desde">
-                <input
+                <DateInput
                   id="filtro-vencimiento-desde"
                   className={inputClass}
-                  type="date"
-                  value={draft.vencimientoDesde ?? ''}
+                 
+                  value={draft.vencimientoDesde ?? ''} max={draft.vencimientoHasta || undefined}
                   onChange={(e) => setCampo('vencimientoDesde', e.target.value)}
                 />
               </Field>
               <Field label="Vence hasta" htmlFor="filtro-vencimiento-hasta">
-                <input
+                <DateInput
                   id="filtro-vencimiento-hasta"
                   className={inputClass}
-                  type="date"
-                  value={draft.vencimientoHasta ?? ''}
+                 
+                  value={draft.vencimientoHasta ?? ''} min={draft.vencimientoDesde || undefined}
                   onChange={(e) => setCampo('vencimientoHasta', e.target.value)}
                 />
               </Field>
@@ -605,7 +637,7 @@ export function DteRegistrados() {
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-medium uppercase tracking-[0.06em] text-slate">Filtros activos</span>
               {chips.map((chip) => (
-                <button
+                <BotonBase unstyled
                   key={chip.campo}
                   type="button"
                   onClick={() => quitarFiltro(chip.campo)}
@@ -613,7 +645,7 @@ export function DteRegistrados() {
                 >
                   {chip.etiqueta}
                   <span aria-hidden="true">×</span>
-                </button>
+                </BotonBase>
               ))}
             </div>
           ) : null}
@@ -631,7 +663,7 @@ export function DteRegistrados() {
 
       {errorCliente ? <ErrorState message={errorCliente} /> : null}
       <div className={`grid grid-cols-1 items-start gap-4 ${entry ? 'lg:grid-cols-12' : ''}`}>
-        <div className={`${entry && !verListaMovil ? 'hidden lg:block' : ''} ${entry ? 'lg:col-span-5 xl:col-span-4' : ''}`}>
+        <div ref={resultadosRef} className={`min-w-0 ${entry && !verListaMovil ? 'hidden lg:block' : ''} ${entry ? 'lg:col-span-5 xl:col-span-4' : ''}`}>
           <Card className="overflow-hidden">
             <CardHeader
               title="Resultados"
@@ -696,11 +728,17 @@ export function DteRegistrados() {
         </div>
 
         {entry ? (
-          <div className={`space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
+          <div className={`min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
             <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
               <ChevronLeftIcon className="h-4 w-4" />
               Volver a resultados
             </Button>
+            <Button size="sm" variant="secondary" className="hidden lg:inline-flex" onClick={cerrarDetalle}>
+              Cerrar detalle
+            </Button>
+            <p className="sr-only" role="status">{mostrarEsqueleto ? 'Cargando el DTE…' : ''}</p>
+            {mostrarEsqueleto ? <DetalleSkeleton /> : (
+            <div className="space-y-4" inert={cargandoDetalle} aria-busy={cargandoDetalle}>
               <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
                 ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
                 : undefined} />
@@ -738,6 +776,8 @@ export function DteRegistrados() {
                   <p className="mt-1.5 text-xs text-danger">{pdf.error}</p>
                 ) : null}
               </Card>
+            </div>
+            )}
           </div>
         ) : null}
       </div>
@@ -752,7 +792,7 @@ export function DteRegistrados() {
         <FormDialog open title="Resumen de la venta" size="lg" onClose={cerrarConsultaSaldo}
           returnFocusTo={saldoTrigger}
           subtitle={`${consultaSaldo.identificador} · ${consultaSaldo.cliente}`}
-          footer={<Button variant="secondary" onClick={() => setConsultaSaldo(null)}>Cerrar</Button>}>
+          footer={<Button variant="secondary" onClick={cerrarConsultaSaldo}>Cerrar</Button>}>
           <CuentasPorCobrarPanel id={Number(consultaSaldo.id)} tipo={consultaSaldo.tipoDte} soloConsulta />
         </FormDialog>
       ) : null}

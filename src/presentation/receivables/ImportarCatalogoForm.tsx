@@ -8,10 +8,14 @@ import { Badge } from '../ui/Card'
 import { ErrorState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { controlFinanciero, mensajeError } from './finanzasUi'
+import { SelectInput } from '../ui/SelectInput'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/presentation/shadcn/ui/table'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
 const estados = {
-  nuevo: { texto: 'Agregar', tono: 'teal' },
-  actualizar: { texto: 'Actualizar', tono: 'sky' },
+  nuevo: { texto: 'Registro nuevo', tono: 'sky' },
+  actualizar: { texto: 'Con cambios', tono: 'sky' },
   sinCambios: { texto: 'Sin cambios', tono: 'neutral' },
   pendiente: { texto: 'Departamento pendiente', tono: 'warn' },
 } as const
@@ -90,7 +94,7 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
   return (
     <form onSubmit={(e) => void revisarOConfirmar(e)} className="space-y-3">
       <Field label="Archivo Markdown" htmlFor="maestro-archivo" required>
-        <input id="maestro-archivo" className={controlFinanciero} type="file" accept=".md,text/markdown"
+        <Input id="maestro-archivo" className={controlFinanciero} type="file" accept=".md,text/markdown"
           aria-describedby="maestro-archivo-ayuda" disabled={ocupado}
           onChange={(e) => void leerArchivo(e.currentTarget.files?.[0])} />
       </Field>
@@ -107,45 +111,45 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
             </p>
             {pendientes.length > 0 ? (
               <label className="flex items-center gap-2 text-xs text-ink">
-                <input type="checkbox" checked={soloPendientes} onChange={(e) => setSoloPendientes(e.target.checked)} />
+                <CheckboxInput checked={soloPendientes} onChange={(e) => setSoloPendientes(e.target.checked)} />
                 Solo filas pendientes
               </label>
             ) : null}
           </div>
           <div className="max-h-80 overflow-auto rounded-lg border border-line" tabIndex={0} role="region"
             aria-label="Registros de la vista previa">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-mist text-navy">
-                <tr>
-                  <th scope="col" className="px-3 py-2">Línea</th>
-                  <th scope="col" className="px-3 py-2">Código</th>
-                  <th scope="col" className="px-3 py-2">Valor</th>
-                  {catalogo.territorial ? <th scope="col" className="px-3 py-2">Departamento</th> : null}
-                  <th scope="col" className="px-3 py-2">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
+            <Table className="w-full text-left text-sm">
+              <TableHeader className="sticky top-0 bg-mist text-navy">
+                <TableRow>
+                  <TableHead scope="col" className="px-3 py-2">Línea</TableHead>
+                  <TableHead scope="col" className="px-3 py-2">Código</TableHead>
+                  <TableHead scope="col" className="px-3 py-2">Valor</TableHead>
+                  {catalogo.territorial ? <TableHead scope="col" className="px-3 py-2">Departamento</TableHead> : null}
+                  <TableHead scope="col" className="px-3 py-2">Acción</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-line">
                 {(soloPendientes ? pendientes : vista.filas).map((fila: FilaCatalogo) => (
-                  <tr key={fila.linea}>
-                    <td className="px-3 py-2">{fila.linea}</td>
-                    <td className="px-3 py-2 font-mono">{fila.codigo}</td>
-                    <td className="px-3 py-2">{fila.nombre}</td>
+                  <TableRow key={fila.linea}>
+                    <TableCell className="px-3 py-2">{fila.linea}</TableCell>
+                    <TableCell className="px-3 py-2 font-mono">{fila.codigo}</TableCell>
+                    <TableCell className="px-3 py-2">{fila.nombre}</TableCell>
                     {catalogo.territorial ? (
-                      <td className="px-3 py-2">
+                      <TableCell className="px-3 py-2">
                         {fila.estado === 'pendiente'
                           ? <SelectDepartamento etiqueta={`Departamento de ${fila.nombre}, línea ${fila.linea}`}
                               departamentos={departamentos} valor={seleccion[fila.linea] ?? ''} ocupado={ocupado}
                               cambiar={(valor) => setSeleccion((actual) => ({ ...actual, [fila.linea]: valor }))} />
                           : nombres.get(fila.departamento ?? '') ?? fila.departamento}
-                      </td>
+                      </TableCell>
                     ) : null}
-                    <td className="px-3 py-2">
+                    <TableCell className="px-3 py-2">
                       <Badge tone={estados[fila.estado].tono}>{estados[fila.estado].texto}</Badge>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </>
       ) : null}
@@ -178,12 +182,12 @@ export function SelectDepartamento({ id, etiqueta, departamentos, valor, cambiar
   ocupado: boolean
 }) {
   return (
-    <select id={id} aria-label={etiqueta} className={controlFinanciero} required
+    <SelectInput id={id} aria-label={etiqueta} className={controlFinanciero} required
       value={valor} disabled={ocupado} onChange={(e) => cambiar(e.target.value)}>
       <option value="">Selecciona un departamento</option>
       {departamentos.map((item) => (
         <option value={item.codigo} key={item.codigo}>{item.codigo} · {item.nombre}</option>
       ))}
-    </select>
+    </SelectInput>
   )
 }

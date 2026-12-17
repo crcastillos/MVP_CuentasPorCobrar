@@ -27,6 +27,8 @@ export interface Proveedor {
   nombreComercial: string | null
   activo: boolean
   revision: number
+  paisCodigo?: string | null
+  identificacionExtranjera?: string | null
 }
 
 type CampoEditable = Exclude<keyof AltaProveedor, 'tipoPersona' | 'nit' | 'dui' | 'nrc'>
@@ -49,7 +51,7 @@ export const listarProveedores = (buscar: string, activo: string, page: number, 
 export const consultarProveedor = (id: number, signal: AbortSignal) =>
   apiFetch<ProveedorDetalle>(raiz + '/' + id, {}, signal)
 
-export const editarProveedor = ({ id, revision }: Proveedor, ficha: FichaProveedor) =>
+export const editarProveedor = ({ id, revision }: Proveedor, ficha: FichaProveedor | Pick<FichaProveedor, 'nombre'>) =>
   apiFetch<Proveedor>(raiz + '/' + id, { method: 'PUT', body: JSON.stringify({ ficha, revision }) })
 
 export const cambiarEstadoProveedor = ({ id, activo, revision }: Proveedor) =>
@@ -60,6 +62,12 @@ export const catalogosProveedores = (signal: AbortSignal) =>
 
 export const crearProveedor = (datos: AltaProveedor) =>
   apiFetch<Proveedor>(raiz, { method: 'POST', body: JSON.stringify(datos) })
+
+export const paisesProveedores = (signal: AbortSignal) =>
+  apiFetch<{ codigo: string; nombre: string }[]>(raiz + '/paises', {}, signal)
+
+export const crearProveedorExtranjero = (datos: { paisCodigo: string; nombreLegal: string; identificacionExtranjera?: string }) =>
+  apiFetch<Proveedor>(raiz, { method: 'POST', body: JSON.stringify(datos) }, AbortSignal.timeout(20000))
 
 export interface PrevisualizacionProveedorJson {
   comprobante: string

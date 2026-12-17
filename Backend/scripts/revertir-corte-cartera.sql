@@ -17,7 +17,7 @@ SELECT EXISTS (
      AND entrante.reservada_para_empresa AND entrante.administracion_empresas_innovasal IS NULL
      AND saliente.reservada_para_empresa AND saliente.administracion_empresas_innovasal IS NULL
      AND NOT EXISTS (SELECT 1 FROM pertenencias_empresa b WHERE b.usuario_id = saliente.id)
-     AND (SELECT array_agg(b.usuario_id) FROM pertenencias_empresa b WHERE b.empresa_id = e.id) = ARRAY[t.entrante_id]
+     AND (SELECT array_agg(b.usuario_id) FROM pertenencias_empresa b WHERE b.empresa_id = e.id AND NOT b.solo_revision_presupuestos) = ARRAY[t.entrante_id]
      AND EXISTS (SELECT 1 FROM "AspNetUsers" u WHERE u.id = :'operador_id'
         AND u.administracion_empresas_innovasal IS TRUE AND NOT u.reservada_para_empresa
         AND NOT EXISTS (SELECT 1 FROM pertenencias_empresa b WHERE b.usuario_id = u.id))

@@ -1,17 +1,22 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 import { requestOtp, requestPasswordReset, resetPassword } from '../../infrastructure/http/auth'
-import { Field } from '../ui/Field'
-import { ShieldIcon } from '../ui/Icons'
+import { Alert, AlertDescription } from '@/presentation/shadcn/ui/alert'
+import { Button } from '@/presentation/shadcn/ui/button'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { Label } from '@/presentation/shadcn/ui/label'
+import { Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole, Mail, MailCheck } from 'lucide-react'
+import { Card } from '@/presentation/shadcn/ui/card'
+import { SheetDescription, SheetTitle } from '@/presentation/shadcn/ui/sheet'
+import { AlertIcon, CloseIcon, InfoIcon, LockIcon, ShieldIcon } from '../ui/Icons'
 import { CaptchaBox, type CaptchaValue } from './CaptchaBox'
-import { OtpInput } from './OtpInput'
-
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[13px] text-ink focus:border-navy/40 focus:outline-none'
+import { LoginOtpInput } from './LoginOtpInput'
+import './LoginScreen.css'
 
 const EMPTY_CAPTCHA: CaptchaValue = { challengeId: '', answer: '' }
 
-export function LoginScreen() {
+/** Tarjeta de acceso con todos sus flujos. La usan la ruta `/login` y el panel de la portada. */
+export function LoginForm({ enPanel = false }: { enPanel?: boolean }) {
   const { login, loginOtp, notice: sessionNotice, clearNotice } = useAuth()
 
   const [view, setView] = useState<'login' | 'recovery'>('login')
@@ -40,6 +45,18 @@ export function LoginScreen() {
   }, [sent])
 
   const mmss = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  const title = view === 'recovery'
+    ? 'Recuperar contraseña'
+    : sent && method === 'otp' ? 'Ingresar código' : 'Iniciar sesión'
+  const intro = view === 'recovery'
+    ? sent
+      ? 'Escribe el código que recibiste y elige tu nueva contraseña.'
+      : 'Ingresa tu correo y te enviaremos un código de recuperación.'
+    : method === 'otp'
+      ? sent
+        ? 'Escribe el código de 8 dígitos que enviamos a tu correo.'
+        : 'Te enviaremos un código de un solo uso a tu correo.'
+      : 'Accede con tu cuenta de INNOVASAL.'
 
   const resetFeedback = () => {
     setError(null)
@@ -135,128 +152,112 @@ export function LoginScreen() {
     }
   }
 
-  return (
-    <div className="app-backdrop flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-[440px]">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-navy text-white shadow-[0_18px_40px_-24px_rgba(15,47,99,0.9)]">
-            <ShieldIcon className="h-7 w-7" />
-          </span>
-          <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.02em] text-navy">INNOVASAL Finanzas</h1>
-          <p className="mt-1 max-w-[320px] text-[12px] leading-relaxed text-slate">
-            Accede para registrar DTE, gestionar cobros y consultar reportes.
-          </p>
-        </div>
+  const encabezado = <h1 {...(enPanel ? {} : { id: 'login-title' })} className="login-title">{title}</h1>
+  const entradilla = <p className="login-intro">{intro}</p>
 
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)]">
-          {sessionNotice ? (
-            <div className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-sky/20 bg-sky-soft px-3 py-2 text-xs leading-relaxed text-link">
-              <p>{sessionNotice}</p>
-              <button
-                type="button"
-                onClick={clearNotice}
-                className="shrink-0 text-link hover:text-link/80"
-                aria-label="Cerrar aviso"
-              >
-                ✕
-              </button>
-            </div>
-          ) : null}
+  return (
+          <Card className="login-card">
+            {view === 'login' && <p className="login-eyebrow">Qué bueno verte</p>}
+            {enPanel ? (
+              <>
+                <SheetTitle asChild>{encabezado}</SheetTitle>
+                <SheetDescription asChild>{entradilla}</SheetDescription>
+              </>
+            ) : <>{encabezado}{entradilla}</>}
+            {sessionNotice ? (
+              <Alert unstyled role="status" className="login-session-notice">
+                <InfoIcon className="login-session-icon" aria-hidden="true" />
+                <p>{sessionNotice}</p>
+                <Button unstyled onClick={clearNotice} aria-label="Cerrar aviso">
+                  <CloseIcon className="h-4 w-4" />
+                </Button>
+              </Alert>
+            ) : null}
 
           {view === 'login' ? (
             <>
-              <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-mist p-1">
-                <button
-                  type="button"
-                  onClick={() => changeMethod('password')}
-                  className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                    method === 'password' ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-                  }`}
-                >
-                  Contraseña
-                </button>
-                <button
-                  type="button"
-                  onClick={() => changeMethod('otp')}
-                  className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                    method === 'otp' ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-                  }`}
-                >
-                  Código (OTP)
-                </button>
-              </div>
+              <nav className="login-method-tabs" aria-label="Método de acceso">
+                <div className="flex gap-1 overflow-x-auto border-b border-line">
+                  {([['password', 'Contraseña', KeyRound], ['otp', 'Código (OTP)', MailCheck]] as const).map(([id, label, Icono]) => (
+                    <Button key={id} variant="ghost" aria-pressed={method === id} onClick={() => changeMethod(id)}>
+                      <Icono aria-hidden="true" />
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </nav>
 
               {method === 'password' ? (
-                <form onSubmit={submitPassword} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="login-email" labelStyle="plain">
-                    <input
+                <form key="password" onSubmit={submitPassword} className="flex flex-col gap-4">
+                  <LoginField label="Correo electrónico" htmlFor="login-email">
+                    <LoginInput
                       id="login-email"
-                      className={inputClass}
                       type="email"
+                      autoComplete="username"
                       placeholder="usuario@ejemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
-                  </Field>
-                  <Field label="Contraseña" htmlFor="login-password" labelStyle="plain">
-                    <input
+                  </LoginField>
+                  <LoginField label="Contraseña" htmlFor="login-password">
+                    <LoginInput
                       id="login-password"
-                      className={inputClass}
                       type="password"
-                      placeholder="••••••••"
+                      autoComplete="current-password"
+                      placeholder="Ingresa tu contraseña"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
                     />
-                  </Field>
+                  </LoginField>
                   <SubmitButton busy={busy} idle="Iniciar sesión" />
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-xs text-link hover:underline"
+                    className="login-secondary"
                   >
                     Olvidé mi contraseña
-                  </button>
+                  </Button>
                 </form>
               ) : !sent ? (
-                <form onSubmit={requestLoginOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="otp-email" labelStyle="plain">
-                    <input
+                <form key="otp-request" onSubmit={requestLoginOtp} className="flex flex-col gap-4">
+                  <LoginField label="Correo electrónico" htmlFor="otp-email">
+                    <LoginInput
                       id="otp-email"
-                      className={inputClass}
                       type="email"
+                      autoComplete="username"
                       placeholder="usuario@ejemplo.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
-                  </Field>
-                  <Field label="CAPTCHA" htmlFor="otp-captcha" labelStyle="plain">
+                  </LoginField>
+                  <LoginField label="CAPTCHA" htmlFor="otp-captcha">
                     <CaptchaBox inputId="otp-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
-                  </Field>
+                  </LoginField>
                   <SubmitButton busy={busy} idle="Enviar código" />
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={() => changeView('recovery')}
-                    className="text-center text-xs text-link hover:underline"
+                    className="login-secondary"
                   >
                     Olvidé mi contraseña
-                  </button>
+                  </Button>
                 </form>
               ) : (
-                <form onSubmit={submitOtp} className="flex flex-col gap-4">
-                  <Field label="Correo electrónico" htmlFor="otp-email-readonly" labelStyle="plain">
-                    <input id="otp-email-readonly" className={inputClass} value={email} readOnly />
-                  </Field>
-                  <Field label="Código de 8 dígitos" htmlFor="otp-codigo" labelStyle="plain">
-                    <OtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
-                  </Field>
+                <form key="otp-submit" onSubmit={submitOtp} className="flex flex-col gap-4">
+                  <LoginField label="Correo electrónico" htmlFor="otp-email-readonly">
+                    <LoginInput id="otp-email-readonly" value={email} readOnly />
+                  </LoginField>
+                  <LoginField label="Código de 8 dígitos" htmlFor="otp-codigo">
+                    <LoginOtpInput id="otp-codigo" value={otp} onChange={setOtp} disabled={busy} />
+                  </LoginField>
                   <p className="text-center text-xs text-slate">
                     Vence en <span className="font-medium text-navy">{mmss}</span>
                   </p>
-                  <SubmitButton busy={busy} idle="Ingresar" />
-                  <button
+                  <SubmitButton busy={busy} idle="Iniciar sesión" />
+                  <Button variant="ghost"
                     type="button"
                     onClick={() => {
                       setSent(false)
@@ -264,92 +265,191 @@ export function LoginScreen() {
                       setCaptcha(EMPTY_CAPTCHA)
                       resetFeedback()
                     }}
-                    className="text-center text-xs text-link hover:underline"
+                    className="login-secondary"
                   >
                     Reenviar código
-                  </button>
+                  </Button>
                 </form>
               )}
             </>
           ) : !sent ? (
-            <form onSubmit={requestReset} className="flex flex-col gap-4">
-              <p className="text-[12px] text-slate">
-                Recupera tu contraseña con un código enviado a tu correo.
-              </p>
-              <Field label="Correo electrónico" htmlFor="recovery-email" labelStyle="plain">
-                <input
+            <form key="recovery-request" onSubmit={requestReset} className="flex flex-col gap-4">
+              <LoginField label="Correo electrónico" htmlFor="recovery-email">
+                <LoginInput
                   id="recovery-email"
-                  className={inputClass}
                   type="email"
+                  autoComplete="email"
                   placeholder="usuario@ejemplo.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                 />
-              </Field>
-              <Field label="CAPTCHA" htmlFor="recovery-captcha" labelStyle="plain">
+              </LoginField>
+              <LoginField label="CAPTCHA" htmlFor="recovery-captcha">
                 <CaptchaBox inputId="recovery-captcha" value={captcha} onChange={setCaptcha} disabled={busy} />
-              </Field>
+              </LoginField>
               <SubmitButton busy={busy} idle="Enviar código" />
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-xs text-link hover:underline"
+                className="login-secondary"
               >
                 Volver al inicio de sesión
-              </button>
+              </Button>
             </form>
           ) : (
-            <form onSubmit={submitReset} className="flex flex-col gap-4">
-              <Field label="Código de 8 dígitos" htmlFor="recovery-otp" labelStyle="plain">
-                <OtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
-              </Field>
-              <Field label="Nueva contraseña" htmlFor="recovery-password" labelStyle="plain"
+            <form key="recovery-submit" onSubmit={submitReset} className="flex flex-col gap-4">
+              <LoginField label="Código de 8 dígitos" htmlFor="recovery-otp">
+                <LoginOtpInput id="recovery-otp" value={otp} onChange={setOtp} disabled={busy} />
+              </LoginField>
+              <LoginField label="Nueva contraseña" htmlFor="recovery-password"
                 hint="Mínimo 8 caracteres, con mayúscula, minúscula y número.">
-                <input
+                <LoginInput
                   id="recovery-password"
-                  className={inputClass}
                   type="password"
+                  autoComplete="new-password"
+                  aria-describedby="recovery-password-hint"
                   placeholder="Mínimo 8 caracteres"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
                 />
-              </Field>
+              </LoginField>
               <p className="text-center text-xs text-slate">
                 Vence en <span className="font-medium text-navy">{mmss}</span>
               </p>
               <SubmitButton busy={busy} idle="Restablecer contraseña" />
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => changeView('login')}
-                className="text-center text-xs text-link hover:underline"
+                className="login-secondary"
               >
                 Volver al inicio de sesión
-              </button>
+              </Button>
             </form>
           )}
 
-          {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
-          {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
-        </div>
+            {error ? (
+              <LoginFeedback error>
+                {error}
+                {view === 'login' && method === 'password' && <span className="block text-xs">Revisa tu correo y contraseña e inténtalo de nuevo.</span>}
+              </LoginFeedback>
+            ) : null}
+            {notice ? <LoginFeedback>{notice}</LoginFeedback> : null}
+          </Card>
+  )
+}
 
-        <p className="mt-5 text-center text-xs text-slate">
-          El Salvador · Facturación electrónica · Acceso restringido
-        </p>
-      </div>
+export function LoginScreen() {
+  return (
+    <div className="login-screen">
+      <aside className="login-brand-panel" aria-label="INNOVASAL Finanzas">
+        <div className="login-brand">
+          <span className="login-mark" aria-hidden="true"><ShieldIcon className="h-6 w-6" /></span>
+          <span className="login-wordmark">INNOVASAL <span>Finanzas</span></span>
+        </div>
+        <div className="login-brand-message">
+          <span className="login-brand-rule" aria-hidden="true" />
+          <p className="login-brand-statement">Claridad y control<br />en cada acceso.</p>
+          <p className="login-brand-support">Entra con tu contraseña o con un código que te enviamos al correo.</p>
+        </div>
+        <div className="login-brand-footer">
+          <span className="login-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
+        </div>
+      </aside>
+      <main className="login-form-panel">
+        <section className="login-form" aria-labelledby="login-title">
+          <LoginForm />
+        </section>
+        <a href="/" className="mt-6 inline-flex min-h-11 items-center justify-center text-sm font-semibold text-link underline-offset-4 hover:underline">
+          Conoce la plataforma
+        </a>
+        <span className="login-mobile-restricted"><LockIcon className="h-4 w-4" /> Acceso restringido</span>
+      </main>
     </div>
+  )
+}
+
+function LoginInput({ id, type, onChange, onKeyUp, 'aria-describedby': hintId, ...props }: ComponentProps<typeof Input>) {
+  const [error, setError] = useState('')
+  const [visible, setVisible] = useState(false)
+  const [mayusculas, setMayusculas] = useState(false)
+  const esClave = type === 'password'
+  const errorId = error ? `${id}-error` : undefined
+  const capsId = mayusculas ? `${id}-mayus` : undefined
+  const Icono = esClave ? LockKeyhole : Mail
+  return (
+    <>
+      <div className={'login-input-box' + (esClave ? ' login-input-clave' : '')}>
+      <Icono aria-hidden="true" className="login-input-icon" />
+      <Input {...props} id={id} type={esClave && visible ? 'text' : type} aria-invalid={error ? true : undefined}
+        aria-describedby={[hintId, errorId, capsId].filter(Boolean).join(' ') || undefined}
+        onKeyUp={event => {
+          if (esClave) setMayusculas(event.getModifierState('CapsLock'))
+          onKeyUp?.(event)
+        }}
+        onInvalid={event => {
+          event.preventDefault()
+          const input = event.currentTarget
+          setError(input.validity.typeMismatch
+            ? 'Ingresa un correo electrónico válido.'
+            : esClave ? 'Ingresa tu contraseña.' : 'Ingresa tu correo electrónico.')
+          if (input.form?.querySelector('input:invalid') === input) input.focus()
+        }}
+        onChange={event => {
+          if (error) setError('')
+          onChange?.(event)
+        }}
+      />
+      {esClave && (
+        <Button unstyled className="login-reveal" aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          aria-pressed={visible} onClick={() => setVisible(actual => !actual)}>
+          {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </Button>
+      )}
+      </div>
+      {mayusculas && <p id={capsId} role="status" className="text-xs text-warning">Tienes activadas las mayúsculas.</p>}
+      {error && <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs leading-relaxed text-danger">
+        <AlertIcon className="mt-0.5 size-3.5 shrink-0" />{error}
+      </p>}
+    </>
+  )
+}
+
+function LoginField({ label, htmlFor, hint, children }: {
+  label: string
+  htmlFor: string
+  hint?: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      {children}
+      {hint && <p id={`${htmlFor}-hint`} className="text-xs leading-relaxed text-slate">{hint}</p>}
+    </div>
+  )
+}
+
+function LoginFeedback({ error = false, children }: { error?: boolean; children: ReactNode }) {
+  const Icon = error ? AlertIcon : InfoIcon
+  return (
+    <Alert variant={error ? 'destructive' : 'default'} role={error ? 'alert' : 'status'}
+      className={`login-feedback gap-x-2 px-3 py-2.5 text-sm leading-relaxed ${
+        error ? 'border-danger-line bg-danger-soft text-danger' : 'border-sky-line bg-sky-soft text-sky-deep'
+      }`}>
+      <Icon className="mt-0.5 size-4 shrink-0" />
+      <AlertDescription className="min-w-0 wrap-anywhere text-inherit">{children}</AlertDescription>
+    </Alert>
   )
 }
 
 function SubmitButton({ busy, idle }: { busy: boolean; idle: string }) {
   return (
-    <button
-      className="w-full rounded-lg bg-navy px-4 py-2.5 text-[13px] font-medium text-white transition-colors hover:bg-navy-deep disabled:opacity-60"
-      type="submit"
-      disabled={busy}
-    >
+    <Button type="submit" disabled={busy}
+      className="login-submit w-full rounded-lg font-semibold hover:bg-navy-deep disabled:bg-surface-muted disabled:text-navy-soft disabled:opacity-100">
+      {busy && <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
       {busy ? 'Procesando…' : idle}
-    </button>
+    </Button>
   )
 }

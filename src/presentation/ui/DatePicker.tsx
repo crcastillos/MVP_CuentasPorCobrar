@@ -1,6 +1,8 @@
 import { useId, type RefObject } from 'react'
 import { Field } from './Field'
 import { CalendarIcon } from './Icons'
+import { controlClassName } from './controls'
+import { DateInput } from './DateInput'
 
 /**
  * Selector de fecha (solo fecha, sin hora) basado en el control nativo.
@@ -49,10 +51,10 @@ export function DatePicker({
     >
       <div className="relative">
         <CalendarIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate" />
-        <input
+        <DateInput
           ref={inputRef}
           id={inputId}
-          type="date"
+         
           value={value}
           min={min}
           max={max}
@@ -61,7 +63,7 @@ export function DatePicker({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-3 text-[13px] text-ink focus:border-navy/40 focus:outline-none disabled:bg-mist disabled:text-slate"
+          className={`${controlClassName} pl-9`}
         />
       </div>
     </Field>

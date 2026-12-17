@@ -38,16 +38,13 @@ export function MarcoReporte({
 
   return (
     <section role="region" aria-label={title} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          <ChevronLeftIcon className="h-4 w-4" />
-          Volver a reportes
-        </Button>
-        <span className="text-xs text-slate">Informe</span>
-      </div>
+      <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={onClose}>
+        <ChevronLeftIcon className="h-4 w-4" />
+        Volver a reportes
+      </Button>
       <div>
-        <h2 className="font-display text-[21px] font-semibold leading-tight tracking-[-0.02em] text-navy">{title}</h2>
-        {subtitle ? <p className="mt-0.5 text-xs text-slate">{subtitle}</p> : null}
+        <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-navy max-sm:text-[22px]">{title}</h2>
+        {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
       {children}
       {footer ? <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">{footer}</div> : null}

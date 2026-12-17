@@ -15,22 +15,24 @@ namespace TributoSV.Infrastructure.Proveedores;
 
 public sealed record AltaProveedorRequest(string? TipoPersona, string? Nombre, string? NombreComercial,
     string? Nit, string? Dui, string? Nrc, string? Actividad, string? Departamento, string? Municipio,
-    string? Distrito, string? Complemento, string? Telefono, string? Correo);
+    string? Distrito, string? Complemento, string? Telefono, string? Correo,
+    string? PaisCodigo = null, string? NombreLegal = null, string? IdentificacionExtranjera = null);
 
 public sealed record FichaProveedor(string? Nombre, string? NombreComercial, string? Actividad, string? Departamento,
     string? Municipio, string? Distrito, string? Complemento, string? Telefono, string? Correo);
 public sealed record EditarProveedorRequest(FichaProveedor Ficha, [property: JsonRequired] long Revision);
 public sealed record EstadoProveedorRequest([property: JsonRequired] bool Activo, [property: JsonRequired] long Revision);
-public sealed record ProveedorDto(long Id, string TipoPersona, string Nombre, string? Nit, string? Dui, string Nrc,
-    string? NombreComercial, bool Activo, long Revision);
+public sealed record ProveedorDto(long Id, string? TipoPersona, string Nombre, string? Nit, string? Dui, string? Nrc,
+    string? NombreComercial, bool Activo, long Revision, string? PaisCodigo, string? IdentificacionExtranjera);
 public sealed record ProveedorDetalleDto(ProveedorDto Proveedor, FichaProveedor Ficha,
-    string ActividadNombre, string DepartamentoNombre, string MunicipioNombre, string DistritoNombre);
+    string? ActividadNombre, string? DepartamentoNombre, string? MunicipioNombre, string? DistritoNombre);
 public sealed record PaginaProveedores(IReadOnlyList<ProveedorDto> Items, int Total, int Page, int PageSize);
 
 public sealed class ProveedoresService(AppDbContext db)
 {
     private static readonly Expression<Func<Proveedor, ProveedorDto>> Resumen = p =>
-        new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision);
+        new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision,
+            p.PaisCodigo, p.IdentificacionExtranjera);
     private static readonly Func<Proveedor, ProveedorDto> MapearResumen = Resumen.Compile();
 
     private IQueryable<Proveedor> EnEmpresa(long empresaId) => db.Proveedores.Where(p => p.EmpresaId == empresaId);
@@ -69,9 +71,10 @@ public sealed class ProveedoresService(AppDbContext db)
             var termino = buscar.Trim().ToLowerInvariant();
             var identificador = termino.Replace("-", "").Replace(" ", "");
             consulta = consulta.Where(x => x.Nombre.ToLower().Contains(termino) ||
+                (x.IdentificacionExtranjera != null && x.IdentificacionExtranjera.ToLower().Contains(termino)) ||
                 (x.NombreComercial != null && x.NombreComercial.ToLower().Contains(termino)) || identificador != "" &&
                 ((x.Nit != null && x.Nit.Contains(identificador)) ||
-                 (x.Dui != null && x.Dui.Contains(identificador)) || x.Nrc.Contains(identificador)));
+                 (x.Dui != null && x.Dui.Contains(identificador)) || (x.Nrc != null && x.Nrc.Contains(identificador))));
         }
         var total = await consulta.CountAsync(ct);
         pagina = Math.Min(pagina, Math.Max(1, (int)Math.Ceiling(total / (double)tamano)));
@@ -82,13 +85,14 @@ public sealed class ProveedoresService(AppDbContext db)
 
     public Task<ProveedorDetalleDto?> ConsultarAsync(long empresaId, long id, CancellationToken ct) =>
         EnEmpresa(empresaId).AsNoTracking().Where(p => p.Id == id).Select(p => new ProveedorDetalleDto(
-            new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision),
+            new(p.Id, p.TipoPersona, p.Nombre, p.Nit, p.Dui, p.Nrc, p.NombreComercial, p.Activo, p.Revision,
+                p.PaisCodigo, p.IdentificacionExtranjera),
             new(p.Nombre, p.NombreComercial, p.Actividad, p.Departamento, p.Municipio, p.Distrito,
                 p.Complemento, p.Telefono, p.Correo),
-            db.ActividadesEconomicas.Where(x => x.Codigo == p.Actividad).Select(x => x.Nombre).First(),
-            db.Departamentos.Where(x => x.Codigo == p.Departamento).Select(x => x.Nombre).First(),
-            db.Municipios.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Municipio).Select(x => x.Nombre).First(),
-            db.Distritos.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Distrito).Select(x => x.Nombre).First()))
+            db.ActividadesEconomicas.Where(x => x.Codigo == p.Actividad).Select(x => x.Nombre).FirstOrDefault(),
+            db.Departamentos.Where(x => x.Codigo == p.Departamento).Select(x => x.Nombre).FirstOrDefault(),
+            db.Municipios.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Municipio).Select(x => x.Nombre).FirstOrDefault(),
+            db.Distritos.Where(x => x.Departamento == p.Departamento && x.Codigo == p.Distrito).Select(x => x.Nombre).FirstOrDefault()))
         .SingleOrDefaultAsync(ct);
 
     public async Task<ProveedorDto?> EditarAsync(long empresaId, long id, EditarProveedorRequest request, CancellationToken ct)
@@ -96,6 +100,12 @@ public sealed class ProveedoresService(AppDbContext db)
         var p = await EnEmpresa(empresaId).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (p is null) return null;
         VerificarRevision(p, request.Revision);
+        if (p.PaisCodigo is not null)
+        {
+            p.Nombre = Texto(request.Ficha.Nombre, "nombre", "el nombre legal", 250);
+            await GuardarCambioAsync(p, ct);
+            return MapearResumen(p);
+        }
         var ficha = ValidarFicha(request.Ficha);
         await ValidarCatalogosAsync(ficha, ct, p);
         p.Nombre = ficha.Nombre!;
@@ -141,6 +151,8 @@ public sealed class ProveedoresService(AppDbContext db)
 
     public async Task<ProveedorDto> CrearAsync(long empresaId, string operador, AltaProveedorRequest request, CancellationToken ct)
     {
+        if (!string.IsNullOrWhiteSpace(request.PaisCodigo))
+            return await CrearExtranjeroAsync(empresaId, operador, request, ct);
         var tipo = request.TipoPersona;
         if (tipo is not (Empresa.Natural or Empresa.Juridica))
             throw Error("tipoPersona", "Selecciona Natural o Jurídica.");
@@ -201,6 +213,39 @@ public sealed class ProveedoresService(AppDbContext db)
         }
         return MapearResumen(proveedor);
     }
+
+    private async Task<ProveedorDto> CrearExtranjeroAsync(long empresaId, string operador, AltaProveedorRequest request, CancellationToken ct)
+    {
+        var codigo = Texto(request.PaisCodigo, "paisCodigo", "el país", 20).ToUpperInvariant();
+        var nombre = Texto(request.NombreLegal ?? request.Nombre, "nombre", "el nombre legal", 250);
+        var identificacion = string.IsNullOrWhiteSpace(request.IdentificacionExtranjera) ? null
+            : Texto(request.IdentificacionExtranjera, "identificacionExtranjera", "la identificación extranjera", 100);
+        await using var tx = await db.IniciarTransaccionAsync(ct);
+        await db.BloquearCatalogoMaestroAsync("CAT020", ct);
+        if (!await PaisesExtranjeros().AnyAsync(x => x.Codigo == codigo, ct))
+            throw Error("paisCodigo", "Selecciona un país extranjero activo.");
+        var proveedor = new Proveedor
+        {
+            EmpresaId = empresaId, PaisCodigo = codigo, Nombre = nombre,
+            IdentificacionExtranjera = identificacion, IdentificacionExtranjeraNormalizada = identificacion?.ToUpperInvariant(),
+            CreadoPor = operador, CreadoEnUtc = DateTime.UtcNow,
+        };
+        db.Add(proveedor);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ProveedorConfiguration.ExtranjeroUnico })
+        {
+            throw new ConflictException("Ya existe un proveedor con esa identificación en el mismo país.", "PROVEEDOR_IDENTIFICACION_DUPLICADA");
+        }
+        return MapearResumen(proveedor);
+    }
+
+    public IQueryable<Pais> PaisesExtranjeros() => db.Paises.AsNoTracking()
+        .Where(x => x.Activo && x.Codigo != "SV" && x.Codigo != "SLV" && x.Nombre.Trim().ToUpper() != "EL SALVADOR");
 
     private static FichaProveedor ValidarFicha(FichaProveedor f)
     {

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Modal } from '../ui/Modal'
 import { Button } from '../ui/Button'
 import { Field } from '../ui/Field'
+import { Tabs } from '../ui/Tabs'
+import { controlClassName } from '../ui/controls'
 import { OtpInput } from './OtpInput'
 import { useAuth } from './AuthContext'
 import { formatCountdown, IDLE_TIMEOUT_MS, nextAccessRefreshDelayMs } from '../../application/session/session'
@@ -15,9 +17,10 @@ import {
   updateSmtp,
   type SmtpSettingsDto,
 } from '../../infrastructure/http/profile'
+import { Input } from '@/presentation/shadcn/ui/input'
+import { CheckboxInput } from '../ui/CheckboxInput'
 
-const inputClass =
-  'rounded-lg border border-line px-3 py-2 text-[12.5px] text-ink focus:border-navy/40 focus:outline-none'
+const inputClass = controlClassName
 
 const EMPTY_SMTP: SmtpSettingsDto = {
   host: '',
@@ -178,32 +181,17 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
   return (
     <Modal open={open} title="Mi perfil" subtitle="Gestiona tus datos, contraseña y correo saliente." onClose={onClose}>
       <div className="p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-mist p-1">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setTab(item.id)
-                setError(null)
-                setNotice(null)
-              }}
-              className={`rounded-md px-3 py-1.5 text-[12px] font-medium transition-colors ${
-                tab === item.id ? 'bg-white text-navy shadow-sm' : 'text-slate hover:text-navy'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <Tabs className="mb-4" ariaLabel="Configuración del perfil" panelId="panel-perfil" value={tab}
+          onChange={valor => { setTab(valor); setError(null); setNotice(null) }} items={tabs} />
 
+        <div id="panel-perfil" role="tabpanel" aria-labelledby={`panel-perfil-${tab}`}>
         {tab === 'datos' ? (
           <div className="flex flex-col gap-3">
             <Field label="Correo electrónico" htmlFor="perfil-email">
-              <input id="perfil-email" className={inputClass} value={me?.email ?? ''} readOnly />
+              <Input id="perfil-email" className={inputClass} value={me?.email ?? ''} readOnly />
             </Field>
             <Field label="Nombre completo" htmlFor="perfil-nombre">
-              <input id="perfil-nombre" className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+              <Input id="perfil-nombre" className={inputClass} value={nombre} onChange={(e) => setNombre(e.target.value)} />
             </Field>
             {session ? (
               <div className="rounded-lg border border-line bg-surface-soft px-3 py-2.5 text-xs leading-relaxed text-slate">
@@ -267,7 +255,7 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                   ) : null}
                 </div>
                 <Field label="Nueva contraseña" htmlFor="perfil-nueva-password">
-                  <input
+                  <Input
                     id="perfil-nueva-password"
                     className={inputClass}
                     type="password"
@@ -308,10 +296,10 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Field label="Host" htmlFor="perfil-smtp-host">
-                <input id="perfil-smtp-host" className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
+                <Input id="perfil-smtp-host" className={inputClass} value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} />
               </Field>
               <Field label="Puerto" htmlFor="perfil-smtp-puerto">
-                <input
+                <Input
                   id="perfil-smtp-puerto"
                   className={inputClass}
                   type="number"
@@ -320,10 +308,10 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                 />
               </Field>
               <Field label="Usuario" htmlFor="perfil-smtp-usuario">
-                <input id="perfil-smtp-usuario" className={inputClass} value={smtp.username} onChange={(e) => setSmtp({ ...smtp, username: e.target.value })} />
+                <Input id="perfil-smtp-usuario" className={inputClass} value={smtp.username} onChange={(e) => setSmtp({ ...smtp, username: e.target.value })} />
               </Field>
               <Field label="Contraseña (dejar vacío para conservar)" htmlFor="perfil-smtp-password">
-                <input
+                <Input
                   id="perfil-smtp-password"
                   className={inputClass}
                   type="password"
@@ -332,10 +320,10 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
                 />
               </Field>
               <Field label="Remitente (nombre)" htmlFor="perfil-smtp-remitente-nombre">
-                <input id="perfil-smtp-remitente-nombre" className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
+                <Input id="perfil-smtp-remitente-nombre" className={inputClass} value={smtp.fromName} onChange={(e) => setSmtp({ ...smtp, fromName: e.target.value })} />
               </Field>
               <Field label="Remitente (correo)" htmlFor="perfil-smtp-remitente-correo">
-                <input
+                <Input
                   id="perfil-smtp-remitente-correo"
                   className={inputClass}
                   value={smtp.fromEmail}
@@ -344,8 +332,8 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
               </Field>
             </div>
             <label className="flex items-center gap-2 text-[12px] text-slate">
-              <input
-                type="checkbox"
+              <CheckboxInput
+               
                 checked={smtp.useSsl}
                 onChange={(e) => setSmtp({ ...smtp, useSsl: e.target.checked })}
               />
@@ -364,8 +352,8 @@ export function ProfileModal({ open, onClose, accesoLegado }: { open: boolean; o
 
         {error ? <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p> : null}
         {notice ? <p className="mt-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-link">{notice}</p> : null}
+        </div>
       </div>
     </Modal>
   )
 }
-

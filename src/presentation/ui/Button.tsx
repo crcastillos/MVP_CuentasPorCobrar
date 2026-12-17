@@ -1,41 +1,48 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, ComponentType, ReactNode, SVGProps } from 'react'
+import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
+import { cn } from '@/presentation/shadcn/utils'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSolid' | 'info' | 'success'
+type Variant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'danger'
+  | 'dangerSolid'
+  | 'selected'
+  | 'success'
+  | 'info'
+  | 'warning'
 type Size = 'sm' | 'md'
 
-const variants: Record<Variant, string> = {
-  primary:
-    'bg-navy text-white shadow-[0_10px_20px_-14px_rgba(15,47,99,0.9)] hover:bg-navy-deep active:bg-navy-deep disabled:bg-slate-soft',
-  secondary:
-    'bg-white text-navy border border-line-strong hover:border-navy/40 hover:bg-surface-soft active:bg-[#eef4fb] disabled:text-slate-soft',
-  ghost: 'text-navy hover:bg-navy/5 active:bg-navy/10 disabled:text-slate-soft',
-  danger: 'text-danger bg-danger-soft border border-danger-line hover:bg-[#fde7e4]',
-  dangerSolid:
-    'bg-danger text-white border border-danger shadow-[0_10px_20px_-14px_rgba(180,35,24,0.9)] hover:bg-[#991b12] active:bg-[#7f150e] disabled:bg-slate-soft disabled:border-slate-soft',
-  info: 'bg-sky-soft text-link border border-sky-line hover:bg-[#d9eefb] active:bg-[#cbe6f9]',
-  success: 'bg-teal-soft text-teal-deep border border-teal-line hover:bg-[#d7f2ea] active:bg-[#cdf0e6] disabled:text-slate-soft',
-}
+const variants = {
+  primary: 'default', secondary: 'outline', ghost: 'ghost', danger: 'destructiveSoft', dangerSolid: 'destructive',
+  selected: 'info', success: 'success', info: 'info', warning: 'warning',
+} as const
 
 const sizes: Record<Size, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-[12px]',
-  md: 'h-10 gap-2 rounded-xl px-4 text-[13px]',
+  sm: 'h-auto min-h-9 gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold leading-tight',
+  md: 'h-auto min-h-11 gap-2 rounded-lg px-4 py-2 text-sm font-semibold leading-tight sm:min-h-10',
 }
 
 export function Button({
   variant = 'primary',
   size = 'md',
+  icon: Icon,
   className = '',
   children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; children?: ReactNode }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant; size?: Size; icon?: ComponentType<SVGProps<SVGSVGElement>>; children?: ReactNode
+}) {
   return (
-    <button
-      type="button"
-      className={`inline-flex items-center justify-center font-medium transition-colors disabled:cursor-not-allowed ${variants[variant]} ${sizes[size]} ${className}`}
+    <BotonBase
+      variant={variants[variant]}
+      className={cn('min-w-0 shrink whitespace-normal text-center', sizes[size], variant === 'selected' && 'bg-sky-soft', className)}
       {...props}
     >
+      {Icon ? <Icon aria-hidden="true" className="size-4 shrink-0" /> : null}
       {children}
-    </button>
+    </BotonBase>
   )
 }
 
@@ -66,14 +73,15 @@ export function IconButton({
   }
 
   return (
-    <button
-      type="button"
+    <BotonBase
+      variant="ghost"
+      size="icon"
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:text-slate-soft disabled:hover:bg-transparent ${revealTone ? `text-slate ${interactiveTones[tone]}` : tones[tone]} ${className}`}
+      className={cn('size-11 rounded-lg sm:size-9', revealTone ? `text-slate ${interactiveTones[tone]}` : tones[tone], className)}
       {...props}
     >
       {children}
-    </button>
+    </BotonBase>
   )
 }

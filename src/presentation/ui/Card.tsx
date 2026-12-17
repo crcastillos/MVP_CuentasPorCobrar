@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
+import { Card as TarjetaBase } from '@/presentation/shadcn/ui/card'
+import { Badge as InsigniaBase } from '@/presentation/shadcn/ui/badge'
+import { cn } from '@/presentation/shadcn/utils'
 
-export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
+export function Card({ className = '', ariaLabelledby, children, ...resto }: {
+  className?: string; ariaLabelledby?: string; children: ReactNode
+}) {
   return (
-    <section
-      className={`rounded-2xl border border-line bg-white shadow-[0_18px_45px_-32px_rgba(15,47,99,0.45)] ${className}`}
-    >
-      {children}
-    </section>
+    <TarjetaBase asChild className={cn('block gap-0 rounded-2xl border-border py-0 text-foreground shadow-[0_1px_2px_0_rgba(15,23,42,0.04)]', className)}>
+      <section {...resto} aria-labelledby={ariaLabelledby}>{children}</section>
+    </TarjetaBase>
   )
 }
 
@@ -20,25 +23,26 @@ export function CardHeader({
   action?: ReactNode
 }) {
   return (
-    <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-2.5 sm:px-5">
+    <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line px-5 py-4">
       <div className="min-w-0">
-        <h2 className="font-display text-[14px] font-semibold leading-tight tracking-[-0.01em] text-navy">{title}</h2>
-        {description ? <p className="mt-0.5 text-xs leading-snug text-slate">{description}</p> : null}
+        <h2 className="text-base font-semibold leading-tight text-navy">{title}</h2>
+        {description ? <p className="mt-1 text-sm leading-snug text-slate">{description}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 items-center gap-1.5">{action}</div> : null}
     </header>
   )
 }
 
-type Tone = 'navy' | 'sky' | 'teal' | 'neutral' | 'danger' | 'warn'
+type Tone = 'navy' | 'sky' | 'teal' | 'neutral' | 'success' | 'danger' | 'warn'
 
 const tones: Record<Tone, string> = {
   navy: 'bg-navy/8 text-navy border-navy/10',
   sky: 'bg-sky-soft text-sky-deep border-sky-line',
   teal: 'bg-teal-soft text-teal-deep border-teal-line',
-  neutral: 'bg-surface-muted text-slate border-line',
+  neutral: 'bg-surface-muted text-navy-soft border-line',
+  success: 'bg-success-soft text-success border-success-line',
   danger: 'bg-danger-soft text-danger border-danger-line',
-  warn: 'bg-warn-soft text-warn border-warn-line',
+  warn: 'bg-warn-soft text-warn-deep border-warn-line',
 }
 
 export function Badge({
@@ -51,10 +55,8 @@ export function Badge({
   children: ReactNode
 }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium leading-5 ${tones[tone]} ${className}`}
-    >
+    <InsigniaBase variant="outline" className={cn('gap-1.5 overflow-visible whitespace-normal rounded-lg px-2.5 py-1 leading-4', tones[tone], className)}>
       {children}
-    </span>
+    </InsigniaBase>
   )
 }

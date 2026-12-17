@@ -12,6 +12,12 @@
 .libro-ventas-tabla tfoot th, .libro-ventas-resumen th { text-align: left; }
 .libro-ventas-importe { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Solo en pantalla: ayuda a seguir la fila sin tocar la impresión. */
+@media screen {
+  .libro-ventas-tabla tbody tr:nth-child(even) { background: var(--color-surface-alt); }
+  .libro-ventas-tabla tbody tr:hover { background: var(--color-sky-soft); }
+}
+
 @page libro-ventas { size: A4 landscape; margin: 9mm; }
 @media print {
   body:has(.libro-ventas-impreso) .app-backdrop > :not(main),

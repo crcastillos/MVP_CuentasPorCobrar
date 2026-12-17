@@ -46,6 +46,8 @@ public interface IAppDbContext
     DbSet<Cliente> Clientes { get; }
     DbSet<Empresa> Empresas { get; }
     DbSet<Proveedor> Proveedores { get; }
+    DbSet<Producto> Productos { get; }
+    DbSet<LineaIngresoInventario> LineasIngresoInventario { get; }
     DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);

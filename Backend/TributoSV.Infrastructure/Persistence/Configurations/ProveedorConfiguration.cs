@@ -9,19 +9,23 @@ public sealed class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
     public const string NitUnico = "ux_proveedores_empresa_nit";
     public const string DuiUnico = "ux_proveedores_empresa_dui";
     public const string NrcUnico = "ux_proveedores_empresa_nrc";
+    public const string ExtranjeroUnico = "ux_proveedores_empresa_pais_identificacion";
 
     public void Configure(EntityTypeBuilder<Proveedor> b)
     {
         b.ToTable("proveedores", t =>
         {
             t.HasCheckConstraint("ck_proveedores_identificacion",
-                "(tipo_persona = '1' AND (nit IS NOT NULL OR dui IS NOT NULL)) OR (tipo_persona = '2' AND nit IS NOT NULL AND dui IS NULL)");
+                "(pais_codigo IS NULL AND tipo_persona IS NOT NULL AND ((tipo_persona = '1' AND (nit IS NOT NULL OR dui IS NOT NULL)) OR (tipo_persona = '2' AND nit IS NOT NULL AND dui IS NULL))) OR (pais_codigo IS NOT NULL AND tipo_persona IS NULL AND nit IS NULL AND dui IS NULL AND nrc IS NULL)");
             t.HasCheckConstraint("ck_proveedores_documentos",
-                "(nit IS NULL OR nit ~ '^([0-9]{9}|[0-9]{14})$') AND (dui IS NULL OR dui ~ '^[0-9]{9}$') AND nrc ~ '^[0-9]{2,8}$'");
+                "(nit IS NULL OR nit ~ '^([0-9]{9}|[0-9]{14})$') AND (dui IS NULL OR dui ~ '^[0-9]{9}$') AND (pais_codigo IS NOT NULL OR (nrc IS NOT NULL AND nrc ~ '^[0-9]{2,8}$'))");
             t.HasCheckConstraint("ck_proveedores_datos",
-                "length(btrim(nombre)) > 0 AND length(btrim(complemento)) > 0 AND length(btrim(telefono)) >= 8 AND length(btrim(correo)) >= 6");
+                "length(btrim(nombre)) > 0 AND (pais_codigo IS NOT NULL OR (actividad IS NOT NULL AND departamento IS NOT NULL AND municipio IS NOT NULL AND distrito IS NOT NULL AND coalesce(length(btrim(complemento)), 0) > 0 AND coalesce(length(btrim(telefono)), 0) >= 8 AND coalesce(length(btrim(correo)), 0) >= 6))");
         });
         b.Property(x => x.TipoPersona).HasMaxLength(20);
+        b.Property(x => x.PaisCodigo).HasMaxLength(20);
+        b.Property(x => x.IdentificacionExtranjera).HasMaxLength(100);
+        b.Property(x => x.IdentificacionExtranjeraNormalizada).HasMaxLength(100);
         b.Property(x => x.Nombre).HasMaxLength(250);
         b.Property(x => x.NombreComercial).HasMaxLength(150);
         b.Property(x => x.Nit).HasMaxLength(14);
@@ -41,6 +45,9 @@ public sealed class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
         b.HasIndex(x => new { x.EmpresaId, x.Nit }).IsUnique().HasDatabaseName(NitUnico).HasFilter("nit IS NOT NULL");
         b.HasIndex(x => new { x.EmpresaId, x.Dui }).IsUnique().HasDatabaseName(DuiUnico).HasFilter("dui IS NOT NULL");
         b.HasIndex(x => new { x.EmpresaId, x.Nrc }).IsUnique().HasDatabaseName(NrcUnico);
+        b.HasIndex(x => new { x.EmpresaId, x.PaisCodigo, x.IdentificacionExtranjeraNormalizada })
+            .IsUnique().HasDatabaseName(ExtranjeroUnico).HasFilter("identificacion_extranjera_normalizada IS NOT NULL");
+        b.HasOne<Pais>().WithMany().HasForeignKey(x => x.PaisCodigo).HasPrincipalKey(x => x.Codigo).OnDelete(DeleteBehavior.Restrict);
 
         b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<TipoPersona>().WithMany().HasForeignKey(x => x.TipoPersona).HasPrincipalKey(x => x.Codigo).OnDelete(DeleteBehavior.Restrict);
