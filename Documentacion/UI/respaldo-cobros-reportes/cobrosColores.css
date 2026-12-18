@@ -1,0 +1,162 @@
+/*
+ * Paleta de «Mobile Apps – Prototyping Kit» (página Styles) en Cuentas por cobrar.
+ * Los textos sobre blanco o fondo suave usan el tono del kit oscurecido lo justo para 4.5:1.
+ * Los reportes generados quedan fuera: el contenedor que incluye un [data-sin-kit] conserva sus colores.
+ */
+
+/* Valores base para devolverlos a las vistas de documentos (data-sin-color). */
+:root {
+  --original-background: var(--background);
+  --original-foreground: var(--foreground);
+  --original-card-foreground: var(--card-foreground);
+  --original-popover-foreground: var(--popover-foreground);
+  --original-secondary: var(--secondary);
+  --original-secondary-foreground: var(--secondary-foreground);
+  --original-muted: var(--muted);
+  --original-muted-foreground: var(--muted-foreground);
+  --original-border: var(--border);
+  --original-input: var(--input);
+  --original-destructive: var(--destructive);
+  --original-color-navy: var(--color-navy);
+  --original-color-ink: var(--color-ink);
+  --original-color-slate: var(--color-slate);
+  --original-color-mist: var(--color-mist);
+  --original-color-line: var(--color-line);
+}
+
+[data-color-modulo='cobros']:not(:has([data-sin-kit])),
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  /* Highlight */
+  --modulo: #006af2;
+  --modulo-hondo: #0057c8;
+  --modulo-texto: #0057c8;
+  --modulo-suave: #eaf2ff;
+  --modulo-linea: #b4dbff;
+  --modulo-fila: #f8f9fe;
+  --primary: var(--modulo);
+  --primary-hover: var(--modulo-hondo);
+  --ring: var(--modulo);
+  --accent: var(--modulo-suave);
+  --accent-foreground: var(--modulo-texto);
+  --accent-brand: var(--modulo);
+  --color-teal: var(--modulo);
+  --color-teal-deep: var(--modulo-texto);
+  --color-teal-soft: var(--modulo-suave);
+  --color-teal-line: var(--modulo-linea);
+  --color-link: var(--modulo-texto);
+  --color-sky-soft: var(--modulo-suave);
+  --color-sky-deep: var(--modulo-hondo);
+  --color-sky-line: var(--modulo-linea);
+  --info: var(--modulo-texto);
+  --info-soft: var(--modulo-suave);
+
+  /* Neutral */
+  --background: #ffffff;
+  --foreground: #1f2024;
+  --card-foreground: #1f2024;
+  --popover-foreground: #1f2024;
+  --secondary: #f8f9fe;
+  --secondary-foreground: #1f2024;
+  --muted: #f8f9fe;
+  --muted-foreground: #64656d;
+  --border: #e8e9f1;
+  --input: #8f9098;
+  --brand-ink: #1f2024;
+  --color-navy: #1f2024;
+  --color-navy-soft: #2f3036;
+  --color-ink: #1f2024;
+  --color-slate: #494a50;
+  --color-slate-soft: #64656d;
+  --color-help: #494a50;
+  --color-sky: #64656d;
+  --color-mist: #f8f9fe;
+  --color-surface-soft: #f8f9fe;
+  --color-surface-muted: #e8e9f1;
+  --color-surface-alt: #f8f9fe;
+  --color-surface-input: #f8f9fe;
+  --color-surface-page: #ffffff;
+  --color-line: #e8e9f1;
+  --color-line-strong: #8f9098;
+
+  /* Support */
+  --success: #22735a;
+  --success-soft: #e7f4e8;
+  --color-success: #22735a;
+  --color-success-soft: #e7f4e8;
+  --color-success-line: #3ac0a0;
+  --warning: #9a4b12;
+  --warning-soft: #fff4e4;
+  --warning-icon: #e86339;
+  --color-warn: #b04420;
+  --color-warn-deep: #9a4b12;
+  --color-warn-soft: #fff4e4;
+  --color-warn-soft-strong: #ffe8cc;
+  --color-warn-line: #ffb37c;
+  --destructive: #c8202f;
+  --destructive-soft: #ffe2e5;
+  --color-danger: #c8202f;
+  --color-danger-soft: #ffe2e5;
+  --color-danger-line: #ff616d;
+}
+
+[data-color-modulo='cobros'] [data-sin-color] {
+  --background: var(--original-background);
+  --foreground: var(--original-foreground);
+  --card-foreground: var(--original-card-foreground);
+  --popover-foreground: var(--original-popover-foreground);
+  --secondary: var(--original-secondary);
+  --secondary-foreground: var(--original-secondary-foreground);
+  --muted: var(--original-muted);
+  --muted-foreground: var(--original-muted-foreground);
+  --border: var(--original-border);
+  --input: var(--original-input);
+  --destructive: var(--original-destructive);
+  --color-navy: var(--original-color-navy);
+  --color-ink: var(--original-color-ink);
+  --color-slate: var(--original-color-slate);
+  --color-mist: var(--original-color-mist);
+  --color-line: var(--original-color-line);
+}
+
+/* Fondo blanco, como las pantallas del kit. */
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([data-slot='sidebar-wrapper'], [data-slot='sidebar-inset'].app-backdrop) {
+  background-color: #fff;
+}
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) {
+  color: var(--foreground);
+}
+
+/* Tarjetas en el gris más claro del kit. */
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) [data-slot='card']:not([data-sin-color], [data-sin-color] *) {
+  border-color: #e8e9f1;
+  background: #f8f9fe;
+  box-shadow: none;
+}
+
+/* Botón secundario: contorno azul. */
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']):not([data-sin-color] *),
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
+  border: 1px solid var(--modulo);
+  background: #fff;
+  color: var(--modulo-texto);
+}
+
+/* Filtros como etiquetas del kit. */
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) [role='group'][aria-label='Filtrar por estado de cobro'] > button[data-state='off'] {
+  background: #eaf2ff;
+  color: #0057c8;
+}
+
+/* Estados. */
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-neutro,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-neutro { --estado: #494a50; --estado-suave: #e8e9f1; }
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-proceso,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-proceso { --estado: #0057c8; --estado-suave: #eaf2ff; }
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-atencion,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-atencion { --estado: #805200; --estado-suave: #fff4e4; }
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-correcto,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-correcto { --estado: #22735a; --estado-suave: #e7f4e8; }
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-error,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-error { --estado: #c8202f; --estado-suave: #ffe2e5; }
+[data-color-modulo='cobros']:not(:has([data-sin-kit])) .estado-vencido,
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [role='dialog'] .estado-vencido { --estado: #a8401c; --estado-suave: #fff4e4; }

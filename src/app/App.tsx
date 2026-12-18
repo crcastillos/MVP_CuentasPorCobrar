@@ -7,6 +7,9 @@ import { ProfileModal } from '../presentation/auth/ProfileModal'
 import { AppFooter } from '../presentation/layout/AppFooter'
 import { MainMenu, MenuBodega, MenuCompras, MenuVentas } from '../presentation/layout/MainMenu'
 import { AppSidebar } from '../presentation/layout/AppSidebar'
+import { BarraInferior } from '../presentation/layout/BarraInferior'
+import '../presentation/receivables/cobrosMovil.css'
+import '../presentation/receivables/cobrosColores.css'
 import { Migas } from '../presentation/layout/Migas'
 import {
   grupoPadre, migasDePan, puedeVerModulo, titulosPestanaCobros, titulosVista, type Destino, type PestanaCobros, type Vista, type VistaModulo,
@@ -189,6 +192,7 @@ function AppShell({ email }: { email: string }) {
         </main>
 
         <AppFooter />
+        {acceso && !error ? <BarraInferior acceso={acceso} vista={vistaActual} onNavigate={navegar} /> : null}
       </SidebarInset>
 
       <ProfileModal returnFocusTo={botonCuenta} open={profileOpen} onClose={() => setProfileOpen(false)} accesoLegado={acceso?.legado ?? false} />

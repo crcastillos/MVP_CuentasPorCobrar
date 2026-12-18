@@ -1,0 +1,172 @@
+/*
+ * Cuentas por cobrar con el lenguaje de «Mobile Apps – Prototyping Kit»: fondo gris, grupos blancos
+ * redondeados, control segmentado y campos rellenos. En celular las ventanas suben desde abajo y en
+ * escritorio entran como panel lateral. Los colores del kit están en cobrosColores.css.
+ * No se tocan los reportes generados (data-sin-kit) ni las vistas de documentos (data-sin-color).
+ */
+
+/* Pestañas como control segmentado. */
+[data-color-modulo='cobros'] [data-slot='tabs-list']:not([data-sin-kit] *) {
+  gap: 2px;
+  border: 0;
+  border-radius: 12px;
+  background: #f8f9fe;
+  padding: 3px;
+}
+[data-color-modulo='cobros'] [data-slot='tabs-trigger']:not([data-sin-kit] *) {
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+[data-color-modulo='cobros'] [data-slot='tabs-trigger'][data-state='active']:not([data-sin-kit] *) {
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.14);
+}
+
+/* Título grande. */
+[data-color-modulo='cobros'] h1:not([data-sin-kit] *, [data-sin-color] *) {
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+/* Grupos. */
+[data-color-modulo='cobros'] [data-slot='card']:not([data-sin-kit] *, [data-sin-color] *) {
+  border-color: transparent;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.04);
+}
+
+/* Filtros por estado como chips. */
+[data-color-modulo='cobros'] [role='group'][aria-label='Filtrar por estado de cobro'] > button {
+  border-color: transparent;
+}
+[data-color-modulo='cobros'] [role='group'][aria-label='Filtrar por estado de cobro'] > button[data-state='on'] {
+  background: var(--modulo);
+  color: #fff;
+}
+
+/* DTE registrados: lista agrupada con separadores. */
+[data-color-modulo='cobros'] ul[aria-label='DTE registrados'] {
+  gap: 0;
+}
+[data-color-modulo='cobros'] div:has(> ul[aria-label='DTE registrados']) {
+  padding: 0;
+}
+[data-color-modulo='cobros'] ul[aria-label='DTE registrados'] > li {
+  border-width: 0 0 1px;
+  border-radius: 0;
+  padding: 14px 16px;
+}
+[data-color-modulo='cobros'] ul[aria-label='DTE registrados'] > li > button {
+  border-radius: 0;
+}
+[data-color-modulo='cobros'] table[aria-label='DTE registrados'] thead {
+  background: transparent;
+}
+
+/* Campos con borde de 3:1 para que el control se distinga. */
+[data-color-modulo='cobros'] :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'], select):not([data-sin-kit] *),
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) :is([data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger'], select) {
+  min-height: 44px;
+  border-color: #8f9098;
+  border-radius: 12px;
+  background-color: #fff;
+}
+
+/* Botones de acción redondeados. */
+[data-color-modulo='cobros'] [data-slot='button']:is([data-variant='default'], [data-variant='secondary'], [data-variant='outline']):not([data-sin-kit] *),
+body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) [data-slot='button']:is([data-variant='default'], [data-variant='secondary'], [data-variant='outline']) {
+  border-radius: 12px;
+}
+
+@media (max-width: 1023.98px) {
+  [data-color-modulo='cobros'] [data-slot='tabs-list']:not([data-sin-kit] *) {
+    display: flex;
+    width: 100%;
+  }
+  [data-color-modulo='cobros'] [data-slot='tabs-trigger']:not([data-sin-kit] *) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+
+  /* Filtros en una fila deslizable. */
+  [data-color-modulo='cobros'] [role='group'][aria-label='Filtrar por estado de cobro'] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding: 3px 1rem;
+    scrollbar-width: none;
+  }
+  [data-color-modulo='cobros'] [role='group'][aria-label='Filtrar por estado de cobro'] > button {
+    flex: none;
+    min-height: 40px;
+  }
+
+  [data-color-modulo='cobros'] [data-slot='button']:is([data-variant='default'], [data-variant='secondary'], [data-variant='outline']):not([data-sin-kit] *),
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) [data-slot='button']:is([data-variant='default'], [data-variant='secondary'], [data-variant='outline']) {
+    min-height: 44px;
+  }
+
+  /* Ventanas como hoja inferior. */
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) :is([data-slot='dialog-overlay'], [data-slot='alert-dialog-overlay']):not(:has([data-sin-color])) {
+    align-items: flex-end;
+    padding: 24px 0 0;
+  }
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color])) {
+    width: 100%;
+    max-width: none;
+    max-height: 92dvh;
+    border: 0;
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* Asidero de la hoja. */
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color]))::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    width: 36px;
+    height: 5px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: #c5c6cc;
+  }
+}
+
+/* Escritorio: las ventanas de trabajo entran como panel lateral; las confirmaciones siguen centradas. */
+@media (min-width: 1024px) {
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-overlay']:not(:has([data-sin-color], [role='alertdialog'])) {
+    align-items: stretch;
+    justify-content: flex-end;
+    padding: 8px;
+  }
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color])):not([role='alertdialog']) {
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 24px;
+  }
+  body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color])):not([role='alertdialog']) > footer {
+    margin-top: auto;
+    border-radius: 0 0 24px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (max-width: 1023.98px) {
+    body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color])) { animation: hoja-sube 0.25s ease-out; }
+  }
+  @media (min-width: 1024px) {
+    body:has([data-color-modulo='cobros']):not(:has([data-sin-kit])) [data-slot='dialog-content']:not(:has([data-sin-color])):not([role='alertdialog']) { animation: panel-entra 0.25s ease-out; }
+  }
+}
+
+@keyframes hoja-sube {
+  from { transform: translateY(40px); opacity: 0.4; }
+}
+@keyframes panel-entra {
+  from { transform: translateX(40px); opacity: 0.4; }
+}

@@ -29,5 +29,5 @@ body [role='dialog'].franja-estado.franja-estado.franja-estado { border-top: 5px
 }
 
 /* Barra fija de un formulario largo; el campo enfocado no queda tapado (WCAG 2.2, 2.4.11). */
-.barra-guardar { position: sticky; bottom: 0; z-index: 10; box-shadow: 0 -8px 20px -14px rgb(11 16 32 / 0.45); }
+.barra-guardar { position: sticky; bottom: var(--barra-inferior, 0px); z-index: 10; box-shadow: 0 -8px 20px -14px rgb(11 16 32 / 0.45); }
 form:has(.barra-guardar) :is(input, textarea, button, h3, [role='textbox']) { scroll-margin-bottom: 120px; }

@@ -361,6 +361,14 @@ export function LoginScreen() {
           <span className="login-mark" aria-hidden="true"><ShieldIcon className="h-6 w-6" /></span>
           <span className="login-wordmark">INNOVASAL <span>Finanzas</span></span>
         </div>
+        <div className="login-art" aria-hidden="true">
+          <span className="login-orbit" />
+          <span className="login-circle" />
+          <span className="login-dot login-dot-1" />
+          <span className="login-dot login-dot-2" />
+          <span className="login-dot login-dot-3" />
+          <span className="login-art-card"><LockKeyhole /></span>
+        </div>
         <div className="login-brand-message">
           <span className="login-brand-rule" aria-hidden="true" />
           <p className="login-brand-statement">Claridad y control<br />en cada acceso.</p>

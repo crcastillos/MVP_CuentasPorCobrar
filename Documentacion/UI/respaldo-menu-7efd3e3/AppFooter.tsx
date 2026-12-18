@@ -1,0 +1,23 @@
+import { ShieldIcon } from '../ui/Icons'
+
+export function AppFooter() {
+  return (
+    <footer className="mt-auto border-t border-line bg-white">
+      <div className="mx-auto flex w-full max-w-[1760px] items-center justify-between gap-3 px-4 py-4 text-xs text-slate sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-navy text-white">
+            <ShieldIcon className="h-3.5 w-3.5" />
+          </span>
+          <span className="font-display text-[12px] font-semibold whitespace-nowrap text-navy">INNOVASAL Finanzas</span>
+          <span className="hidden text-slate-soft sm:inline">·</span>
+          <span className="hidden truncate sm:inline">Cuentas por cobrar · Documentos tributarios electrónicos</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5 text-xs text-slate">
+          <span className="whitespace-nowrap">El Salvador</span>
+          <span className="h-1 w-1 rounded-full bg-slate-soft/60" />
+          <span className="font-mono">v1.0</span>
+        </div>
+      </div>
+    </footer>
+  )
+}

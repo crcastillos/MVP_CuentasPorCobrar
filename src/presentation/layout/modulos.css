@@ -123,6 +123,6 @@ body:has([data-color-modulo]) :is([role='dialog'], [role='alertdialog']):not([da
 
 /* Barra lateral: la marca de la vista activa toma el color de su módulo. */
 [data-nav-modulo='ventas'] { --sidebar-ring: #1d4ed8; --sidebar-accent: #eaf0ff; --sidebar-accent-foreground: #1d4ed8; }
-[data-nav-modulo='cobros'] { --sidebar-ring: #047857; --sidebar-accent: #e3f5ec; --sidebar-accent-foreground: #065f46; }
+[data-nav-modulo='cobros'] { --sidebar-ring: #006af2; --sidebar-accent: #eaf2ff; --sidebar-accent-foreground: #0057c8; }
 [data-nav-modulo='compras'] { --sidebar-ring: #b45309; --sidebar-accent: #fdf0dc; --sidebar-accent-foreground: #92400e; }
 [data-nav-modulo='bodega'] { --sidebar-ring: #6d28d9; --sidebar-accent: #f0e9fe; --sidebar-accent-foreground: #5b21b6; }

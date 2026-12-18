@@ -9,6 +9,7 @@ import {
 } from '@/presentation/shadcn/ui/sidebar'
 import { ShieldIcon } from '../ui/Icons'
 import { seccionesNavegacion, type Destino, type PestanaCobros, type Vista } from './navegacion'
+import './chrome.css'
 
 /** Barra lateral de navegación: colapsable a iconos en escritorio y panel (Sheet) en celular. */
 export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
@@ -33,7 +34,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex min-h-11 items-center gap-3 overflow-hidden px-1">
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-ink text-white">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center chrome-marca rounded-xl text-white">
             <ShieldIcon className="size-5" />
           </span>
           <div className={`min-w-0 leading-tight group-data-[collapsible=icon]:hidden ${isMobile ? 'pr-9' : ''}`}>

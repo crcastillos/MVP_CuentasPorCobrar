@@ -81,12 +81,12 @@ function useFocoMenu(enfocar?: string) {
 }
 
 const iconoTono: Record<string, string> = {
-  ventas: 'bg-(--acento-fondo) text-(--acento)',
-  cobros: 'bg-(--acento-fondo) text-(--acento)',
-  compras: 'bg-(--acento-fondo) text-(--acento)',
-  bodega: 'bg-(--acento-fondo) text-(--acento)',
+  ventas: 'bg-(--acento) text-white',
+  cobros: 'bg-(--acento) text-white',
+  compras: 'bg-(--acento) text-white',
+  bodega: 'bg-(--acento) text-white',
   presupuestos: 'bg-menu-azul/10 text-menu-azul',
-  empresas: 'bg-menu-tinta text-white',
+  empresas: 'bg-menu-azul text-white',
   configuraciones: 'bg-menu-niebla text-menu-tinta',
 }
 
@@ -109,11 +109,11 @@ function TarjetaPanel({ item, onSelect }: {
   const Icono = item.Icono
   return (
     <div data-modulo-menu={item.id} className="min-w-0">
-      <Card className="menu-tarjeta group h-full gap-0 rounded-2xl border-menu-filete py-0 shadow-xs">
+      <Card className="menu-tarjeta group h-full gap-0 bg-white border-menu-filete py-0 shadow-xs">
         <Button unstyled type="button" onClick={() => onSelect(item.destino)}
           aria-label={`Abrir ${item.titulo}`}
-          className="flex w-full items-start gap-3 rounded-t-2xl p-4 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-menu-azul">
-          <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconoTono[item.id] ?? iconoTono.configuraciones}`}>
+          className="flex w-full items-start gap-3 rounded-t-[1.75rem] p-5 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-menu-azul">
+          <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${iconoTono[item.id] ?? iconoTono.configuraciones}`}>
             <Icono className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
                 {rapidos.map((item, indice) => (
                   <li key={item.id} className={indice === 0 ? 'col-span-3 sm:col-auto' : undefined}>
                     <Button type="button" variant={indice === 0 ? 'default' : 'outline'} onClick={() => onSelect(item.destino)}
-                      className={indice === 0 ? 'menu-rapido-principal h-12 w-full gap-2 rounded-xl px-5 font-semibold sm:h-10 sm:w-auto' : 'menu-rapido h-auto min-h-14 w-full flex-col gap-1 rounded-xl border-menu-filete px-2 py-2 text-center text-xs leading-tight text-menu-tinta sm:h-10 sm:min-h-0 sm:w-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-sm'}>
+                      className={indice === 0 ? 'menu-rapido-principal h-12 w-full gap-2 rounded-full px-5 font-semibold sm:h-10 sm:w-auto' : 'menu-rapido h-auto min-h-14 w-full flex-col gap-1 whitespace-normal rounded-2xl border-menu-filete px-2 py-2 text-center text-xs leading-tight text-menu-tinta sm:h-10 sm:min-h-0 sm:w-auto sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm'}>
                       <item.Icono aria-hidden="true" className="h-4 w-4" />{item.titulo}
                     </Button>
                   </li>
