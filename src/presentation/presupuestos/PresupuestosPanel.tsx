@@ -8,17 +8,17 @@ import { ErrorState, LoadingState } from '../ui/States'
 import { Card } from '../ui/Card'
 import { PageHeader } from '../ui/Layout'
 import { Money } from '../ui/Money'
+import { FiltroEstados } from '../ui/FiltroEstados'
 import { controlClassName } from '../ui/controls'
 import { EditorPresupuesto } from './EditorPresupuesto'
 import { RevisionPresupuesto } from './RevisionPresupuesto'
-import { claseEstado, estadosPresupuesto } from './estadosPresupuesto'
+import { estadosPresupuesto, tonoEstado } from './estadosPresupuesto'
 import { BadgeVencido, EstadoPresupuestoBadge } from './EstadoPresupuestoBadge'
-import { fechaCorta, vigencia } from './formato'
+import { fechaCorta, vigencia } from '../ui/formatos'
+import { claseTono } from '../ui/estados'
 import { iconos } from '../layout/navegacion'
 import { Input } from '@/presentation/shadcn/ui/input'
-import { Toggle } from '@/presentation/shadcn/ui/toggle'
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/presentation/shadcn/ui/table'
-import './presupuestos.css'
 
 const tipos = { '01': 'Factura (DTE-01)', '03': 'Crédito fiscal (DTE-03)' }
 
@@ -41,9 +41,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
   const leer = useCallback((signal: AbortSignal) => listarPresupuestos(pagina, tamano, buscar, estado, signal),
     [pagina, tamano, buscar, estado])
   const listado = useLecturaFinanciera(editor === undefined ? leer : null)
-  if (editor !== undefined) return <div className="presupuestos">
-    <AbrirEditor key={editor} seleccion={editor} volver={() => setEditor(undefined)} />
-  </div>
+  if (editor !== undefined) return <AbrirEditor key={editor} seleccion={editor} volver={() => setEditor(undefined)} />
   const filtrado = Boolean(buscar.trim() || estado)
   const limpiar = () => { setBuscar(''); setEstado(''); setPagina(1) }
   const filtros = [['', 'Todos'], ...Object.entries(estadosPresupuesto).filter(([clave]) => !soloRevision || clave !== 'borrador')]
@@ -52,7 +50,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
     Crear presupuesto
   </Button>
 
-  return <section className="presupuestos space-y-4">
+  return <section className="space-y-4">
     <PageHeader
       eyebrow="Ventas"
       icon={iconos.presupuestos}
@@ -60,13 +58,15 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
       description="Gestiona, consulta y da seguimiento a tus cotizaciones comerciales"
       actions={crear} />
 
-    <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
-      {filtros.map(([clave, texto]) => <Toggle key={clave} pressed={estado === clave}
-        onPressedChange={() => { setEstado(clave); setPagina(1) }}
-        className="min-h-11 rounded-full border border-line bg-white px-4 text-[13px] font-semibold text-ink data-[state=on]:border-navy data-[state=on]:bg-navy data-[state=on]:text-white sm:min-h-9">
-        {texto}
-      </Toggle>)}
-    </div>
+    <FiltroEstados etiqueta="Filtrar por estado" valor={estado}
+      alCambiar={clave => { setEstado(clave); setPagina(1) }}
+      opciones={filtros.map(([clave, texto]) => {
+        const conteos = listado.error ? undefined : listado.data?.conteos
+        const cantidad = !conteos ? undefined : clave
+          ? conteos[clave as EstadoPresupuesto] ?? 0
+          : Object.values(conteos).reduce((suma, n) => suma + n, 0)
+        return { valor: clave, texto, cantidad }
+      })} />
 
     <div className="flex flex-wrap items-center gap-2">
       <div className="relative min-w-0 flex-1">
@@ -126,11 +126,11 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
                 {listado.data.items.map(p => {
                   const plazo = vigencia(p.validoHasta, p.vencido)
                   return <TableRow key={p.id} onClick={() => setEditor(p.id)}
-                    className={`${claseEstado[p.estado]} cursor-pointer transition-colors hover:bg-muted/50`}>
+                    className={`${claseTono[tonoEstado[p.estado]]} cursor-pointer transition-colors hover:bg-muted/50`}>
                     <TableHead scope="row" className="border-l-[5px] border-l-(--estado) px-5 py-3.5 text-left align-middle font-normal whitespace-normal [overflow-wrap:anywhere]">
                       <button type="button" aria-label={`Ver presupuesto P-${p.referencia} de ${p.cliente}`}
                         onClick={e => { e.stopPropagation(); setEditor(p.id) }}
-                        className="cursor-pointer text-left text-[15px] font-semibold leading-snug text-foreground hover:underline">
+                        className="min-h-6 cursor-pointer text-left text-[15px] font-semibold leading-snug text-foreground hover:underline">
                         {p.cliente}
                       </button>
                       <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
@@ -162,7 +162,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
           <ul aria-label="Presupuestos" className="divide-y divide-line md:hidden">
             {listado.data.items.map(p => {
               const plazo = vigencia(p.validoHasta, p.vencido)
-              return <li key={p.id} className={claseEstado[p.estado]}>
+              return <li key={p.id} className={claseTono[tonoEstado[p.estado]]}>
                 <button type="button" onClick={() => setEditor(p.id)}
                   className="block w-full cursor-pointer space-y-2 border-l-[5px] border-l-(--estado) p-4 text-left">
                   <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">

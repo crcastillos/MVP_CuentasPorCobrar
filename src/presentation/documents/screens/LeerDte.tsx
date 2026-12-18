@@ -208,6 +208,7 @@ export function LeerDte() {
                   <p className="max-w-md text-xs leading-relaxed text-slate">{pdf.error}</p>
                 </Card>
               ) : pdf.status === 'ready' && pdf.estandar && pdf.institucional ? (
+                <div data-sin-color>
                 <Card className="overflow-hidden">
                   <Suspense
                     fallback={
@@ -224,6 +225,7 @@ export function LeerDte() {
                     />
                   </Suspense>
                 </Card>
+                </div>
               ) : null
             ) : null}
           </>

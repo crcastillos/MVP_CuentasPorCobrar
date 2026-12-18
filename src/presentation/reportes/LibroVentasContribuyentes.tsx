@@ -36,6 +36,7 @@ export function LibroVentasContribuyentes({ cerrar }: { cerrar: () => void }) {
       <Button variant="secondary" size="sm" className="max-sm:min-h-11" onClick={cerrar}>
         <ChevronLeft aria-hidden="true" className="size-4" />Volver a reportes
       </Button>
+      <h1 className="sr-only">Libro de ventas a contribuyentes</h1>
       <form onSubmit={consultar} aria-label="Período del libro" className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
         <Field label="Mes" htmlFor="libro-mes">
           <SelectInput id="libro-mes" className={controlFinanciero} value={borrador.mes}
@@ -105,7 +106,7 @@ function VistaLibro({ filtros }: { filtros: ParametrosLibro }) {
       </Button>
     </div>
     {errorDescarga && <p className="libro-ventas-controles text-sm text-danger" role="alert">{errorDescarga}</p>}
-    <article className="libro-ventas-impreso rounded-lg border border-line bg-white p-4 text-ink">
+    <article data-sin-color className="libro-ventas-impreso rounded-lg border border-line bg-white p-4 text-ink">
       <header className="text-center">
         <h2 className="text-lg font-bold">{tituloLibro}</h2>
         <p className="font-semibold">{libro.contribuyente}</p>

@@ -75,7 +75,7 @@ export function Encabezado({ modulos, accion, conSesion, onAbrir }: {
         )}
 
         <div className="ml-auto flex flex-none items-center gap-2">
-          <Button asChild className="landing-cta h-11 rounded-full bg-(--azul) px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgb(11_47_166/0.65)] hover:bg-(--azul-hondo) sm:h-12 sm:px-6 sm:text-[15px]">
+          <Button asChild className="landing-cta h-11 rounded-full bg-(--violeta) px-4 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgb(91_62_228/0.6)] hover:bg-(--violeta-hondo) sm:h-12 sm:px-6 sm:text-[15px]">
             <Entrar conSesion={conSesion} onAbrir={onAbrir}>{accion} <ArrowRight aria-hidden="true" className="max-sm:hidden" /></Entrar>
           </Button>
 
@@ -95,19 +95,19 @@ export function Encabezado({ modulos, accion, conSesion, onAbrir }: {
                   evento.preventDefault()
                   tarea()
                 }}>
-                <SheetTitle className="text-xs font-bold uppercase tracking-[0.2em] text-(--azul)">Menú</SheetTitle>
+                <SheetTitle className="text-xs font-bold uppercase tracking-[0.2em] text-(--violeta)">Menú</SheetTitle>
                 <SheetDescription className="sr-only">Secciones de la página y acceso a la plataforma.</SheetDescription>
                 <nav aria-label="Secciones del menú" className="mt-4 border-t border-(--filete)">
                   {modulos.map(({ id, titulo }) => (
                     <a key={id} href={'#modulo-' + id} onClick={evento => irA(evento, id)}
                       aria-current={activa === id ? 'location' : undefined}
-                      className="landing-titular flex min-h-16 items-center justify-between border-b border-(--filete) text-2xl font-bold aria-[current]:text-(--azul)">
+                      className="landing-titular flex min-h-16 items-center justify-between border-b border-(--filete) text-2xl font-bold aria-[current]:text-(--violeta)">
                       {titulo}
-                      <ArrowRight aria-hidden="true" className="size-5 text-(--azul)" />
+                      <ArrowRight aria-hidden="true" className="size-5 text-(--violeta)" />
                     </a>
                   ))}
                 </nav>
-                <Button asChild className="mt-8 h-13 rounded-full bg-(--azul) text-base font-semibold text-white hover:bg-(--azul-hondo)">
+                <Button asChild className="mt-8 h-13 rounded-full bg-(--violeta) text-base font-semibold text-white hover:bg-(--violeta-hondo)">
                   <Entrar conSesion={conSesion} onAbrir={() => cerrarY(() => onAbrir(botonMenu.current!))}>{accion}</Entrar>
                 </Button>
               </SheetContent>

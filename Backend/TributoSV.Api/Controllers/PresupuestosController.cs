@@ -44,19 +44,22 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         var resultados = consulta.Select(x => new { x.Id, x.Tipo, x.Estado, x.NumeroVersion, referencia = versiones.Where(v =>
                 v.GrupoVersion == x.GrupoVersion && v.NumeroVersion == 1).Select(v => v.NumeroComercial ?? v.Id).First(),
                 cliente = x.NombreClienteRevisado ?? x.Cliente.Nombre, x.ActualizadoEn, x.ValidoHasta, total = x.Subtotal + x.Iva });
-        if (!string.IsNullOrEmpty(estado)) resultados = resultados.Where(x => x.Estado == estado);
         var termino = (buscar ?? "").Trim().ToLowerInvariant();
         if (termino.Length > 0)
         {
             var referencia = long.TryParse(termino.StartsWith("p-") ? termino[2..] : termino, out var numero) ? numero : (long?)null;
             resultados = resultados.Where(x => x.cliente.ToLower().Contains(termino) || x.referencia == referencia);
         }
+        // Los conteos usan la búsqueda pero no el estado elegido, para que cada filtro muestre cuántos tendría.
+        var conteos = await resultados.GroupBy(x => x.Estado)
+            .Select(g => new { g.Key, Cantidad = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Cantidad, ct);
+        if (!string.IsNullOrEmpty(estado)) resultados = resultados.Where(x => x.Estado == estado);
         var total = await resultados.CountAsync(ct);
         pagina = Math.Min(pagina, Math.Max(1, (int)Math.Ceiling((double)total / tamano)));
         var filas = await resultados.OrderByDescending(x => x.ActualizadoEn).ThenByDescending(x => x.Id)
             .Skip((pagina - 1) * tamano).Take(tamano)
             .ToListAsync(ct);
-        return Ok(new { pagina, tamano, total, items = filas.Select(x => new
+        return Ok(new { pagina, tamano, total, conteos, items = filas.Select(x => new
             { x.Id, x.Tipo, x.Estado, x.NumeroVersion, x.referencia, x.cliente, x.ActualizadoEn, x.ValidoHasta,
                 vencido = Vencido(x.ValidoHasta), total = Dinero(x.total) }) });
     }

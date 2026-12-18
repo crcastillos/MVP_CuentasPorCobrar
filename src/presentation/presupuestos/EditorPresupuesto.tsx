@@ -14,7 +14,8 @@ import { controlAreaClassName, controlClassName } from '../ui/controls'
 import { EditorComentarios } from './EditorComentarios'
 import { ResumenPresupuesto } from './ResumenPresupuesto'
 import { estadosPresupuesto } from './estadosPresupuesto'
-import { vigencia as textoVigencia } from './formato'
+import { vigencia as textoVigencia } from '../ui/formatos'
+import { BarraAcciones } from '../ui/BarraAcciones'
 import { SelectInput } from '../ui/SelectInput'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { Input } from '@/presentation/shadcn/ui/input'
@@ -335,7 +336,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
         }).catch(() => setEstadoActual('No pudimos consultar el estado actual. Inténtalo de nuevo.'))
       }}>Revisar estado actual</Button>}
       {estadoActual && <p role="status" className="text-sm text-slate">{estadoActual}</p>}
-      <div className="ventas-barra barra-guardar justify-between">
+      <BarraAcciones fija className="justify-between">
         <div className="min-w-0">
           <p className="text-xs text-slate">{tipo ? `Total · ${tipo === '01' ? 'Factura' : 'Crédito fiscal'}` : 'Elige el tipo de documento para ver el total'}</p>
           {tipo && <p className="text-xl font-extrabold tabular-nums text-navy">{total}</p>}
@@ -347,7 +348,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
             {ocupado ? 'Guardando…' : 'Guardar borrador'}
           </Button>
         </div>
-      </div>
+      </BarraAcciones>
     </form>
   </section>
 }

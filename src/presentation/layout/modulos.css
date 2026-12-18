@@ -1,0 +1,128 @@
+/*
+ * Color por módulo: el mismo del menú principal, sobre los tokens ya existentes.
+ * Se activa con data-color-modulo (no data-modulo, que usa la portada).
+ * Solo cambia la pantalla; los PDF y Excel tienen estilos propios.
+ * Los diálogos se montan en <body>, por eso se incluyen con :has().
+ * Contraste de texto blanco sobre --modulo: 5:1 o más; --modulo-texto sobre --modulo-suave: 5.8:1 o más.
+ */
+[data-color-modulo='ventas'],
+body:has([data-color-modulo='ventas']) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  --modulo: #1d4ed8;
+  --modulo-hondo: #1e40af;
+  --modulo-texto: #1d4ed8;
+  --modulo-suave: #eaf0ff;
+  --modulo-linea: #c3d3fb;
+  --modulo-fila: #f4f7ff;
+}
+[data-color-modulo='cobros'],
+body:has([data-color-modulo='cobros']) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  --modulo: #047857;
+  --modulo-hondo: #065f46;
+  --modulo-texto: #065f46;
+  --modulo-suave: #e3f5ec;
+  --modulo-linea: #b7e4cd;
+  --modulo-fila: #f3fbf7;
+}
+[data-color-modulo='compras'],
+body:has([data-color-modulo='compras']) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  --modulo: #b45309;
+  --modulo-hondo: #92400e;
+  --modulo-texto: #92400e;
+  --modulo-suave: #fdf0dc;
+  --modulo-linea: #f5d9a8;
+  --modulo-fila: #fefaf2;
+}
+[data-color-modulo='bodega'],
+body:has([data-color-modulo='bodega']) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  --modulo: #6d28d9;
+  --modulo-hondo: #5b21b6;
+  --modulo-texto: #5b21b6;
+  --modulo-suave: #f0e9fe;
+  --modulo-linea: #d9c9fb;
+  --modulo-fila: #f9f6ff;
+}
+
+[data-color-modulo],
+body:has([data-color-modulo]) :is([role='dialog'], [role='alertdialog'], [data-radix-popper-content-wrapper]):not([data-sidebar], :has([data-sin-color])) {
+  --primary: var(--modulo);
+  --primary-hover: var(--modulo-hondo);
+  --ring: var(--modulo);
+  --accent: var(--modulo-suave);
+  --accent-foreground: var(--modulo-texto);
+  --accent-brand: var(--modulo);
+  --color-teal: var(--modulo);
+  --color-teal-deep: var(--modulo-texto);
+  --color-teal-soft: var(--modulo-suave);
+  --color-teal-line: var(--modulo-linea);
+  --color-link: var(--modulo-texto);
+  --color-sky-soft: var(--modulo-suave);
+  --color-sky-deep: var(--modulo-hondo);
+  --color-sky-line: var(--modulo-linea);
+}
+
+/*
+ * Visores y documentos imprimibles (data-sin-color) conservan los colores base.
+ * Los --base-* se resuelven en :root, antes de que un módulo cambie los tokens.
+ */
+:root {
+  --base-primary: var(--primary);
+  --base-primary-hover: var(--primary-hover);
+  --base-ring: var(--ring);
+  --base-accent: var(--accent);
+  --base-accent-foreground: var(--accent-foreground);
+  --base-accent-brand: var(--accent-brand);
+  --base-color-teal: var(--color-teal);
+  --base-color-teal-deep: var(--color-teal-deep);
+  --base-color-teal-soft: var(--color-teal-soft);
+  --base-color-teal-line: var(--color-teal-line);
+  --base-color-link: var(--color-link);
+  --base-color-sky-soft: var(--color-sky-soft);
+  --base-color-sky-deep: var(--color-sky-deep);
+  --base-color-sky-line: var(--color-sky-line);
+}
+[data-color-modulo] [data-sin-color] {
+  --primary: var(--base-primary);
+  --primary-hover: var(--base-primary-hover);
+  --ring: var(--base-ring);
+  --accent: var(--base-accent);
+  --accent-foreground: var(--base-accent-foreground);
+  --accent-brand: var(--base-accent-brand);
+  --color-teal: var(--base-color-teal);
+  --color-teal-deep: var(--base-color-teal-deep);
+  --color-teal-soft: var(--base-color-teal-soft);
+  --color-teal-line: var(--base-color-teal-line);
+  --color-link: var(--base-color-link);
+  --color-sky-soft: var(--base-color-sky-soft);
+  --color-sky-deep: var(--base-color-sky-deep);
+  --color-sky-line: var(--base-color-sky-line);
+}
+
+/* Las tarjetas y tablas comunes van sin franja; al pasar sobre una tarjeta que abre algo, borde del módulo. */
+[data-color-modulo] [data-slot='card']:has(> [data-slot='button']:hover) {
+  border-color: var(--primary);
+  box-shadow: 0 12px 26px -16px rgb(11 16 32 / 0.5);
+}
+
+[data-color-modulo] [data-slot='table-header']:not([data-sin-color] *) { background: var(--accent); }
+[data-color-modulo] [data-slot='table-body'] [data-slot='table-row']:not([data-sin-color] *):hover { background: var(--modulo-fila); }
+[data-color-modulo] [data-slot='button'][data-variant='outline']:hover:enabled {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+[data-color-modulo] [data-slot='button'][aria-current='page'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+/* Formularios y confirmaciones en ventana. */
+body:has([data-color-modulo]) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], [data-radix-popper-content-wrapper] *, [data-slot='popover-content'], :has([data-sin-color])) {
+  border-top: 4px solid var(--primary);
+}
+
+/* Barra lateral: la marca de la vista activa toma el color de su módulo. */
+[data-nav-modulo='ventas'] { --sidebar-ring: #1d4ed8; --sidebar-accent: #eaf0ff; --sidebar-accent-foreground: #1d4ed8; }
+[data-nav-modulo='cobros'] { --sidebar-ring: #006af2; --sidebar-accent: #eaf2ff; --sidebar-accent-foreground: #0057c8; }
+[data-nav-modulo='compras'] { --sidebar-ring: #b45309; --sidebar-accent: #fdf0dc; --sidebar-accent-foreground: #92400e; }
+[data-nav-modulo='bodega'] { --sidebar-ring: #6d28d9; --sidebar-accent: #f0e9fe; --sidebar-accent-foreground: #5b21b6; }

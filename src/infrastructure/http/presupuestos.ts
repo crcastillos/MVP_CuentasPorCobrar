@@ -40,7 +40,7 @@ export const documentoPresupuesto = (id: number, signal: AbortSignal) =>
   apiFetch<DocumentoPresupuesto>(`${raiz}/${id}/documento`, { cache: 'no-store' }, signal)
 
 export const listarPresupuestos = (pagina: number, tamano: number, buscar: string, estado: string, signal: AbortSignal) =>
-  apiFetch<{ pagina: number; tamano: number; total: number; items: {
+  apiFetch<{ pagina: number; tamano: number; total: number; conteos?: Partial<Record<EstadoPresupuesto, number>>; items: {
     id: number; tipo: TipoPresupuesto; cliente: string; actualizadoEn: string; validoHasta: string | null; total: string
     referencia: number; numeroVersion: number; estado: EstadoPresupuesto; vencido: boolean
   }[] }>(`${raiz}?${new URLSearchParams({ pagina: String(pagina), tamano: String(tamano), buscar, estado })}`, {}, signal)

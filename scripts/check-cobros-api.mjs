@@ -334,6 +334,56 @@ await write(rutaReporte(notaCombinada), undefined, 404, 'GET')
 assert.ok((await get('/api/dte?soloVentas=true')).items.every((dte) => ['01', '03'].includes(dte.tipoDte)))
 ok('Reportes limitados al propietario y a ventas, con versión de exportación')
 
+// Saldo y estado de cobro del listado, su resumen y la ficha de cliente, contrastados con el resumen de cada venta.
+const vencida = await venta(50)
+sql(`UPDATE documento_condiciones_pago SET condicion = 'CREDITO', fecha_vencimiento = current_date - 5
+  WHERE documento_id = ${Number(vencida.id)}`)
+const listado = await get('/api/dte?incluirResumen=true&pageSize=100')
+assert.ok(listado.total <= 100)
+const ventas = []
+for (const d of listado.items.filter((x) => ['01', '03'].includes(x.tipoDte))) ventas.push({ ...d, r: await resumen(d) })
+const cumple = {
+  PENDIENTE: (v) => v.r.saldo > 0 && v.r.totalCobrado === 0,
+  PARCIAL: (v) => v.r.saldo > 0 && v.r.totalCobrado > 0,
+  VENCIDO: (v) => v.r.vencido,
+  PAGADO: (v) => v.r.saldo <= 0,
+}
+const centavos = (lista) => Math.round(lista.reduce((s, v) => s + (v.r.saldo > 0 ? v.r.saldo : 0), 0) * 100)
+const totalResumen = (totales, campo) => Math.round(totales.reduce((s, t) => s + t[campo], 0) * 100)
+assert.equal(listado.resumen.conteos.todos, listado.total)
+assert.equal(totalResumen(listado.resumen.totales, 'saldoPendiente'), centavos(ventas))
+assert.equal(totalResumen(listado.resumen.totales, 'saldoVencido'), centavos(ventas.filter(cumple.VENCIDO)))
+for (const [estado, prueba] of Object.entries(cumple)) {
+  const esperadas = ventas.filter(prueba)
+  assert.ok(esperadas.length > 0, `Sin casos ${estado}`)
+  const filtrado = await get(`/api/dte?estadoCobro=${estado.toLowerCase()}&incluirResumen=true&pageSize=100`)
+  assert.deepEqual(filtrado.items.map((x) => x.id).sort(), esperadas.map((x) => x.id).sort(), estado)
+  assert.equal(filtrado.total, esperadas.length)
+  assert.equal(listado.resumen.conteos[estado.toLowerCase()], esperadas.length)
+  assert.deepEqual(filtrado.resumen.conteos, listado.resumen.conteos)
+  assert.equal(totalResumen(filtrado.resumen.totales, 'saldoPendiente'), centavos(esperadas))
+  const pagina = await get(`/api/dte?estadoCobro=${estado}&pageSize=1&page=2`)
+  assert.equal(pagina.total, esperadas.length)
+  assert.equal(pagina.items.length, esperadas.length > 1 ? 1 : 0)
+  assert.equal(pagina.resumen, undefined)
+}
+const combinadoFiltro = await get('/api/dte?estadoCobro=VENCIDO&condicionPago=CONTADO&incluirResumen=true')
+assert.equal(combinadoFiltro.total, 0)
+assert.equal(combinadoFiltro.resumen.conteos.vencido, 0)
+await write('/api/dte?estadoCobro=OTRO', undefined, 400, 'GET')
+assert.equal((await get('/api/dte?incluirResumen=true', tokenOtro)).resumen.conteos.todos, 0)
+const ficha = await write('/api/clientes',
+  { datos: { nombre: 'Receptor de prueba', tipoDocumento: '36', numeroDocumento: '22222222222222' } })
+const delCliente = ventas.filter((v) => v.receptorNit === '22222222222222')
+const cartera = await get(`/api/clientes/${ficha.id}/cartera`)
+assert.equal(totalResumen(cartera.totales, 'saldoPendiente'), centavos(delCliente))
+assert.equal(totalResumen(cartera.totales, 'saldoVencido'), centavos(delCliente.filter(cumple.VENCIDO)))
+assert.equal(cartera.totales.reduce((s, t) => s + t.documentos, 0), delCliente.filter((v) => v.r.saldo > 0).length)
+// La ficha es común a las cuentas sin empresa, pero el saldo sale solo de los documentos de quien consulta.
+assert.deepEqual((await get(`/api/clientes/${ficha.id}/cartera`, tokenOtro)).totales, [])
+await write('/api/clientes/999999/cartera', undefined, 404, 'GET')
+ok('Filtro por estado de cobro, resumen de cartera, conteos y saldo en la ficha del cliente')
+
 function dteFiscal(tipo, base, iva, cliente, nit, ambiente = '01') {
   const factura = tipo === '01'
   const bruto = base + iva

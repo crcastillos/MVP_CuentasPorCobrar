@@ -4,7 +4,8 @@ import {
   type FilaCatalogo, type RegistroCatalogo,
 } from '../../infrastructure/http/catalogosMaestros'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleAlert, CircleCheck, CirclePlus, RefreshCw } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ErrorState } from '../ui/States'
 import { Field } from '../ui/Field'
 import { controlFinanciero, mensajeError } from './finanzasUi'
@@ -14,10 +15,10 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { CheckboxInput } from '../ui/CheckboxInput'
 
 const estados = {
-  nuevo: { texto: 'Registro nuevo', tono: 'sky' },
-  actualizar: { texto: 'Con cambios', tono: 'sky' },
-  sinCambios: { texto: 'Sin cambios', tono: 'neutral' },
-  pendiente: { texto: 'Departamento pendiente', tono: 'warn' },
+  nuevo: { texto: 'Registro nuevo', tono: 'proceso', icono: CirclePlus },
+  actualizar: { texto: 'Con cambios', tono: 'proceso', icono: RefreshCw },
+  sinCambios: { texto: 'Sin cambios', tono: 'neutro', icono: CircleCheck },
+  pendiente: { texto: 'Departamento pendiente', tono: 'atencion', icono: CircleAlert },
 } as const
 
 export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcupado, cancelar, guardado }: {
@@ -144,7 +145,7 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
                       </TableCell>
                     ) : null}
                     <TableCell className="px-3 py-2">
-                      <Badge tone={estados[fila.estado].tono}>{estados[fila.estado].texto}</Badge>
+                      <InsigniaEstado tono={estados[fila.estado].tono} icono={estados[fila.estado].icono}>{estados[fila.estado].texto}</InsigniaEstado>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -154,10 +155,8 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
         </>
       ) : null}
       {error ? <ErrorState message={error} /> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={ocupado || !vista || (pendientes.length > 0 && !puedeRevisar)}>
-          {pendientes.length ? 'Actualizar vista previa' : 'Confirmar importación'}
-        </Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" size="sm" variant="secondary" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
         {vista && !pendientes.length && vistaInicial?.filas.some((fila) => fila.estado === 'pendiente') ? (
           <Button type="button" size="sm" variant="secondary" disabled={ocupado} onClick={() => {
             setVista(vistaInicial)
@@ -167,7 +166,9 @@ export function ImportarCatalogoForm({ catalogo, departamentos, ocupado, setOcup
             Cambiar departamentos
           </Button>
         ) : null}
-        <Button type="button" size="sm" variant="secondary" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
+        <Button type="submit" size="sm" disabled={ocupado || !vista || (pendientes.length > 0 && !puedeRevisar)}>
+          {pendientes.length ? 'Actualizar vista previa' : 'Confirmar importación'}
+        </Button>
       </div>
     </form>
   )

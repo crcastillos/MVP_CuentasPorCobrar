@@ -43,7 +43,7 @@ export function MarcoReporte({
         Volver a reportes
       </Button>
       <div>
-        <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-navy max-sm:text-[22px]">{title}</h2>
+        <h1 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-navy max-sm:text-[22px]">{title}</h1>
         {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
       {children}

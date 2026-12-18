@@ -37,6 +37,7 @@ export function PaymentConditionDialog({
   mode,
   fileName,
   documentLabel,
+  contexto,
   fechaEmision,
   saving,
   serverError,
@@ -47,6 +48,8 @@ export function PaymentConditionDialog({
   mode: 'create' | 'assign'
   fileName?: string
   documentLabel?: string
+  /** Cliente e importe del documento. */
+  contexto?: string
   fechaEmision: string
   saving: boolean
   serverError: string | null
@@ -155,7 +158,8 @@ export function PaymentConditionDialog({
     <FormDialog
       open={open}
       title={mode === 'create' ? 'Condición de pago' : 'Asignar condición de pago'}
-      subtitle={fileName ?? documentLabel}
+      subtitle={[contexto, fileName ?? documentLabel].filter(Boolean).join(' · ')}
+      tono="proceso"
       saving={saving}
       onClose={onCancel}
       footer={

@@ -9,11 +9,13 @@ import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { Badge, Card } from '../ui/Card'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
-import { KpiStrip } from '../ui/Layout'
+import { FichaResumen } from '../ui/FichaResumen'
+import { InsigniaCobro } from '../documents/components/InsigniaCobro'
+import { pasoCobro } from '../documents/components/estadoCobro'
 import { BarraListado, ListadoRegistros } from '../ui/ListadoRegistros'
 import { campoListado } from '../ui/listadoOpciones'
 import { Field } from '../ui/Field'
-import { AlertIcon, CashIcon, CheckIcon, EditIcon } from '../ui/Icons'
+import { AlertIcon, CashIcon, EditIcon } from '../ui/Icons'
 import { FormDialog } from '../ui/FormDialog'
 import { CobroDialog } from './CobroDialog'
 import { RetencionCampos } from './RetencionCampos'
@@ -34,8 +36,9 @@ const operaciones: Record<string, string> = {
   restaurarModuloDeVentas: 'Documento restaurado al módulo de ventas',
 }
 
-export function CuentasPorCobrarPanel({ id, tipo, condicion, vencimiento, asignar, soloConsulta = false, onCambio }: {
+export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta = false, onCambio }: {
   id: number
+  cliente?: string
   tipo: string
   condicion?: string | null
   vencimiento?: string | null
@@ -47,15 +50,15 @@ export function CuentasPorCobrarPanel({ id, tipo, condicion, vencimiento, asigna
     return <Card className="p-4 sm:p-5"><AplicacionNota notaId={id} alCambiar={onCambio} /></Card>
   }
   if (tipo !== '01' && tipo !== '03') return null
-  return <VentaFinanciera id={id} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
+  return <VentaFinanciera id={id} cliente={cliente} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
     asignar={asignar} soloConsulta={soloConsulta} onCambio={onCambio} />
 }
 
 type Tab = 'cobros' | 'notas' | 'auditoria'
 type ModoRetencion = 'registrar' | 'gestionar'
 
-function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsulta, onCambio }: {
-  id: number; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
+function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta, onCambio }: {
+  id: number; cliente?: string; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
   soloConsulta: boolean; onCambio?: () => void
 }) {
   const leerResumen = useCallback((signal: AbortSignal) => resumenFinanciero(id, signal), [id])
@@ -128,38 +131,39 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
       onPageChange={setPage} onPageSizeChange={(nuevo) => { setSize(nuevo); setPage(1) }} />
   )
 
-  return (
-    <Card className="space-y-3 p-3.5 sm:p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="font-display text-[14px] font-semibold text-navy">Cuenta por cobrar</h3>
-          <p className="mt-0.5 text-xs text-slate">{soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={info.estado === 'LIQUIDADO' ? 'success' : 'neutral'}>
-            {info.estado === 'LIQUIDADO' && <CheckIcon className="size-3.5 shrink-0" />}{estados[info.estado]}
-          </Badge>
-          {info.vencido ? <span className="rounded-full bg-warn-soft-strong px-2.5 py-1 text-xs font-semibold text-warn-deep">Vencido</span> : null}
-        </div>
-      </div>
+  const paso = pasoCobro({ saldo: info.saldo, condicionPago: info.condicionPago,
+    fechaVencimiento: info.fechaVencimiento, vencido: info.vencido })
+  const gestionaRetencion = !soloConsulta && (info.tieneRetencion || info.saldo > 0)
 
-      <KpiStrip
-        items={soloConsulta
-          ? [
-              { label: 'Saldo a la fecha', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
-              { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
-              { label: 'Total abonado', value: monto(info.totalCobrado, moneda), tone: 'teal' },
-              { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
-            ]
-          : [
-              { label: 'Saldo pendiente', value: monto(info.saldo, moneda), tone: info.vencido ? 'warn' : 'navy' },
-              { label: 'Total del DTE', value: monto(info.totalPagar, moneda) },
-              { label: 'Vencimiento', value: info.fechaVencimiento ?? '—', tone: info.vencido ? 'warn' : 'navy' },
-            ]}
-        className={soloConsulta ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}
-      />
+  return (
+    <div className="space-y-4">
+    <FichaResumen tono={paso.tono} titulo={cliente ?? 'Cuenta por cobrar'}
+      etiquetaCifra={soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'} cifra={monto(info.saldo, moneda)}
+      insignias={<>
+        <InsigniaCobro tono={info.estado === 'LIQUIDADO' ? 'correcto' : info.estado === 'PARCIAL' ? 'proceso' : 'neutro'} texto={estados[info.estado]} />
+        {info.vencido ? <InsigniaCobro tono="vencido" texto="Vencido" /> : null}
+        <span className="text-xs tabular-nums text-slate">Total del DTE {monto(info.totalPagar, moneda)}</span>
+      </>}
+      etiquetaAcciones="Acciones de la cuenta"
+      acciones={soloConsulta || (info.condicionPago !== null && info.saldo <= 0 && !gestionaRetencion) ? undefined : <>
+        {info.condicionPago === null
+          ? <Button size="md" className="col-span-2" onClick={asignar}>Asignar condición</Button>
+          : <Button size="md" className="col-span-2" icon={CashIcon} disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>}
+        {gestionaRetencion ? (
+          <Button size="md" variant="secondary" className="col-span-2" aria-haspopup="dialog"
+            onClick={() => setModoRetencion(info.tieneRetencion ? 'gestionar' : 'registrar')}>
+            {info.tieneRetencion ? 'Gestionar retención' : 'Registrar retención de renta'}
+          </Button>
+        ) : null}
+      </>}>
+      <p className="font-semibold">{paso.texto}</p>
+    </FichaResumen>
+    <Card className="space-y-3 p-3.5 sm:p-4">
+      <h3 className="font-display text-[14px] font-semibold text-navy">Movimientos de la cuenta</h3>
       {soloConsulta ? (
         <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-xs sm:grid-cols-4">
+          <Dato titulo="Total abonado" valor={monto(info.totalCobrado, moneda)} />
+          <Dato titulo="Vencimiento" valor={info.fechaVencimiento ?? '—'} />
           <Dato titulo="Retención aplicada" valor={monto(info.totalRetenido, moneda)} />
           {info.retencionFiscal > 0 ? <Dato titulo="Retención fiscal" valor={monto(info.retencionFiscal, moneda)} /> : null}
           <Dato titulo="Notas aplicadas" valor={monto(info.totalNotas, moneda)} />
@@ -177,17 +181,6 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
         </Plegable>
       )}
       <div className="flex flex-wrap gap-1.5">
-        {soloConsulta ? null : info.condicionPago === null ? (
-          <Button size="sm" onClick={asignar}>Asignar condición</Button>
-        ) : (
-          <Button size="sm" icon={CashIcon} disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>
-        )}
-        {!soloConsulta && (info.tieneRetencion || info.saldo > 0) ? (
-          <Button size="sm" variant="secondary" aria-haspopup="dialog"
-            onClick={() => setModoRetencion(info.tieneRetencion ? 'gestionar' : 'registrar')}>
-            {info.tieneRetencion ? 'Gestionar retención' : 'Registrar retención de renta'}
-          </Button>
-        ) : null}
         <Button size="sm" variant={tab === 'cobros' ? 'selected' : 'ghost'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
           {soloConsulta ? 'Abonos y pagos' : 'Cobros'}
         </Button>
@@ -260,9 +253,9 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
           }))} />
         {auditoria.data.total > 0 && pagina(auditoria.data)}
       </> : <Lectura mensaje={auditoria.error} reintentar={auditoria.recargar} />)}
-      {editor ? <CobroDialog resumen={info} cobro={editor === 'nuevo' ? undefined : editor}
+      {editor ? <CobroDialog resumen={info} cliente={cliente} cobro={editor === 'nuevo' ? undefined : editor}
         cerrar={() => setEditor(null)} alGuardar={guardado} actualizar={recargar} /> : null}
-      {modoRetencion ? <RetencionDialog resumen={info} modo={modoRetencion} cerrar={() => setModoRetencion(null)}
+      {modoRetencion ? <RetencionDialog resumen={info} cliente={cliente} modo={modoRetencion} cerrar={() => setModoRetencion(null)}
         alGuardar={guardado} actualizar={recargar} /> : null}
       {notaAbierta !== null ? (
         <FormDialog open title="Nota de crédito" onClose={() => setNotaAbierta(null)}>
@@ -271,6 +264,7 @@ function VentaFinanciera({ id, tipo, condicion, vencimiento, asignar, soloConsul
         </FormDialog>
       ) : null}
     </Card>
+    </div>
   )
 }
 
@@ -289,8 +283,9 @@ function AuditoriaValor({ titulo, valor }: { titulo: string; valor: unknown }) {
     <pre className="max-h-40 overflow-auto rounded-md bg-surface-input p-2 text-xs text-ink">{valor == null ? '—' : JSON.stringify(valor, null, 2)}</pre></div>
 }
 
-function RetencionDialog({ resumen, modo, cerrar, alGuardar, actualizar }: {
+function RetencionDialog({ resumen, cliente, modo, cerrar, alGuardar, actualizar }: {
   resumen: ResumenFinanciero
+  cliente?: string
   modo: ModoRetencion
   cerrar: () => void
   alGuardar: (resultado: ResultadoFinanciero) => void
@@ -301,15 +296,16 @@ function RetencionDialog({ resumen, modo, cerrar, alGuardar, actualizar }: {
   const leer = useCallback((signal: AbortSignal) => retencionDocumento(id, signal), [id])
   const consulta = useLecturaFinanciera(leer)
   return consulta.data
-    ? <RetencionEdicion consulta={consulta.data} resumen={resumen} modo={modo} titulo={titulo} cerrar={cerrar}
+    ? <RetencionEdicion consulta={consulta.data} cliente={cliente} resumen={resumen} modo={modo} titulo={titulo} cerrar={cerrar}
       alGuardar={alGuardar} actualizar={() => { actualizar(); consulta.recargar() }} />
-    : <FormDialog open title={titulo} onClose={cerrar}>
+    : <FormDialog open title={titulo} subtitle={cliente} tono="proceso" onClose={cerrar}>
       <Lectura mensaje={consulta.error} reintentar={consulta.recargar} />
     </FormDialog>
 }
 
-function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, actualizar }: {
+function RetencionEdicion({ consulta, cliente, resumen, modo, titulo, cerrar, alGuardar, actualizar }: {
   consulta: RetencionConsulta
+  cliente?: string
   resumen: ResumenFinanciero
   modo: ModoRetencion
   titulo: string
@@ -360,7 +356,7 @@ function RetencionEdicion({ consulta, resumen, modo, titulo, cerrar, alGuardar, 
     }
   }
 
-  return <FormDialog open title={titulo} saving={saving} onClose={cerrar} size="lg" footer={
+  return <FormDialog open title={titulo} subtitle={cliente} tono="proceso" saving={saving} onClose={cerrar} size="lg" footer={
     <>
       <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
       <Button type="submit" form="form-retencion-edicion" disabled={saving || estadoCambio}>Revisar retención</Button>

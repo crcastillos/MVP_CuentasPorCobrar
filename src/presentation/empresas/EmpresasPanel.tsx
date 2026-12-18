@@ -3,8 +3,10 @@ import { consultarCatalogosFiscales, crearEmpresa, listarEmpresas, previsualizar
   type AdministradorElegible, type EstadoInvitacion } from '../../infrastructure/http/empresas'
 import { ApiError } from '../../infrastructure/http/client'
 import { controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
+import { sinPuntoFinal } from '../ui/formatos'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleAlert, CircleCheck, CircleX, Clock } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { FormDialog } from '../ui/FormDialog'
@@ -36,8 +38,12 @@ const estadosInvitacion: Record<EstadoInvitacion['estado'], string> = {
   aceptada: 'Invitación aceptada', vencida: 'Invitación vencida', falloEnvio: 'Falló el envío',
   pendiente: 'Invitación pendiente', envioSinConfirmar: 'Envío sin confirmar',
 }
-const tonoInvitacion = {
-  aceptada: 'success', vencida: 'warn', falloEnvio: 'danger', pendiente: 'sky', envioSinConfirmar: 'warn',
+const insigniaInvitacion = {
+  aceptada: { tono: 'correcto', icono: CircleCheck },
+  vencida: { tono: 'atencion', icono: CircleAlert },
+  falloEnvio: { tono: 'error', icono: CircleX },
+  pendiente: { tono: 'proceso', icono: Clock },
+  envioSinConfirmar: { tono: 'atencion', icono: CircleAlert },
 } as const
 
 export function EmpresasPanel() {
@@ -79,8 +85,8 @@ export function EmpresasPanel() {
             id: empresa.id, codigo: empresa.nit ?? '—', titulo: empresa.razonSocial,
             texto: [empresa.nit, empresa.razonSocial, ...(empresa.administradoresActuales ?? []), empresa.invitacion?.email].join(' '),
             filtro: empresa.invitacion?.estado,
-            estado: empresa.invitacion && <Badge tone={tonoInvitacion[empresa.invitacion.estado]}>
-              {estadosInvitacion[empresa.invitacion.estado]}</Badge>,
+            estado: empresa.invitacion && <InsigniaEstado {...insigniaInvitacion[empresa.invitacion.estado]}>
+              {estadosInvitacion[empresa.invitacion.estado]}</InsigniaEstado>,
             datos: <>
               <time dateTime={empresa.creadaEnUtc}>{new Date(empresa.creadaEnUtc).toLocaleDateString('es-SV', {
                 timeZone: 'America/El_Salvador',
@@ -98,7 +104,7 @@ export function EmpresasPanel() {
           }))} />}
       {alta && <AltaEmpresa cerrar={() => setAlta(false)} guardada={(razonSocial, invitacion) => {
         setAlta(false)
-        setMensaje(invitacion ? `Se registró ${razonSocial}. ${estadosInvitacion[invitacion.estado]}.`
+        setMensaje(invitacion ? `Se registró ${sinPuntoFinal(razonSocial)}. ${estadosInvitacion[invitacion.estado]}.`
           : `Se registró ${razonSocial} y se asignó su primera cuenta administradora.`)
         consulta.recargar()
       }} />}
@@ -237,7 +243,8 @@ function AltaEmpresa({ cerrar, guardada }: {
           : !datos ? <LoadingState label="Cargando catálogos fiscales…" />
           : !tiposDisponibles ? <ErrorState message="El catálogo de tipos de persona está incompleto." onRetry={catalogos.recargar} />
           : <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold text-navy">Datos fiscales</legend>
               {selector('tipoPersona', datos.tipos)}
               {texto('razonSocial', natural ? 'Nombre completo' : 'Razón social', 250, true)}
               {texto('nit', 'NIT', 32, juridica || (natural && !fiscal.dui))}
@@ -253,7 +260,7 @@ function AltaEmpresa({ cerrar, guardada }: {
               </Field>
               {selector('actividad', datos.actividades)}
               {texto('nombreComercial', 'Nombre comercial', 500)}
-            </div>
+            </fieldset>
             <fieldset className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
               <legend className="mb-2 text-sm font-semibold text-navy">Dirección y contacto fiscal</legend>
               {selector('departamento', datos.departamentos)}
@@ -285,6 +292,7 @@ function AltaEmpresa({ cerrar, guardada }: {
               {texto('codPuntoVenta', 'Código de punto de venta', 50)}
             </fieldset>
           </>}
+        <h3 className="border-t border-line pt-4 text-sm font-semibold text-navy">Administrador de la empresa</h3>
         <Field label="Correo del administrador" htmlFor={id + '-correo'} required
           error={errorAdministrador} errorId={id + '-errorAdministrador'}>
           <Input id={id + '-correo'} type="email" className={controlFinanciero}

@@ -6,7 +6,10 @@ import {
 import { ApiError } from '../../infrastructure/http/client'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge, Card } from '../ui/Card'
+import { CircleAlert } from 'lucide-react'
+import { BarraAcciones } from '../ui/BarraAcciones'
+import { Card } from '../ui/Card'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { Field } from '../ui/Field'
 import { ListadoLocal } from '../ui/ListadoRegistros'
 import { InfoNote, PageHeader } from '../ui/Layout'
@@ -194,6 +197,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
   return <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); if (!revision || incierto) void guardar() }}>
     <fieldset disabled={ocupado || incierto} className="space-y-4">
       <Card className="grid gap-3 p-4 sm:grid-cols-3">
+        <h2 className="font-semibold sm:col-span-3">Datos de la recepción</h2>
         <Campo id="recepcion" etiqueta="Fecha de recepción"><DateInput id="recepcion" className={campo} required value={dia}
           onChange={e => { limpiarRevision(); setDia(e.target.value) }} /></Campo>
         <Campo id="compra-ref" etiqueta="Compra de referencia (opcional)"><SelectInput id="compra-ref" className={campo} value={compra}
@@ -254,12 +258,13 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
     {(ingresoPorRevisar || error?.codigo === 'COMPRA_INGRESO_POR_REVISAR') && (volverCompra || revisarCompra) &&
       <Button variant="secondary" disabled={ocupado || incierto} onClick={revisarRespaldo}>Revisar ingreso existente</Button>}
     <div role="status">{ocupado && 'Guardando ingreso…'}</div>
-    <div className="flex flex-wrap gap-2">
+    <BarraAcciones fija className="justify-end">
+      <p className="mr-auto text-sm text-slate">{lineas.length === 1 ? '1 línea en este ingreso' : `${lineas.length} líneas en este ingreso`}</p>
+      {volverCompra && <Button variant="secondary" disabled={ocupado} onClick={volverCompra}>Volver a la compra</Button>}
       {(!revision || incierto) && <Button type="submit" disabled={ocupado || (!incierto && (compraNoDisponible || ingresoPorRevisar || sinSaldo))}>
         {incierto ? 'Volver a intentar' : 'Confirmar ingreso'}
       </Button>}
-      {volverCompra && <Button variant="secondary" disabled={ocupado} onClick={volverCompra}>Volver a la compra</Button>}
-    </div>
+    </BarraAcciones>
   </form>
 }
 
@@ -463,7 +468,7 @@ function Detalle({ lineas, verIngreso }: { lineas: DetalleIngreso[]; verIngreso?
         {l.serie && <p>Serie {l.serie}</p>}
         {(l.lote || l.serie) && <p>País de origen {l.pais ?? 'Sin indicar'}</p>}
       </>,
-      estado: l.compensada ? <Badge tone="warn">Retirada por cambio de destino</Badge> : undefined,
+      estado: l.compensada ? <InsigniaEstado tono="atencion" icono={CircleAlert}>Retirada por cambio de destino</InsigniaEstado> : undefined,
       acciones: verIngreso && <Button size="sm" variant="secondary" onClick={() => verIngreso(l.ingresoId)}>Ver ingreso {l.ingresoId}</Button>,
     }))} />
 }

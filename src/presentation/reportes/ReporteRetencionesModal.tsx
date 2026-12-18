@@ -43,7 +43,6 @@ export function ReporteRetencionesModal({ cerrar, pagina = false }: { cerrar: ()
           <CollapsibleSection
             title="Filtros del período"
             summary={`${formatIsoDateShort(filtros.desde)}–${formatIsoDateShort(filtros.hasta)}`}
-            defaultOpen
           >
             <FiltrosPeriodoReporte prefijo="retenciones" filtros={filtros} aplicar={(nuevos) => {
               setFiltros(nuevos)

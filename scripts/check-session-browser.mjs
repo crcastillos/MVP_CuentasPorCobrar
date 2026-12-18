@@ -20,6 +20,8 @@ const browser = await chromium.launch({
 const warning = (page) => page.getByRole('alertdialog', { name: 'Tu sesión está por expirar' })
 const notice = (page) => page.getByText('Sesión cerrada por inactividad', { exact: true })
 const submit = (page) => page.getByRole('button', { name: 'Iniciar sesión', exact: true })
+// Cerrar sesión por decisión propia lleva a la portada; el vencimiento, al login.
+const portada = (page) => page.getByRole('heading', { level: 1, name: /cuentas por cobrar/ })
 const app = (page) => page.getByRole('navigation', { name: 'Módulos' })
 const pathname = (request) => new URL(request.url()).pathname
 
@@ -120,7 +122,7 @@ async function checkInteraction() {
     assert(performance.now() - restartedAt >= idleMs - warningMs - 2000)
     const logout = page.waitForResponse((response) => pathname(response) === '/api/auth/logout')
     await warning(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click()
-    await submit(page).waitFor()
+    await portada(page).waitFor()
     assert.equal((await logout).status(), 204)
     assert.equal(await notice(page).isVisible(), false)
   })
@@ -160,8 +162,8 @@ async function checkInteraction() {
     try {
       await expectWarning(page)
       await warning(page).getByRole('button', { name: 'Cerrar sesión', exact: true }).click()
-      await submit(page).waitFor()
-      await submit(other).waitFor()
+      await portada(page).waitFor()
+      await portada(other).waitFor()
       for (const tab of [page, other]) {
         const expiry = await tab.evaluate(async () => (await import('/src/infrastructure/http/client.ts')).getAccessTokenExpiresAt())
         assert.equal(expiry, null)

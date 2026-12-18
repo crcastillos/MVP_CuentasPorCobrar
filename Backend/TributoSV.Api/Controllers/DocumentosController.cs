@@ -50,7 +50,7 @@ public class DocumentosController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<PagedResult<DocumentoResumenDto>>> List(
+    public async Task<ActionResult<ListadoDocumentosDto>> List(
         [FromQuery] string? tipoDte,
         [FromQuery] int? version,
         [FromQuery] DateOnly? fechaDesde,
@@ -64,6 +64,8 @@ public class DocumentosController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] bool soloVentas = false,
+        [FromQuery] string? estadoCobro = null,
+        [FromQuery] bool incluirResumen = false,
         CancellationToken ct = default)
     {
         var query = new DocumentQuery(
@@ -79,7 +81,9 @@ public class DocumentosController : ControllerBase
             VencimientoHasta: vencimientoHasta,
             Page: page,
             PageSize: pageSize,
-            SoloVentas: soloVentas);
+            SoloVentas: soloVentas,
+            EstadoCobro: estadoCobro,
+            IncluirResumen: incluirResumen);
 
         var usuarioId = _currentUser.UserId ?? throw new UnauthorizedAccessException("No autenticado.");
 

@@ -28,8 +28,9 @@ function fechaInicial(cobro?: Cobro) {
   }
 }
 
-export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
+export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actualizar }: {
   resumen: ResumenFinanciero
+  cliente?: string
   cobro?: Cobro
   cerrar: () => void
   alGuardar: (resultado: ResultadoFinanciero) => void
@@ -137,7 +138,7 @@ export function CobroDialog({ resumen, cobro, cerrar, alGuardar, actualizar }: {
   }
 
   return (
-    <FormDialog open title={cobro ? 'Editar cobro' : 'Registrar cobro'} size="lg" onClose={cerrar} saving={saving} footer={
+    <FormDialog open title={cobro ? 'Editar cobro' : 'Registrar cobro'} subtitle={cliente} tono="correcto" size="lg" onClose={cerrar} saving={saving} footer={
       <>
         <Button variant="secondary" onClick={cerrar} disabled={saving}>Cancelar</Button>
         <Button type="submit" form="form-cobro" disabled={saving || !catalogos.data}>Revisar cobro</Button>

@@ -1,0 +1,184 @@
+@import '@fontsource-variable/plus-jakarta-sans';
+
+/* Blanco frío, tinta casi negra y azul cobalto; la lima es el único acento y nunca se usa como texto sobre claro. */
+.landing,
+.landing-menu {
+  --tinta: #0b1020;
+  --gris: #4a5266;
+  --niebla: #f2f4f8;
+  --azul: #0b2fa6;
+  --azul-hondo: #082380;
+  --lima: #c8f031;
+  --filete: #d9dee8;
+  background: #fff;
+  color: var(--tinta);
+}
+
+/* Encabezado: se funde con el hero arriba y gana vidrio y sombra al desplazarse. */
+.landing-cabecera {
+  background: #fff;
+  border-bottom: 1px solid transparent;
+}
+.landing-cabecera[data-desplazado='true'] {
+  background: rgb(255 255 255 / 0.96);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-color: var(--filete);
+  box-shadow: 0 12px 32px -24px rgb(11 16 32 / 0.45);
+}
+
+/* Enlaces de ancla: barra lima bajo el de la sección visible. */
+.landing-enlace {
+  color: var(--gris);
+}
+.landing-enlace::after {
+  content: '';
+  position: absolute;
+  right: 1rem;
+  bottom: 0.25rem;
+  left: 1rem;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--lima);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.landing-enlace:hover,
+.landing-enlace[aria-current] {
+  color: var(--tinta);
+}
+.landing-enlace:hover::after,
+.landing-enlace[aria-current]::after {
+  transform: scaleX(1);
+}
+
+.landing svg text {
+  font-family: var(--font-sans);
+}
+
+/* El panel vive fuera de .landing (portal): se le aplica la misma paleta. */
+.landing-acceso {
+  --primary: #0b2fa6;
+  --primary-hover: #082380;
+  --color-navy: #0b1020;
+  --color-teal: #0b2fa6;
+  --color-teal-deep: #0b2fa6;
+  --color-teal-soft: #e6ebfb;
+  --color-teal-line: #c3cef5;
+}
+
+.landing-titular {
+  font-family: 'Plus Jakarta Sans Variable', var(--font-sans);
+  letter-spacing: -0.04em;
+}
+
+/* Marcador lima bajo la promesa principal. */
+.landing-subraya {
+  background: linear-gradient(transparent 68%, #c8f031 68%, #c8f031 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Escenarios de las vistas: tres fondos planos que se alternan según el orden. */
+.landing-escena {
+  background: var(--azul);
+}
+.landing-escena[data-fondo='niebla'] {
+  background: #e7eaf1;
+}
+.landing-escena[data-fondo='tinta'] {
+  background: var(--tinta);
+}
+
+/* El movimiento es decorativo: solo existe si la persona no pidió reducirlo. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+
+  .landing-cabecera {
+    transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .landing-enlace::after {
+    transition: transform 0.25s ease;
+  }
+  .landing-menu[data-slot='sheet-content'][data-state='open'] {
+    animation: landing-desde-derecha 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .landing-menu[data-slot='sheet-content'][data-state='closed'] {
+    animation: landing-hacia-derecha 0.2s ease-in;
+  }
+
+  .landing-flota {
+    animation: landing-flota 8s ease-in-out infinite;
+  }
+
+  .landing-trazo {
+    stroke-dasharray: 1;
+    animation: landing-trazo 1.6s 0.4s ease-out both;
+  }
+
+  .landing-entrada {
+    animation: landing-entrada 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  /* Más específico que la animación lateral izquierda que comparten los Sheet. */
+  .landing-acceso[data-slot='sheet-content'][data-state='open'] {
+    animation: landing-desde-derecha 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .landing-acceso[data-slot='sheet-content'][data-state='closed'] {
+    animation: landing-hacia-derecha 0.2s ease-in;
+  }
+  @media (max-width: 639px) {
+    .landing-acceso[data-slot='sheet-content'][data-state='open'] {
+      animation-name: landing-desde-abajo;
+    }
+    .landing-acceso[data-slot='sheet-content'][data-state='closed'] {
+      animation-name: landing-hacia-abajo;
+    }
+  }
+
+  .landing-cta svg {
+    transition: transform 0.2s ease;
+  }
+  .landing-cta:hover svg {
+    transform: translateX(3px);
+  }
+
+  .landing-funcion {
+    transition: padding 0.2s ease, border-color 0.2s ease;
+  }
+  .landing-funcion:hover {
+    padding-left: 0.5rem;
+    border-color: var(--tinta);
+  }
+
+  /* Solo desplaza: el contenido es legible aunque la animación no haya terminado. */
+  @supports (animation-timeline: view()) {
+    .landing-revela {
+      animation: landing-sube linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+
+@keyframes landing-flota {
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes landing-trazo {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes landing-entrada {
+  from { opacity: 0; transform: translateY(18px); }
+}
+
+@keyframes landing-sube {
+  from { transform: translateY(32px); }
+}
+
+@keyframes landing-desde-derecha { from { transform: translateX(100%); } }
+@keyframes landing-hacia-derecha { to { transform: translateX(100%); } }
+@keyframes landing-desde-abajo { from { transform: translateY(100%); } }
+@keyframes landing-hacia-abajo { to { transform: translateY(100%); } }

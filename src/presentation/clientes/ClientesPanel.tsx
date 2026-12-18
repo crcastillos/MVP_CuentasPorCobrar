@@ -3,7 +3,8 @@ import { getMe } from '../../infrastructure/http/auth'
 import { cambiarEstadoCliente, listarClientes, type Cliente } from '../../infrastructure/http/clientes'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleCheck, CircleSlash } from 'lucide-react'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { EmptyState, ErrorState, LoadingState } from '../ui/States'
 import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
@@ -64,7 +65,10 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
         filas={datos.items.map(cliente => ({
           id: cliente.id, codigo: cliente.datos.numeroDocumento ?? '—', titulo: cliente.datos.nombre ?? '',
           datos: [cliente.datos.nombreComercial, cliente.datos.nrc && `NRC ${cliente.datos.nrc}`].filter(Boolean).join(' · ') || '—',
-          estado: <Badge tone={cliente.activo ? 'success' : 'neutral'}>{cliente.activo ? 'Activo' : 'Inactivo'}</Badge>,
+          estado: <InsigniaEstado tono={cliente.activo ? 'correcto' : 'neutro'} icono={cliente.activo ? CircleCheck : CircleSlash}>
+            {cliente.activo ? 'Activo' : 'Inactivo'}
+          </InsigniaEstado>,
+          abrir: () => setEditor(cliente),
           acciones: <>
               <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => setEditor(cliente)}>Editar cliente</Button>
               {admin ? <Button variant="ghost" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>

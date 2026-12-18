@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type MouseEvent, type ReactNode } from 'react'
 import { Pagination } from '../documents/components/Pagination'
 import { Button } from './Button'
 import { Card } from './Card'
@@ -14,7 +14,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/presentat
 export type FilaRegistro = {
   id: string | number; codigo: ReactNode; titulo: ReactNode; datos?: ReactNode; estado?: ReactNode; acciones?: ReactNode
   texto?: string; filtro?: string
+  /** Abre el registro al pulsar la fila; el título queda como botón para el teclado. */
+  abrir?: () => void
 }
+
+function Titulo({ fila }: { fila: FilaRegistro }) {
+  if (!fila.abrir) return <>{fila.titulo}</>
+  return <button type="button" onClick={fila.abrir} className="min-h-6 min-w-6 cursor-pointer text-left hover:underline">{fila.titulo}</button>
+}
+
+/** Un clic en la fila abre el registro, salvo que caiga en un control propio. */
+const alPulsar = (fila: FilaRegistro) => fila.abrir && ((evento: MouseEvent) => {
+  if (!(evento.target as Element).closest('button, a, input, label')) fila.abrir?.()
+})
 
 export function BarraListado({ buscar, alBuscar, limpiar, placeholder, filtros, activo, etiqueta = 'Buscar', maxLength }: {
   buscar: string; alBuscar: (valor: string) => void; limpiar: () => void; placeholder?: string
@@ -64,9 +76,9 @@ export function ListadoRegistros({ filas, etiqueta, total, vacio, actualizando =
               {estado && <TableHead scope="col" className="w-[20%] px-4 py-3.5 font-semibold">{encabezados[3]}</TableHead>}
               {acciones && <TableHead scope="col" className="w-px whitespace-nowrap px-4 py-3.5 font-semibold">Acciones</TableHead>}
             </TableRow></TableHeader>
-            <TableBody className="divide-y divide-border">{filas.map(f => <TableRow key={f.id} className="transition-colors hover:bg-muted/50">
+            <TableBody className="divide-y divide-border">{filas.map(f => <TableRow key={f.id} onClick={alPulsar(f)} className={`transition-colors hover:bg-muted/50 ${f.abrir ? 'cursor-pointer' : ''}`}>
               <TableCell className="px-4 py-4 align-top text-xs tabular-nums text-muted-foreground [overflow-wrap:normal]">{f.codigo}</TableCell>
-              <TableHead scope="row" className="px-4 py-4 align-top text-[15px] font-semibold leading-snug text-foreground">{f.titulo}</TableHead>
+              <TableHead scope="row" className="px-4 py-4 align-top text-[15px] font-semibold leading-snug text-foreground"><Titulo fila={f} /></TableHead>
               {datos && <TableCell className="px-4 py-4 align-top text-[13px] text-foreground">{f.datos}</TableCell>}
               {estado && <TableCell className="px-4 py-4 align-top">{f.estado}</TableCell>}
               {acciones && <TableCell className="px-4 py-3 align-top"><div className="flex w-max gap-2">{f.acciones}</div></TableCell>}
@@ -74,10 +86,10 @@ export function ListadoRegistros({ filas, etiqueta, total, vacio, actualizando =
           </Table>
         </div>
         <ul aria-label={etiqueta} className="grid grid-cols-1 gap-3 md:hidden">
-          {filas.map(f => <li key={f.id} className="min-w-0">
+          {filas.map(f => <li key={f.id} className={`min-w-0 ${f.abrir ? 'cursor-pointer' : ''}`} onClick={alPulsar(f)}>
             <Card className="h-full min-w-0 space-y-2 p-4 text-sm [overflow-wrap:anywhere]">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-foreground">{f.titulo}</h2>{f.estado}
+                <h2 className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-foreground"><Titulo fila={f} /></h2>{f.estado}
               </div>
               <div className="text-xs tabular-nums text-muted-foreground">{f.codigo}</div>
               {f.datos && <div className="text-[13px] text-foreground">{f.datos}</div>}

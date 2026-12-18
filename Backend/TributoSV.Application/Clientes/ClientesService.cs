@@ -45,6 +45,28 @@ public sealed class ClientesService(IAppDbContext db)
         return new(items.Select(Dto).ToList(), total, pagina, tamano);
     }
 
+    /// <summary>
+    /// Saldo abierto de las ventas de la cartera cuyo receptor corresponde a la ficha: mismo número de documento
+    /// (NIT o DUI homologado, u otro documento del mismo tipo) o mismo NRC en crédito fiscal.
+    /// </summary>
+    public async Task<CarteraClienteDto> CarteraAsync(long id, string usuario, CancellationToken ct)
+    {
+        var c = await ObtenerAsync(id, ct);
+        var tipo = c.TipoDocumento;
+        var numero = c.IdentificacionNormalizada;
+        var nit = tipo is "36" or "13" ? numero : null;
+        var nrc = c.NrcNormalizado;
+        var documentos = db.DocumentosDeCartera(usuario).AsNoTracking().Where(d =>
+            nit != null && d.Receptor.Nit != null && d.Receptor.Nit.Replace("-", "").Replace(" ", "") == nit ||
+            d.Receptor.TipoDocumento == tipo && d.Receptor.NumDocumento != null &&
+                d.Receptor.NumDocumento.Replace("-", "").Replace(" ", "").ToUpper() == numero ||
+            nrc != null && d.TipoDte == "03" && d.Receptor.Nrc != null &&
+                d.Receptor.Nrc.Replace("-", "").Replace(" ", "") == nrc);
+        var corte = SaldosCartera.FechaCorte();
+        var grupos = await SaldosCartera.AgruparAsync(SaldosCartera.Filas(documentos, db), corte, ct);
+        return new(corte, SaldosCartera.Totales(grupos));
+    }
+
     public async Task<ClienteVentaDto> VentaAsync(long id, string usuario, CancellationToken ct)
     {
         var documento = await ObtenerVentaAsync(id, usuario, ct);

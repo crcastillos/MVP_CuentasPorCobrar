@@ -38,7 +38,7 @@ export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
   }
 
   function ver(id: number) {
-    retorno.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    retorno.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     setDetalle(id)
   }
 
@@ -95,6 +95,7 @@ export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
                 <p className="font-semibold"><Money value={c.totalExacto ?? c.total} moneda={c.moneda} /></p>
                 <OrigenCompra manual={c.origen === 'manual'} /></div>,
               estado: <RecepcionCompra estado={c.estadoRecepcion} />,
+              abrir: () => ver(c.id),
               acciones: <Button size="sm" variant="secondary" aria-label={'Ver compra ' + c.numeroDocumento}
                 onClick={() => ver(c.id)}>Ver compra</Button>,
             }))} />

@@ -8,7 +8,9 @@ import {
 import { Pagination } from '../documents/components/Pagination'
 import { confirmarCambio, controlFinanciero, mensajeError, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge } from '../ui/Card'
+import { CircleCheck, CircleSlash } from 'lucide-react'
+import { BarraAcciones } from '../ui/BarraAcciones'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { Field } from '../ui/Field'
 import { FiltrosListadoFichas } from '../ui/FiltrosListadoFichas'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
@@ -85,7 +87,7 @@ export function ProveedoresPanel() {
             id: p.id, codigo: p.identificacionExtranjera ?? [p.nit && 'NIT ' + p.nit, p.dui && 'DUI ' + p.dui].filter(Boolean).join(' · '),
             titulo: p.nombre, datos: p.paisCodigo ? 'País: ' + p.paisCodigo
               : [p.nombreComercial, p.tipoPersona === '1' ? 'Natural' : 'Jurídica', 'NRC ' + p.nrc].filter(Boolean).join(' · '),
-            estado: <EstadoProveedor activo={p.activo} />, acciones: <>
+            estado: <EstadoProveedor activo={p.activo} />, abrir: () => setAbierto(p.id), acciones: <>
                 <Button variant="secondary" size="sm" onClick={() => setAbierto(p.id)}>Abrir ficha</Button>
                 <Button variant="ghost" size="sm" disabled={ocupado} onClick={() => void estado(p)}>
                   {p.activo ? 'Desactivar' : 'Reactivar'}
@@ -115,7 +117,7 @@ export function ProveedoresPanel() {
 }
 
 function EstadoProveedor({ activo }: { activo: boolean }) {
-  return <Badge tone={activo ? 'success' : 'neutral'}>{activo ? 'Activo' : 'Inactivo'}</Badge>
+  return <InsigniaEstado tono={activo ? 'correcto' : 'neutro'} icono={activo ? CircleCheck : CircleSlash}>{activo ? 'Activo' : 'Inactivo'}</InsigniaEstado>
 }
 
 function FichaAbierta({ id, cerrar, guardado }: { id: number; cerrar: () => void; guardado: () => void }) {
@@ -147,9 +149,9 @@ function FichaAbierta({ id, cerrar, guardado }: { id: number; cerrar: () => void
           ]).map(([label, valor]) => <div key={label}><dt className="font-medium">{label}</dt>
             <dd className="whitespace-pre-line text-slate">{valor || '—'}</dd></div>)}
         </dl>
-        <div className="flex flex-wrap gap-2">
-          <Button icon={EditIcon} onClick={() => setEditar(true)}>Editar proveedor</Button>
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={cerrar}>Cerrar</Button>
+          <Button icon={EditIcon} onClick={() => setEditar(true)}>Editar proveedor</Button>
         </div>
       </div> : <LoadingState label="Cargando ficha…" />}
   </FormDialog>
@@ -203,11 +205,11 @@ export function FlujoProveedor({ modo, cerrar, guardado, archivoInicial }: Accio
           onChange={e => { setArchivo(e.target.files?.[0] ?? null); setError('') }} />
       </Field>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
         <Button type="submit" disabled={ocupado || (vista ? vista.requiereConfirmarReceptor && !confirmar : !archivo)}>
           {vista ? 'Reutilizar datos del proveedor' : 'Revisar JSON'}
         </Button>
-        <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
       </div>
     </form>
   </FormDialog>
@@ -367,7 +369,8 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
       : !datos ? <LoadingState label="Cargando catálogos…" />
       : <form onSubmit={e => void guardar(e)} className="space-y-4">
         {vista && <RevisionCompra vista={vista} confirmado={confirmar} cambiar={setConfirmar} />}
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <legend className="mb-2 font-semibold">Datos del proveedor</legend>
           {edicion ? <Field label="Tipo de persona" htmlFor={id + 'tipoPersona'}>
             <Input id={id + 'tipoPersona'} className={`${controlFinanciero} w-full`} value={natural ? 'Natural' : 'Jurídica'} readOnly />
           </Field> : selector('tipoPersona', datos.tipos)}
@@ -379,7 +382,7 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
           {selector('actividad', datos.actividades)}
           {texto('telefono', 'Teléfono', 30, true, 'tel', 8)}
           {texto('correo', 'Correo', 100, true, 'email', 6)}
-        </div>
+        </fieldset>
         <fieldset className="space-y-3">
           <legend className="py-2 font-semibold">Dirección fiscal</legend>
           <div className="grid min-w-0 gap-3 sm:grid-cols-3">
@@ -390,12 +393,12 @@ function ProveedorDialog({ vista, edicion, cerrar, guardado, abrirExtranjero }: 
           {texto('complemento', 'Complemento de la dirección', 200)}
         </fieldset>
         {error && <p id={id + 'error'} role="alert" className="text-sm text-danger">{error}</p>}
-        <div className="flex gap-2">
+        <BarraAcciones fija className="justify-end">
+          <Button variant="secondary" onClick={cerrar} disabled={guardando}>Cancelar</Button>
           <Button type="submit" disabled={guardando || (vista?.requiereConfirmarReceptor && !confirmar)}>
             {edicion ? 'Guardar cambios' : 'Registrar proveedor'}
           </Button>
-          <Button variant="secondary" onClick={cerrar} disabled={guardando}>Cancelar</Button>
-        </div>
+        </BarraAcciones>
       </form>}
   </FormDialog>
 }
@@ -454,10 +457,10 @@ function ProveedorExtranjero({ cerrar, guardado, volver, edicion }: Acciones & {
           </Field>
         </fieldset>
         {error && !campo && <ErrorState message={error} />}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={ocupado}>{edicion ? 'Guardar cambios' : 'Registrar proveedor'}</Button>
+        <div className="flex flex-wrap justify-end gap-2">
           {volver && <Button variant="secondary" onClick={volver} disabled={ocupado}>Proveedor local</Button>}
           <Button variant="secondary" onClick={cerrar} disabled={ocupado}>Cancelar</Button>
+          <Button type="submit" disabled={ocupado}>{edicion ? 'Guardar cambios' : 'Registrar proveedor'}</Button>
         </div>
       </form>}
   </FormDialog>

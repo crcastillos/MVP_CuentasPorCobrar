@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../infrastructure/http/client'
 import { confirmarCompra, previsualizarCompra, type DestinoCompra, type ResumenCompra, type RevisionCompra } from '../../infrastructure/http/compras'
 import { FlujoProveedor } from '../proveedores/ProveedoresPanel'
+import { BarraAcciones } from '../ui/BarraAcciones'
+import { sinPuntoFinal } from '../ui/formatos'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Field } from '../ui/Field'
@@ -120,7 +122,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
       </Field>}
       {revision && !resultado && !conflicto && <fieldset className="min-w-0 space-y-4" disabled={ocupado || incierto}>
         {revision.requiereConfirmarReceptor && <div className="space-y-2">
-          <p>El documento no identifica a la empresa receptora. Confirma que corresponde a {revision.empresa}.</p>
+          <p>El documento no identifica a la empresa receptora. Confirma que corresponde a {sinPuntoFinal(revision.empresa)}.</p>
           <label className="flex items-start gap-2">
             <CheckboxInput ref={receptor} checked={receptorConfirmado}
               aria-invalid={validar && !receptorConfirmado}
@@ -168,10 +170,15 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
       </div>
       {error && <ErrorState message={error} />}
       {coincidencia?.compra && <CoincidenciaCompra compra={coincidencia.compra} />}
-      <div className="flex flex-wrap gap-2">
+    </Card>
+    <BarraAcciones fija={Boolean(revision && !resultado)} className="justify-end">
+        <Button variant="secondary" disabled={ocupado} onClick={volver}>Volver al listado</Button>
+        {!resultado && coincidencia?.recursoId && <Button variant="secondary" onClick={() => verCompra(coincidencia.recursoId!)}>
+          Ver compra existente
+        </Button>}
         {resultado ? <>
-          <Button onClick={() => verCompra(resultado.id)}>Ver compra</Button>
           <Button variant="secondary" onClick={() => { setArchivo(null); reiniciar() }}>Cargar otro archivo</Button>
+          <Button onClick={() => verCompra(resultado.id)}>Ver compra</Button>
         </> : revision ? <>
           {conflicto ? <Button onClick={() => { setRevision(null); setError(''); setConflicto(false) }}>Revisar documento</Button>
             : revision.comprobante ? <Button disabled={ocupado || (coincidencia?.codigo === 'COMPRA_COINCIDENCIA_PROBABLE' && !evidencia.trim())}
@@ -180,12 +187,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
         </> : <Button icon={SearchIcon} disabled={!archivo || ocupado} onClick={() => void revisar()}>
         {ocupado ? 'Revisando…' : 'Revisar compra'}
         </Button>}
-        {!resultado && coincidencia?.recursoId && <Button variant="secondary" onClick={() => verCompra(coincidencia.recursoId!)}>
-          Ver compra existente
-        </Button>}
-        <Button variant="secondary" disabled={ocupado} onClick={volver}>Volver al listado</Button>
-      </div>
-    </Card>
+    </BarraAcciones>
     {proveedor && archivo && <FlujoProveedor modo="json" archivoInicial={archivo} cerrar={() => setProveedor(false)}
       guardado={() => { setProveedor(false); void revisar() }} />}
   </section>

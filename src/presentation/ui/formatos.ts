@@ -22,3 +22,6 @@ export function vigencia(validoHasta: string | null, vencido: boolean) {
   if (dias > 0 && dias <= 7) return { texto: `Vence en ${plazo(dias)}`, urgente: true }
   return { texto: `Válido hasta ${fechaCorta(validoHasta)}`, urgente: false }
 }
+
+/** Evita el doble punto cuando un nombre que termina en punto («S.A. de C.V.») cierra la frase. */
+export const sinPuntoFinal = (texto: string) => texto.replace(/\.$/, '')

@@ -1,0 +1,71 @@
+/* Barra inferior (solo bajo 1024 px, igual que el panel lateral). El color activo sale de [data-nav-modulo]. */
+.barra-inferior {
+  --sidebar-ring: #5b3ee4;
+  --sidebar-accent: #ece8fd;
+  --sidebar-accent-foreground: #3f2ab0;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  padding: 0.25rem 0.375rem calc(0.25rem + env(safe-area-inset-bottom));
+  border-top: 1px solid #e6e4f0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: #fff;
+  box-shadow: 0 -12px 28px -22px rgb(42 29 107 / 0.55);
+}
+.barra-inferior ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.barra-inferior li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.barra-inferior button {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 1rem;
+  color: #57546b;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.barra-inferior button span {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+}
+.barra-inferior svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.barra-inferior button[aria-current='page'] {
+  color: var(--sidebar-accent-foreground);
+  font-weight: 700;
+}
+.barra-inferior button[aria-current='page'] span {
+  background: var(--sidebar-ring);
+  color: #fff;
+}
+.barra-inferior button:focus-visible {
+  outline: 3px solid var(--sidebar-ring);
+  outline-offset: -3px;
+}
+
+/* Los botones fijos de los formularios quedan encima de la barra, no debajo. */
+@media (max-width: 1023.98px) {
+  [data-slot='sidebar-wrapper']:has(.barra-inferior) {
+    --barra-inferior: calc(4rem + 1px + env(safe-area-inset-bottom));
+  }
+  html:has(.barra-inferior) {
+    scroll-padding-bottom: 5rem;
+  }
+}

@@ -1,29 +1,58 @@
 @import '@fontsource-variable/plus-jakarta-sans';
 
-/* Blanco frío, tinta casi negra y azul cobalto; la lima es el único acento y nunca se usa como texto sobre claro. */
+/* Referencia «Budgeting Application»: violeta sobre grises claros y acento coral.
+   El coral pleno es solo decorativo; como texto se usa únicamente sobre fondo oscuro (--coral-claro). */
 .landing,
 .landing-menu {
-  --tinta: #0b1020;
-  --gris: #4a5266;
-  --niebla: #f2f4f8;
-  --azul: #0b2fa6;
-  --azul-hondo: #082380;
-  --lima: #c8f031;
-  --filete: #d9dee8;
+  --tinta: #1e1b33;
+  --gris: #57546b;
+  --niebla: #efeff3;
+  --violeta: #5b3ee4;
+  --violeta-hondo: #482ec4;
+  --coral: #f7603f;
+  --coral-claro: #ff9a80;
+  --filete: #e3e2ec;
   background: #fff;
   color: var(--tinta);
 }
 
 /* Encabezado: se funde con el hero arriba y gana vidrio y sombra al desplazarse. */
 .landing-cabecera {
-  background: #fff;
+  background: var(--niebla);
   border-bottom: 1px solid transparent;
 }
 .landing-cabecera[data-desplazado='true'] {
   background: rgb(255 255 255 / 0.96);
   backdrop-filter: blur(14px) saturate(1.4);
   border-color: var(--filete);
-  box-shadow: 0 12px 32px -24px rgb(11 16 32 / 0.45);
+  box-shadow: 0 12px 32px -24px rgb(30 27 51 / 0.45);
+}
+
+.landing-tarjeta {
+  box-shadow: 0 24px 48px -28px rgb(42 29 107 / 0.35), 0 0 0 1px rgb(30 27 51 / 0.05);
+}
+
+/* Círculos decorativos del cierre. */
+.landing-cierre::before,
+.landing-cierre::after {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+}
+.landing-cierre::before {
+  top: -12rem;
+  right: -8rem;
+  width: 32rem;
+  height: 32rem;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  background: rgb(255 255 255 / 0.08);
+}
+.landing-cierre::after {
+  top: 3rem;
+  right: 22%;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: var(--coral);
 }
 
 /* Enlaces de ancla: barra lima bajo el de la sección visible. */
@@ -38,7 +67,7 @@
   left: 1rem;
   height: 4px;
   border-radius: 999px;
-  background: var(--lima);
+  background: var(--coral);
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -57,13 +86,13 @@
 
 /* El panel vive fuera de .landing (portal): se le aplica la misma paleta. */
 .landing-acceso {
-  --primary: #0b2fa6;
-  --primary-hover: #082380;
-  --color-navy: #0b1020;
-  --color-teal: #0b2fa6;
-  --color-teal-deep: #0b2fa6;
-  --color-teal-soft: #e6ebfb;
-  --color-teal-line: #c3cef5;
+  --primary: #5b3ee4;
+  --primary-hover: #482ec4;
+  --color-navy: #1e1b33;
+  --color-teal: #5b3ee4;
+  --color-teal-deep: #5b3ee4;
+  --color-teal-soft: #ece8fd;
+  --color-teal-line: #d3cbf9;
 }
 
 .landing-titular {
@@ -71,22 +100,12 @@
   letter-spacing: -0.04em;
 }
 
-/* Marcador lima bajo la promesa principal. */
-.landing-subraya {
-  background: linear-gradient(transparent 68%, #c8f031 68%, #c8f031 92%, transparent 92%);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
-/* Escenarios de las vistas: tres fondos planos que se alternan según el orden. */
+/* Escenarios de los teléfonos: claro, y noche para alternar el ritmo. */
 .landing-escena {
-  background: var(--azul);
+  background: var(--niebla);
 }
-.landing-escena[data-fondo='niebla'] {
-  background: #e7eaf1;
-}
-.landing-escena[data-fondo='tinta'] {
-  background: var(--tinta);
+.landing-escena[data-noche='true'] {
+  background: #363452;
 }
 
 /* El movimiento es decorativo: solo existe si la persona no pidió reducirlo. */

@@ -1,8 +1,26 @@
 .login-screen,
 .login-panel {
-  --login-accent: #8fe0d2;
-  --login-control-border: #8392a4;
-  --login-control-radius: 8px;
+  /* Referencia «Budgeting Application»: violeta sobre gris claro, coral solo decorativo. */
+  --login-accent: #5b3ee4;
+  --login-coral: #f7603f;
+  --login-control-border: #8a869f;
+  --login-control-radius: 14px;
+  --primary: #5b3ee4;
+  --primary-hover: #482ec4;
+  --ring: #5b3ee4;
+  --accent: #ece8fd;
+  --accent-foreground: #3f2ab0;
+  --color-navy: #1e1b33;
+  --color-navy-deep: #482ec4;
+  --color-slate: #57546b;
+  --color-mist: #efeff3;
+  --color-surface-soft: #f2f1f7;
+  --color-line: #e6e4f0;
+  --color-teal: #5b3ee4;
+  --color-teal-deep: #4a30c9;
+  --color-teal-soft: #ece8fd;
+  --color-teal-line: #d3cbf9;
+  --color-link: #4a30c9;
   color: var(--color-navy);
   font-family: var(--font-sans);
 }
@@ -31,10 +49,52 @@
   min-height: 100dvh;
   padding: clamp(34px, 5vw, 72px) clamp(30px, 4.8vw, 64px);
   overflow: hidden;
-  background:
-    radial-gradient(circle at 88% 8%, rgb(0 112 120 / 0.42), transparent 38%),
-    linear-gradient(158deg, var(--color-navy) 0%, var(--color-navy-deep) 100%);
-  color: #fff;
+  background: var(--color-mist);
+  color: var(--color-navy);
+}
+
+/* Círculo, órbita y puntos de la referencia; sin datos de ejemplo en el acceso. */
+.login-art {
+  position: relative;
+  flex: 1;
+  min-height: 300px;
+  margin-top: 24px;
+  --d: min(27vw, 38vh, 380px);
+}
+.login-art > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 999px;
+  translate: -50% -50%;
+}
+.login-orbit {
+  width: calc(var(--d) * 1.28);
+  height: calc(var(--d) * 1.28);
+  border: 1px solid rgb(91 62 228 / 0.2);
+}
+.login-circle {
+  width: var(--d);
+  height: var(--d);
+  background: var(--login-accent);
+}
+.login-dot { background: var(--login-coral); }
+.login-art .login-dot-1 { width: 16px; height: 16px; margin: calc(var(--d) * 0.12) 0 0 calc(var(--d) * -0.63); }
+.login-art .login-dot-2 { width: 20px; height: 20px; margin: calc(var(--d) * 0.3) 0 0 calc(var(--d) * 0.57); }
+.login-art .login-dot-3 { width: 10px; height: 10px; margin: calc(var(--d) * -0.48) 0 0 calc(var(--d) * 0.42); }
+.login-art .login-art-card {
+  display: grid;
+  place-items: center;
+  width: calc(var(--d) * 0.44);
+  height: calc(var(--d) * 0.58);
+  border-radius: 32px;
+  background: #fff;
+  color: var(--login-accent);
+  box-shadow: 0 32px 60px -24px rgb(42 29 107 / 0.55);
+}
+.login-art-card svg {
+  width: 40%;
+  height: 40%;
 }
 
 .login-brand {
@@ -50,9 +110,8 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border: 1px solid rgb(255 255 255 / 0.18);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.08);
+  border-radius: 14px;
+  background: var(--login-accent);
   color: #fff;
 }
 
@@ -70,8 +129,7 @@
 
 .login-brand-message {
   max-width: 460px;
-  margin-top: auto;
-  padding-top: 48px;
+  padding-top: 24px;
 }
 
 .login-brand-rule {
@@ -80,14 +138,14 @@
   height: 2px;
   margin-bottom: 22px;
   border-radius: 999px;
-  background: var(--login-accent);
+  background: var(--login-coral);
 }
 
 .login-brand-statement {
   margin: 0;
-  color: #fff;
+  color: var(--color-navy);
   font-size: clamp(30px, 3vw, 44px);
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.12;
   text-wrap: balance;
@@ -101,7 +159,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: rgb(255 255 255 / 0.68);
+  color: var(--color-slate);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
@@ -114,7 +172,7 @@
   justify-content: center;
   min-width: 0;
   padding: clamp(32px, 6vw, 88px);
-  background: var(--color-mist);
+  background: #fff;
 }
 
 .login-form {
@@ -126,8 +184,8 @@
   display: block;
   padding: clamp(24px, 3vw, 36px);
   border-color: var(--color-line);
-  border-radius: 16px;
-  box-shadow: 0 18px 44px -28px rgb(11 34 65 / 0.35);
+  border-radius: 28px;
+  box-shadow: 0 30px 60px -36px rgb(42 29 107 / 0.45);
 }
 
 .login-eyebrow {
@@ -142,7 +200,7 @@
 .login-brand-support {
   max-width: 36ch;
   margin: 18px 0 0;
-  color: rgb(255 255 255 / 0.78);
+  color: var(--color-slate);
   font-size: 15px;
   line-height: 1.6;
 }
@@ -255,7 +313,7 @@
 }
 
 .login-session-notice button:hover {
-  background: rgb(0 112 120 / 0.08);
+  background: rgb(91 62 228 / 0.12);
 }
 
 .login-method-tabs {
@@ -269,7 +327,7 @@
   padding: 3px;
   overflow: visible;
   border: 1px solid var(--color-line);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--color-surface-soft);
 }
 
@@ -277,7 +335,7 @@
   min-height: 40px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--color-slate);
   font-size: 13px;
@@ -327,7 +385,7 @@
 }
 
 .login-form input::placeholder {
-  color: #526277;
+  color: #605d73;
   opacity: 1;
 }
 
@@ -344,6 +402,11 @@
 .login-form .login-submit {
   min-height: 44px;
   margin-top: 2px;
+  min-height: 48px;
+  border-radius: 999px;
+  box-shadow: 0 14px 24px -14px rgb(91 62 228 / 0.8);
+}
+.login-form .login-submit:disabled {
   box-shadow: none;
 }
 
@@ -467,12 +530,17 @@
     font-size: 18px;
   }
 
+  .login-art,
   .login-brand-message,
   .login-brand-footer {
     display: none;
   }
 
   .login-form-panel {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--color-mist);
     flex: 1;
     align-items: stretch;
     justify-content: flex-start;
@@ -483,6 +551,19 @@
     width: 100%;
     max-width: 408px;
     margin-inline: auto;
+  }
+
+  /* El círculo asoma detrás de la tarjeta. */
+  .login-form-panel::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -130px;
+    right: -90px;
+    width: 280px;
+    height: 280px;
+    border-radius: 999px;
+    background: var(--login-accent);
   }
 
   .login-mobile-restricted {

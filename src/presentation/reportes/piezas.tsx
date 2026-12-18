@@ -24,7 +24,7 @@ export function Exportar({ descarga, bloqueado = false, excel, pdf }: {
 }) {
   return (
     <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-      <Button size="sm" className="flex-1 max-sm:min-h-11 sm:flex-none" aria-label="Descargar Excel"
+      <Button size="sm" variant="secondary" className="flex-1 max-sm:min-h-11 sm:flex-none" aria-label="Descargar Excel"
         disabled={descarga !== null || bloqueado} onClick={excel}>
         <FileSpreadsheet aria-hidden="true" className="size-4" />
         {descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
@@ -40,7 +40,7 @@ export function Exportar({ descarga, bloqueado = false, excel, pdf }: {
 
 const tonos = {
   normal: 'border-border bg-card',
-  principal: 'border-primary/40 bg-info-soft',
+  principal: 'border-primary/40 bg-accent',
   alerta: 'border-destructive/40 bg-destructive-soft',
 }
 

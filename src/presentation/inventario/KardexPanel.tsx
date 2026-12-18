@@ -2,7 +2,9 @@ import { useCallback, useState } from 'react'
 import { consultarKardex, filtrosKardex, type FiltroKardex } from '../../infrastructure/http/inventario'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
-import { Badge, Card } from '../ui/Card'
+import { ArrowDownToLine, ArrowUpFromLine } from 'lucide-react'
+import { Card } from '../ui/Card'
+import { InsigniaEstado } from '../ui/InsigniaEstado'
 import { ListadoRegistros } from '../ui/ListadoRegistros'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
@@ -32,7 +34,7 @@ export function KardexPanel() {
     <PageHeader title="Kardex" description="Consulta los movimientos confirmados y el saldo de un producto por ubicación." />
     {opciones.error ? <ErrorState message="No pudimos cargar los filtros." onRetry={opciones.recargar} />
       : !opciones.data ? <LoadingState label="Cargando filtros…" />
-      : <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e => {
+      : <Card className="p-4"><form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={e => {
         e.preventDefault()
         if (filtro.desde && filtro.hasta && filtro.desde > filtro.hasta) {
           setAviso('La fecha inicial debe ser anterior o igual a la fecha final.')
@@ -77,7 +79,7 @@ export function KardexPanel() {
           }}>Limpiar filtros</Button>}
           {aviso && <p role="alert" className="text-sm text-danger">{aviso}</p>}
         </div>
-      </form>}
+      </form></Card>}
     {consulta && <Resultados key={consulta.revision} filtro={consulta.filtro} />}
   </section>
 }
@@ -119,9 +121,9 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
   if (!consulta.data) return <LoadingState label="Consultando Kardex…" />
   const datos = consulta.data
   return <>
-    <Card className="flex flex-wrap gap-x-6 gap-y-2 p-4 text-sm">
-      <p>Saldo inicial <strong>{datos.saldoInicial}</strong></p>
-      <p>Saldo al cierre <strong>{datos.saldoCierre}</strong></p>
+    <Card className="flex flex-row flex-wrap items-end justify-between gap-x-8 gap-y-3 p-5">
+      <p className="text-sm text-slate">Saldo inicial <strong className="block text-xl font-semibold tabular-nums text-navy">{datos.saldoInicial}</strong></p>
+      <p className="text-right text-sm font-semibold text-slate">Saldo al cierre <strong className="block text-3xl font-extrabold tabular-nums tracking-tight text-navy sm:text-4xl">{datos.saldoCierre}</strong></p>
     </Card>
     <ListadoRegistros etiqueta="Movimientos de Kardex" total={datos.total}
       encabezados={['Código', 'Producto', 'Movimiento', 'Tipo']}
@@ -134,7 +136,9 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
           {x.lote && <p>Lote {x.lote}{x.caducidad && ' · Caducidad ' + fecha(x.caducidad)}</p>}
           {x.serie && <p>Serie {x.serie}</p>}
         </>,
-        estado: x.valeId ? <Badge tone="warn">Salida por uso interno</Badge> : x.tipoMovimiento === 'compensacion' ? <Badge tone="warn">Salida por cambio de destino</Badge> : <Badge>Ingreso</Badge>,
+        estado: x.valeId || x.tipoMovimiento === 'compensacion'
+          ? <InsigniaEstado tono="atencion" icono={ArrowUpFromLine}>{x.valeId ? 'Salida por uso interno' : 'Salida por cambio de destino'}</InsigniaEstado>
+          : <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Ingreso</InsigniaEstado>,
         acciones: x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId) }}>Ver vale {x.valeId}</Button>
             : <Button size="sm" variant="secondary" onClick={() => { setVale(undefined); setIngreso(x.ingresoId) }}>Ver ingreso {x.ingresoId}</Button>,
       }))} />

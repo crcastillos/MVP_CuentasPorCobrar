@@ -1,0 +1,84 @@
+/*
+ * Navegación con sesión, en el lenguaje de la referencia «Budgeting Application»: fondo gris claro,
+ * superficies muy redondeadas y violeta como color de la plataforma. Dentro de cada módulo manda
+ * su color (modulos.css). Contraste de texto blanco sobre violeta: 6:1.
+ */
+[data-slot='sidebar-wrapper'],
+[data-slot='sidebar-inset'].app-backdrop {
+  background-color: #f2f1f7;
+}
+
+/* Inicio, administración y configuraciones usan el violeta; [data-nav-modulo] lo reemplaza. */
+[data-slot='sidebar'],
+.chrome-cabecera {
+  --sidebar-ring: #5b3ee4;
+  --sidebar-accent: #ece8fd;
+  --sidebar-accent-foreground: #3f2ab0;
+  --sidebar-border: #e6e4f0;
+  --accent-foreground: #5b3ee4;
+}
+
+/* Escritorio: la barra flota como una tarjeta. */
+[data-slot='sidebar-container'] {
+  padding: 0.5rem;
+  border-right: 0;
+}
+[data-slot='sidebar-inner'] {
+  overflow: hidden;
+  border-radius: 1.5rem;
+  box-shadow: 0 24px 48px -32px rgb(42 29 107 / 0.45), 0 0 0 1px rgb(30 27 51 / 0.06);
+}
+[data-slot='sidebar'][data-collapsible='icon'] :is([data-slot='sidebar-header'], [data-slot='sidebar-footer']) {
+  padding-inline: 0;
+  align-items: center;
+}
+[data-slot='sidebar'][data-collapsible='icon'] [data-slot='sidebar-group'] {
+  padding-inline: 0;
+  align-items: center;
+}
+/* Celular: panel con las esquinas del lado abierto redondeadas. */
+[data-slot='sidebar'][data-mobile='true'] {
+  border-radius: 0 1.75rem 1.75rem 0;
+  border-right: 0;
+}
+
+[data-slot='sidebar'] :is([data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
+  border-radius: 0.875rem;
+}
+/* La página actual es una píldora llena con el color de su módulo. */
+[data-slot='sidebar'] :is([data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button'])[aria-current='page'],
+[data-slot='sidebar'][data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] {
+  background: var(--sidebar-ring);
+  color: #fff;
+  box-shadow: 0 10px 20px -12px var(--sidebar-ring);
+}
+[data-slot='sidebar'] [data-slot='sidebar-menu-button'][aria-current='page'] > svg,
+[data-slot='sidebar'][data-collapsible='icon'] [data-sidebar='menu-button'][data-active='true'] > svg {
+  color: #fff;
+}
+[data-slot='sidebar'] [data-slot='sidebar-menu-button'][data-active='true'] ~ [data-slot='sidebar-menu-sub'],
+[data-slot='sidebar'] [data-slot='sidebar-menu-sub'] {
+  border-color: var(--sidebar-accent);
+  border-left-width: 2px;
+}
+
+.chrome-marca {
+  background: #5b3ee4;
+}
+
+.chrome-cabecera {
+  border-bottom-color: #e6e4f0;
+}
+.chrome-cabecera [data-menu-cuenta] {
+  border-radius: 999px;
+  border-color: #e6e4f0;
+  background: #fff;
+}
+.chrome-cabecera [data-menu-cuenta] [data-slot='avatar-fallback'] {
+  background: #ece8fd;
+  color: #3f2ab0;
+  font-weight: 700;
+}
+.chrome-cabecera [data-slot='sidebar-trigger'] {
+  border-radius: 999px;
+}

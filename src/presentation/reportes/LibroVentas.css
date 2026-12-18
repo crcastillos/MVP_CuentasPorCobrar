@@ -20,10 +20,16 @@
 
 @page libro-ventas { size: A4 landscape; margin: 9mm; }
 @media print {
-  body:has(.libro-ventas-impreso) .app-backdrop > :not(main),
+  /* Se oculta todo lo que rodea al libro: menú, cabecera, migas, pestañas, pie y barra inferior. */
+  body:has(.libro-ventas-impreso) [data-slot='sidebar-wrapper'] > :not([data-slot='sidebar-inset']),
+  body:has(.libro-ventas-impreso) [data-slot='sidebar-inset'] > :not(main),
+  body:has(.libro-ventas-impreso) main > :not(:has(.libro-ventas-impreso)),
   .libro-ventas-controles { display: none !important; }
-  body:has(.libro-ventas-impreso) .app-backdrop { display: block; background: white; min-height: 0; }
-  body:has(.libro-ventas-impreso) main { max-width: none; margin: 0; padding: 0; }
+  /* La página apaisada va en el cuerpo: si solo la lleva el libro, sobra una hoja en blanco al final. */
+  body:has(.libro-ventas-impreso) { page: libro-ventas; }
+  body:has(.libro-ventas-impreso),
+  body:has(.libro-ventas-impreso) .app-backdrop { display: block; background: white !important; min-height: 0; }
+  body:has(.libro-ventas-impreso) :is(main, main > div) { max-width: none; margin: 0; padding: 0; }
   .libro-ventas-impreso { page: libro-ventas; padding: 0; border: 0; color: black; }
   .libro-ventas-scroll { overflow: visible; }
   .libro-ventas-tabla { min-width: 0; }

@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { consultarCompra, consultarEdicionCompra, type EstadoEdicionCompra, type LineaCompra, type ResumenCompra } from '../../infrastructure/http/compras'
-import { consultarConciliaciones } from '../../infrastructure/http/inventario'
+import { consultarConciliaciones, type ConciliacionesCompra } from '../../infrastructure/http/inventario'
 import { ApiError } from '../../infrastructure/http/client'
 import { useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { PageHeader } from '../ui/Layout'
+import { FichaResumen } from '../ui/FichaResumen'
 import { Money } from '../ui/Money'
+import { formatMoney } from '../../shared/format'
 import { ErrorState, LoadingState } from '../ui/States'
 import { DatosCompra, DestinoLinea, EstadoRecepcion, OrigenCompra, RecepcionCompra } from './compraUi'
 import { EditorCompra } from './EditorCompra'
-import { bloqueoCambioDestino, fechaCompra, unidadCompra } from './formatCompra'
+import { bloqueoCambioDestino, datosRecepcion, fechaCompra, unidadCompra } from './formatCompra'
 import { RecepcionHistorica } from './RecepcionHistorica'
 
 export function DetalleCompra({ id, volver, recibir, alEditar }: {
@@ -35,9 +37,24 @@ export function DetalleCompra({ id, volver, recibir, alEditar }: {
   useEffect(() => { titulo.current?.focus() }, [])
   const compra = consulta.data
   const disponible = !edicion.consultando && !edicion.error && !consulta.consultando ? edicion.data ?? undefined : undefined
+  const inventario = compra?.lineas.filter(l => l.destino === 'inventario') ?? []
+  const hayRecepcion = inventario.length > 0 || Boolean(compra?.recepciones?.length)
+  const leerConciliaciones = useCallback(async (signal: AbortSignal) => {
+    try { return await consultarConciliaciones(id, signal) }
+    catch (causa) {
+      if (causa instanceof ApiError && causa.status === 403) return null
+      throw causa
+    }
+  }, [id])
+  const conciliaciones = useLecturaFinanciera(hayRecepcion ? leerConciliaciones : null)
+  const puedeRecibir = Boolean(recibir && hayRecepcion && conciliaciones.data && !conciliaciones.consultando
+    && conciliaciones.data.candidatos.length === 0
+    && (compra?.estadoRecepcion === 'por_recibir' || compra?.estadoRecepcion === 'parcial'))
+  const puedeEditar = Boolean(disponible?.puedeEditarDocumento || disponible?.puedeEditarObservacion)
   function refrescar() {
     consulta.recargar()
     edicion.recargar()
+    conciliaciones.recargar()
   }
 
   async function abrirDocumento() {
@@ -59,13 +76,22 @@ export function DetalleCompra({ id, volver, recibir, alEditar }: {
   }
 
   return <section className="space-y-4">
-    <PageHeader title="Ver compra" titleRef={titulo} actions={<>
-      {(disponible?.puedeEditarDocumento || disponible?.puedeEditarObservacion) &&
-        <Button aria-disabled={abriendo || undefined} onClick={() => void abrirDocumento()}>{abriendo ? 'Abriendo edición…' : 'Editar compra'}</Button>}
+    <PageHeader title="Ver compra" titleRef={titulo} actions={
       <Button variant="secondary" onClick={volver}>Volver al registro de compras</Button>
-    </>} />
+    } />
     <p role="status" tabIndex={-1} ref={aviso} className={mensaje ? 'rounded-lg border border-success-line bg-success-soft p-3 text-sm text-success' : 'sr-only'}>{mensaje}</p>
     {compra ? <>
+        <FichaResumen tono={datosRecepcion(compra.estadoRecepcion).tono}
+          insignias={<><RecepcionCompra estado={compra.estadoRecepcion} /><OrigenCompra manual={compra.origen === 'manual'} /></>}
+          titulo={compra.proveedor ?? 'Sin proveedor'} etiquetaCifra="Total documentado"
+          cifra={formatMoney(compra.datos.totalExacto ?? compra.datos.total, compra.datos.moneda)}
+          etiquetaAcciones="Acciones de la compra" acciones={puedeRecibir || puedeEditar ? <>
+            {puedeRecibir && <Button onClick={() => recibir?.(id)}>Registrar recepción</Button>}
+            {puedeEditar && <Button variant={puedeRecibir ? 'secondary' : 'primary'} aria-disabled={abriendo || undefined}
+              onClick={() => void abrirDocumento()}>{abriendo ? 'Abriendo edición…' : 'Editar compra'}</Button>}
+          </> : undefined}>
+          {datosRecepcion(compra.estadoRecepcion).paso}
+        </FichaResumen>
         <CabeceraCompra compra={compra} />
         {consulta.error && <ErrorState message="No pudimos recargar la compra." onRetry={refrescar} />}
         {disponible?.observacion && <Card className="space-y-1 p-4">
@@ -77,7 +103,7 @@ export function DetalleCompra({ id, volver, recibir, alEditar }: {
         <LineasCompra compra={compra} edicion={disponible} editar={lineaId => {
           if (disponible) setEditor({ lineaId, compra, estado: disponible })
         }} />
-        <RecepcionCompraDetalle key={revisionRecepcion} compra={compra} id={id} recibir={recibir} refrescar={refrescar} />
+        <RecepcionCompraDetalle key={revisionRecepcion} compra={compra} id={id} consulta={conciliaciones} hayRecepcion={hayRecepcion} refrescar={refrescar} />
         {disponible && disponible.historial.length > 0 && <Card className="space-y-3 p-4">
           <h2 className="font-semibold">Historial de edición</h2>
           <ul className="divide-y divide-line">
@@ -106,11 +132,10 @@ function CabeceraCompra({ compra }: { compra: ResumenCompra }) {
   const { datos } = compra
   const manual = compra.origen === 'manual'
   const campos: Parameters<typeof DatosCompra>[0]['campos'] = [
-    ['Empresa receptora', compra.empresa], ['Proveedor', compra.proveedor ?? 'Sin proveedor'],
+    ['Empresa receptora', compra.empresa],
     ['Documento', manual ? compra.tipo : 'DTE-' + compra.tipo + (compra.version ? ' v' + compra.version : '')],
     ['Número completo', compra.numeroDocumento ?? datos.numeroControl],
     ['Fecha de emisión', fechaCompra(datos.fechaEmision)],
-    ['Origen', <OrigenCompra key="origen" manual={manual} />],
   ]
   if (datos.codigoGeneracion) campos.push(['Código de generación', datos.codigoGeneracion.toUpperCase()])
   if (datos.ambiente) campos.push(['Ambiente', datos.ambiente === '00' ? 'Pruebas' : 'Producción'])
@@ -123,7 +148,7 @@ function CabeceraCompra({ compra }: { compra: ResumenCompra }) {
   for (const [etiqueta, valor] of ajustes) {
     if (valor != null) campos.push([etiqueta, <Money key={etiqueta} value={valor} moneda={datos.moneda} />])
   }
-  return <Card className="p-4"><DatosCompra campos={campos} moneda={datos.moneda} total={datos.totalExacto ?? datos.total} /></Card>
+  return <Card className="space-y-3 p-4"><h2 className="font-semibold">Datos del documento</h2><DatosCompra campos={campos} /></Card>
 }
 
 function LineasCompra({ compra, edicion, editar }: {
@@ -168,25 +193,15 @@ export function SaldoLinea({ linea }: { linea: LineaCompra }) {
   </dl>
 }
 
-function RecepcionCompraDetalle({ compra, id, recibir, refrescar }: {
-  compra: ResumenCompra; id: number; recibir?: (compraId: number) => void; refrescar: () => void
+function RecepcionCompraDetalle({ compra, id, consulta, hayRecepcion, refrescar }: {
+  compra: ResumenCompra; id: number; consulta: ReturnType<typeof useLecturaFinanciera<ConciliacionesCompra | null>>
+  hayRecepcion: boolean; refrescar: () => void
 }) {
   const inventario = compra.lineas.filter(l => l.destino === 'inventario')
-  const leer = useCallback(async (signal: AbortSignal) => {
-    try { return await consultarConciliaciones(id, signal) }
-    catch (causa) {
-      if (causa instanceof ApiError && causa.status === 403) return null
-      throw causa
-    }
-  }, [id])
-  const hayRecepcion = inventario.length > 0 || Boolean(compra.recepciones?.length)
-  const consulta = useLecturaFinanciera(hayRecepcion ? leer : null)
 
   return <Card className="space-y-4 p-4" ariaLabelledby="detalle-recepcion">
-    <div className="flex flex-wrap items-center gap-3">
-      <h2 id="detalle-recepcion" className="font-semibold">Recepción</h2>
-      <RecepcionCompra estado={compra.estadoRecepcion} />
-    </div>
+    <h2 id="detalle-recepcion" className="font-semibold">Recepción</h2>
+    {!hayRecepcion && <p className="text-sm text-slate">{datosRecepcion(compra.estadoRecepcion).paso}</p>}
     {hayRecepcion && <>
       {inventario.length > 0 && <ul className="divide-y divide-line rounded-lg border border-line">
         {inventario.map(l => <li key={l.numero} className="grid gap-3 p-3 sm:grid-cols-2">
@@ -200,12 +215,7 @@ function RecepcionCompraDetalle({ compra, id, recibir, refrescar }: {
         : consulta.error ? <ErrorState message="No pudimos consultar los ingresos de esta compra." onRetry={consulta.recargar} />
           : consulta.data === null ? <p className="text-sm text-slate">El permiso de Inventario permite revisar los ingresos de esta compra.</p> : null}
       {consulta.data && <RecepcionHistorica id={id} datos={consulta.data} lineas={inventario}
-        respaldo={{ tipo: compra.tipo, numero: compra.numeroDocumento ?? compra.datos.numeroControl, serie: compra.seriePeriodo }} refrescar={() => {
-        refrescar(); consulta.recargar()
-      }} />}
-      {recibir && consulta.data && (compra.estadoRecepcion === 'por_recibir' || compra.estadoRecepcion === 'parcial') &&
-        consulta.data.candidatos.length === 0 && !consulta.consultando &&
-        <Button onClick={() => recibir(id)}>Registrar recepción</Button>}
+        respaldo={{ tipo: compra.tipo, numero: compra.numeroDocumento ?? compra.datos.numeroControl, serie: compra.seriePeriodo }} refrescar={refrescar} />}
     </>}
   </Card>
 }

@@ -9,6 +9,7 @@ import {
 } from '@/presentation/shadcn/ui/sidebar'
 import { ShieldIcon } from '../ui/Icons'
 import { seccionesNavegacion, type Destino, type PestanaCobros, type Vista } from './navegacion'
+import './chrome.css'
 
 /** Barra lateral de navegación: colapsable a iconos en escritorio y panel (Sheet) en celular. */
 export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
@@ -33,7 +34,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex min-h-11 items-center gap-3 overflow-hidden px-1">
-          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-ink text-white">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center chrome-marca rounded-xl text-white">
             <ShieldIcon className="size-5" />
           </span>
           <div className={`min-w-0 leading-tight group-data-[collapsible=icon]:hidden ${isMobile ? 'pr-9' : ''}`}>
@@ -75,7 +76,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                     const conPortada = !item.hijos.some(({ destino }) =>
                       destino.vista === item.destino.vista && destino.pestana === item.destino.pestana)
                     return (
-                      <SidebarMenuItem key={item.id}>
+                      <SidebarMenuItem key={item.id} data-nav-modulo={item.id}>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <SidebarMenuButton tooltip={item.titulo} isActive={activo}
@@ -84,7 +85,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                               <span>{item.titulo}</span>
                             </SidebarMenuButton>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60">
+                          <DropdownMenuContent side="right" align="start" sideOffset={10} className="w-60" data-nav-modulo={item.id}>
                             <DropdownMenuLabel>{item.titulo}</DropdownMenuLabel>
                             <DropdownMenuSeparator />
                             {conPortada ? (
@@ -106,7 +107,7 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
                     )
                   }
                   return (
-                    <SidebarMenuItem key={item.id}>
+                    <SidebarMenuItem key={item.id} data-nav-modulo={item.id}>
                       {/* Con un hijo activo, el módulo solo se resalta en texto: el relleno marca la página actual. */}
                       <SidebarMenuButton tooltip={item.titulo} isActive={activo && !enHijo}
                         className={enHijo ? 'font-semibold text-foreground [&>svg]:text-sidebar-ring group-data-[collapsible=icon]:bg-sidebar-accent' : undefined}
