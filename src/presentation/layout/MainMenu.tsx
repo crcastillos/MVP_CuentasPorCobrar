@@ -1,10 +1,11 @@
-import { useEffect, useRef, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 import { ActionCard, type ActionCardTone } from '../ui/ActionCard'
 import { ChevronRight, ScanLine } from 'lucide-react'
 import { Button } from '@/presentation/shadcn/ui/button'
 import { Card } from '@/presentation/shadcn/ui/card'
 import { iconos, puedeVerModulo, seccionesNavegacion, type Destino, type ItemNavegacion, type VistaModulo } from './navegacion'
+import { listarPresupuestos } from '../../infrastructure/http/presupuestos'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState } from '../ui/States'
 import './MainMenu.css'
@@ -101,8 +102,34 @@ function accesosRapidos(acceso: AccesoCuenta): { id: string; titulo: string; Ico
   return lista.filter(item => item.ok)
 }
 
-function TarjetaPanel({ item, onSelect }: {
-  item: ItemNavegacion; onSelect: (destino: Destino) => void
+function saludoDelDia(ahora: Date) {
+  const hora = ahora.getHours()
+  return hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'
+}
+
+function fechaLarga(ahora: Date) {
+  const texto = ahora.toLocaleDateString('es-SV', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
+type Metrica = { etiqueta: string; valor: string }
+
+/** Presupuestos en revisión de la empresa. Usa el listado existente (conteos por estado); si falla, la tarjeta se muestra sin dato. */
+function usePresupuestosEnRevision(habilitado: boolean): Metrica | undefined {
+  const [cantidad, setCantidad] = useState<number>()
+  useEffect(() => {
+    if (!habilitado) return
+    const control = new AbortController()
+    listarPresupuestos(1, 1, '', '', control.signal)
+      .then(r => setCantidad(r.conteos?.enRevision))
+      .catch(() => setCantidad(undefined))
+    return () => control.abort()
+  }, [habilitado])
+  return cantidad === undefined ? undefined : { etiqueta: 'Presupuestos en revisión', valor: String(cantidad) }
+}
+
+function TarjetaPanel({ item, onSelect, metrica }: {
+  item: ItemNavegacion; onSelect: (destino: Destino) => void; metrica?: Metrica
 }) {
   const modulo = [empresas, ...modulos, presupuestos].find(m => m.id === item.modulo)
   const hijos = item.hijos ?? []
@@ -122,6 +149,12 @@ function TarjetaPanel({ item, onSelect }: {
           </span>
           <ChevronRight aria-hidden="true" className="menu-flecha mt-1 h-4 w-4 shrink-0 text-(--acento,var(--color-menu-azul))" />
         </Button>
+        {metrica ? (
+          <p className="menu-metrica mx-4 mb-3 flex items-baseline justify-between gap-2 rounded-xl px-3 py-2">
+            <span className="text-xs text-menu-gris">{metrica.etiqueta}</span>
+            <strong className="text-lg font-bold tabular-nums text-(--acento)">{metrica.valor}</strong>
+          </p>
+        ) : null}
         {hijos.length > 0 ? (
           <ul aria-label={`Accesos de ${item.titulo}`} className="flex flex-wrap gap-2 border-t border-menu-filete px-4 py-3">
             {hijos.map(hijo => (
@@ -147,11 +180,13 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
   const operacion = secciones.find(seccion => seccion.id === 'operacion')?.items ?? []
   const administracion = secciones.find(seccion => seccion.id === 'administracion')?.items ?? []
   const rapidos = acceso.soloRevisionPresupuestos ? [] : accesosRapidos(acceso)
+  const ahora = new Date()
+  const presupuestosEnRevision = usePresupuestosEnRevision(!acceso.soloRevisionPresupuestos && puedeVerModulo('presupuestos', acceso))
 
   return (
     <div className="menu-a mx-auto w-full max-w-[1200px] flex-1 px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
-        <PageHeader eyebrow="Inicio" title="Menú principal" />
+      <div className="menu-saludo mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 rounded-2xl border border-menu-filete px-5 pt-5 pb-1 sm:px-6">
+        <PageHeader eyebrow={`Inicio · ${fechaLarga(ahora)}`} title={saludoDelDia(ahora)} description="¿Qué vas a registrar hoy?" />
         {acceso.empresa ? (
           <dl className="menu-meta mb-5 flex flex-wrap gap-x-5 gap-y-1 text-[13px]" aria-label="Datos de la cuenta">
             <div className="flex gap-1.5"><dt className="text-menu-gris">Empresa</dt><dd className="font-semibold text-menu-tinta">{acceso.empresa.razonSocial}</dd></div>
@@ -181,7 +216,7 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
               <h2 id="menu-trabajo" className="menu-seccion">Operación</h2>
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
                 {operacion.map(item => (
-                  <TarjetaPanel key={item.id} item={item} onSelect={onSelect} />
+                  <TarjetaPanel key={item.id} item={item} onSelect={onSelect} metrica={item.id === 'ventas' ? presupuestosEnRevision : undefined} />
                 ))}
               </div>
             </section>

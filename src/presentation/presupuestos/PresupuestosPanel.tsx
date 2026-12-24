@@ -5,7 +5,7 @@ import { Pagination } from '../documents/components/Pagination'
 import { Button } from '../ui/Button'
 import { ChevronRightIcon, CloseIcon, PlusIcon, SearchIcon } from '../ui/Icons'
 import { ErrorState, LoadingState } from '../ui/States'
-import { Card } from '../ui/Card'
+import { Badge, Card } from '../ui/Card'
 import { PageHeader } from '../ui/Layout'
 import { Money } from '../ui/Money'
 import { FiltroEstados } from '../ui/FiltroEstados'
@@ -145,6 +145,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-4 py-3.5 text-right align-middle">
                       <Money value={p.total} className="text-lg font-bold text-foreground" />
+                      {p.abono && <AbonoEnListado {...p.abono} />}
                     </TableCell>
                     <TableCell className="px-4 py-3.5 align-middle whitespace-normal">
                       <p className={`text-[13px] font-semibold tabular-nums ${plazo.urgente ? 'text-[#9a3412]' : 'text-foreground'}`}>{plazo.texto}</p>
@@ -176,6 +177,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
                     <EstadoPresupuestoBadge estado={p.estado} />
                     {p.vencido && <BadgeVencido />}
                   </span>
+                  {p.abono && <AbonoEnListado {...p.abono} />}
                   <span className={`block text-[13px] font-semibold tabular-nums ${plazo.urgente ? 'text-[#9a3412]' : 'text-foreground'}`}>{plazo.texto}</span>
                   <span className="block text-xs tabular-nums text-muted-foreground">
                     {siguientePaso(p.estado, p.vencido, soloRevision)} · Actualizado {fechaCorta(p.actualizadoEn)}
@@ -189,6 +191,13 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
           onPageChange={setPagina} onPageSizeChange={n => { setTamano(n); setPagina(1) }} />
       </>}
   </section>
+}
+
+function AbonoEnListado({ importe, saldo }: { importe: string; saldo: string }) {
+  return <span className="mt-1 block space-y-1 tabular-nums">
+    <span className="block"><Badge tone="sky" className="px-2 py-0">Abono <Money value={importe} /></Badge></span>
+    <span className="block"><Badge tone="warn" className="px-2 py-0">Saldo <Money value={saldo} /></Badge></span>
+  </span>
 }
 
 function AbrirEditor({ seleccion, volver }: { seleccion: number | 'nuevo'; volver: () => void }) {

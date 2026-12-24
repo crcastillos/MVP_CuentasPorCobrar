@@ -59,9 +59,21 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         var filas = await resultados.OrderByDescending(x => x.ActualizadoEn).ThenByDescending(x => x.Id)
             .Skip((pagina - 1) * tamano).Take(tamano)
             .ToListAsync(ct);
+        var abonos = new Dictionary<long, decimal>();
+        if (filas.Count > 0 && await EmpresaAnticipo(ct) == empresa)
+        {
+            var ids = filas.Select(x => x.Id).ToArray();
+            abonos = await db.Set<AnticipoPresupuesto>().AsNoTracking()
+                .Where(a => a.EmpresaId == empresa && ids.Contains(a.PresupuestoId)
+                    && !versiones.Any(v => v.GrupoVersion == a.GrupoVersion && v.Estado == Presupuesto.Aprobado
+                        && v.NumeroVersion > a.Presupuesto.NumeroVersion))
+                .ToDictionaryAsync(a => a.PresupuestoId, a => a.Importe, ct);
+        }
         return Ok(new { pagina, tamano, total, conteos, items = filas.Select(x => new
             { x.Id, x.Tipo, x.Estado, x.NumeroVersion, x.referencia, x.cliente, x.ActualizadoEn, x.ValidoHasta,
-                vencido = Vencido(x.ValidoHasta), total = Dinero(x.total) }) });
+                vencido = Vencido(x.ValidoHasta), total = Dinero(x.total),
+                abono = abonos.TryGetValue(x.Id, out var importe)
+                    ? new { importe = Dinero(importe), saldo = Dinero(x.total - importe) } : null }) });
     }
 
     [HttpGet("clientes")]

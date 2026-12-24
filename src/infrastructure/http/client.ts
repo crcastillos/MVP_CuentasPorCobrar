@@ -53,11 +53,14 @@ export class ApiError extends Error {
   readonly campo?: string
   readonly recursoId?: number
   readonly errors?: Record<string, string[]>
+  readonly referenciaCompartida?: {
+    comprobante: string; presupuestos: { referencia: number; version: number }[]
+  }
   readonly compra?: { tipo: string; numeroDocumento: string; fechaEmision: string; moneda: string; total: number | string; totalExacto?: string
     origen: 'json' | 'manual'; seriePeriodo?: string | null }
 
   constructor(message: string, status: number, codigo?: string, campo?: string, recursoId?: number, errors?: Record<string, string[]>,
-    compra?: ApiError['compra']) {
+    compra?: ApiError['compra'], referenciaCompartida?: ApiError['referenciaCompartida']) {
     super(message)
     this.status = status
     this.codigo = codigo
@@ -65,6 +68,7 @@ export class ApiError extends Error {
     this.recursoId = recursoId
     this.errors = errors
     this.compra = compra
+    this.referenciaCompartida = referenciaCompartida
   }
 }
 
@@ -138,10 +142,12 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
     let recursoId: number | undefined
     let errors: Record<string, string[]> | undefined
     let compra: ApiError['compra']
+    let referenciaCompartida: ApiError['referenciaCompartida']
     try {
       const problem = (await res.json()) as {
         detail?: string; title?: string; codigo?: string; campo?: string; recursoId?: number; errors?: Record<string, string[]>
         compra?: ApiError['compra']
+        referenciaCompartida?: ApiError['referenciaCompartida']
       }
       message = problem.detail ?? problem.title ?? message
       codigo = problem.codigo ?? undefined
@@ -149,10 +155,11 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
       recursoId = problem.recursoId
       errors = problem.errors
       compra = problem.compra
+      referenciaCompartida = problem.referenciaCompartida
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new ApiError(message, res.status, codigo, campo, recursoId, errors, compra)
+    throw new ApiError(message, res.status, codigo, campo, recursoId, errors, compra, referenciaCompartida)
   }
 
   return res

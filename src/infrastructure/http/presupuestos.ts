@@ -42,6 +42,7 @@ export const documentoPresupuesto = (id: number, signal: AbortSignal) =>
 export const listarPresupuestos = (pagina: number, tamano: number, buscar: string, estado: string, signal: AbortSignal) =>
   apiFetch<{ pagina: number; tamano: number; total: number; conteos?: Partial<Record<EstadoPresupuesto, number>>; items: {
     id: number; tipo: TipoPresupuesto; cliente: string; actualizadoEn: string; validoHasta: string | null; total: string
+    abono?: { importe: string; saldo: string } | null
     referencia: number; numeroVersion: number; estado: EstadoPresupuesto; vencido: boolean
   }[] }>(`${raiz}?${new URLSearchParams({ pagina: String(pagina), tamano: String(tamano), buscar, estado })}`, {}, signal)
 export const buscarOpcionPresupuesto = (recurso: 'clientes' | 'productos', buscar: string, signal: AbortSignal) =>
@@ -52,3 +53,42 @@ export const guardarPresupuesto = (id: number | undefined, datos: CapturaPresupu
   apiFetch<{ id: number }>(id ? `${raiz}/${id}` : raiz, { method: id ? 'PUT' : 'POST', body: JSON.stringify(datos) }, AbortSignal.timeout(20000))
 export const actuarPresupuesto = (id: number, datos: { clave: string; revision?: string; accion: AccionPresupuesto; texto?: string }) =>
   apiFetch<{ id: number }>(`${raiz}/${id}/acciones`, { method: 'POST', body: JSON.stringify(datos) }, AbortSignal.timeout(20000))
+
+export interface DatosEventoAnticipo {
+  fechaPago: string; importe: string; formaPagoId: number; formaPago: string;
+  institucionBancariaId: number | null; banco: string | null; referencia: string;
+  cuentaOrigen: string | null; otroMedio: string | null; comentarioReferenciaCompartida: string | null
+}
+export interface EventoAnticipo {
+  id: string; tipo: 'registrado' | 'editado'; presupuestoId: number; numeroVersion: number;
+  autor: string; fechaUtc: string; motivo: string | null; antes: DatosEventoAnticipo | null; despues: DatosEventoAnticipo
+}
+export interface EstadoAnticipo {
+  puedeConfirmar: boolean
+  puedeEditar: boolean
+  motivoNoEditable: string | null
+  eventos: EventoAnticipo[]
+  compraBajoPedidoHabilitada: boolean
+  requiereConciliacion: boolean
+  versionAprobadaId: number | null
+  anticipo: {
+    id: number; presupuestoId: number; numeroVersion: number; clienteId: number; moneda: string;
+    total: string; importe: string; pendiente: string; fechaPago: string; referencia: string;
+    formaPago: string; banco: string | null; confirmadoEnUtc: string; confirmadoPor: string
+    revision: string; formaPagoId: number; institucionBancariaId: number | null; cuentaOrigen: string | null; otroMedio: string | null
+    comentarioReferenciaCompartida?: string | null
+  } | null
+}
+export interface CapturaAnticipo {
+  clave: string; fechaPago: string; importe: string; formaPagoId: number; referencia: string;
+  institucionBancariaId?: number; cuentaOrigen?: string; otroMedio?: string
+  comprobanteReferenciaCompartida?: string; comentarioReferenciaCompartida?: string
+}
+export const consultarAnticipo = (id: number, signal: AbortSignal) =>
+  apiFetch<EstadoAnticipo>('/api/presupuestos/' + id + '/anticipo', {}, signal)
+export const confirmarAnticipo = (id: number, pago: CapturaAnticipo) =>
+  apiFetch<EstadoAnticipo>('/api/presupuestos/' + id + '/anticipo',
+    { method: 'POST', body: JSON.stringify(pago) }, AbortSignal.timeout(20000))
+export const editarAnticipo = (id: number, pago: CapturaAnticipo & { revision: string; motivo: string }) =>
+  apiFetch<EstadoAnticipo>('/api/presupuestos/' + id + '/anticipo',
+    { method: 'PUT', body: JSON.stringify(pago) }, AbortSignal.timeout(20000))

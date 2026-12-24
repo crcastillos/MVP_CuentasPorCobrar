@@ -93,3 +93,7 @@
   border-color: var(--acento, var(--color-menu-azul));
   color: var(--acento, var(--color-menu-tinta));
 }
+
+/* Encabezado con saludo y recuadro de dato por tarjeta. */
+.menu-saludo { background: linear-gradient(120deg, #eaf0ff 0%, #f5f8ff 55%, #e6f6ef 100%); }
+.menu-metrica { background: var(--acento-fondo, var(--color-menu-niebla)); }

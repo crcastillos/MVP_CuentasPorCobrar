@@ -17,7 +17,7 @@ namespace TributoSV.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.1")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -232,6 +232,159 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("CAT019", null, t =>
                         {
                             t.HasCheckConstraint("ck_cat019_catalogo_codigo", "catalogo_codigo = 'CAT019'");
+                        });
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.AnticipoPresupuesto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AmbitoReferencia")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ambito_referencia");
+
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave");
+
+                    b.Property<long>("ClienteId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cliente_id");
+
+                    b.Property<string>("ComentarioReferenciaCompartida")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("comentario_referencia_compartida");
+
+                    b.Property<DateTime>("ConfirmadoEnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmado_en_utc");
+
+                    b.Property<string>("ConfirmadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("confirmado_por");
+
+                    b.Property<string>("CuentaOrigen")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("cuenta_origen");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateOnly>("FechaPago")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_pago");
+
+                    b.Property<long>("FormaPagoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("forma_pago_id");
+
+                    b.Property<Guid>("GrupoVersion")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_version");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("numeric")
+                        .HasColumnName("importe");
+
+                    b.Property<long?>("InstitucionBancariaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("institucion_bancaria_id");
+
+                    b.Property<string>("Moneda")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("moneda");
+
+                    b.Property<string>("OtroMedio")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("otro_medio");
+
+                    b.Property<long>("PresupuestoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("presupuesto_id");
+
+                    b.Property<string>("Referencia")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("referencia");
+
+                    b.Property<string>("ReferenciaNormalizada")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("referencia_normalizada");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("revision")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_anticipos_presupuesto");
+
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_anticipos_presupuesto_empresa_id_id");
+
+                    b.HasIndex("ClienteId")
+                        .HasDatabaseName("ix_anticipos_presupuesto_cliente_id");
+
+                    b.HasIndex("ConfirmadoPor")
+                        .HasDatabaseName("ix_anticipos_presupuesto_confirmado_por");
+
+                    b.HasIndex("FormaPagoId")
+                        .HasDatabaseName("ix_anticipos_presupuesto_forma_pago_id");
+
+                    b.HasIndex("InstitucionBancariaId")
+                        .HasDatabaseName("ix_anticipos_presupuesto_institucion_bancaria_id");
+
+                    b.HasIndex("EmpresaId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_anticipos_presupuesto_empresa_id_clave");
+
+                    b.HasIndex("EmpresaId", "GrupoVersion")
+                        .IsUnique()
+                        .HasDatabaseName("ix_anticipos_presupuesto_empresa_id_grupo_version");
+
+                    b.HasIndex("EmpresaId", "PresupuestoId")
+                        .HasDatabaseName("ix_anticipos_presupuesto_empresa_id_presupuesto_id");
+
+                    b.HasIndex(new[] { "EmpresaId", "AmbitoReferencia", "ReferenciaNormalizada" }, "ix_anticipos_empresa_ambito_referencia")
+                        .HasDatabaseName("ix_anticipos_empresa_ambito_referencia");
+
+                    b.HasIndex(new[] { "EmpresaId", "AmbitoReferencia", "ReferenciaNormalizada" }, "ux_anticipos_empresa_ambito_referencia")
+                        .IsUnique()
+                        .HasDatabaseName("ux_anticipos_empresa_ambito_referencia")
+                        .HasFilter("comentario_referencia_compartida IS NULL");
+
+                    b.ToTable("anticipos_presupuesto", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_anticipo_importe", "importe > 0 AND scale(importe) <= 2 AND moneda = 'USD'");
+
+                            t.HasCheckConstraint("ck_anticipo_importe_finito", "scale(importe) IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_anticipo_referencia_compartida", "comentario_referencia_compartida IS NULL OR (institucion_bancaria_id IS NOT NULL AND comentario_referencia_compartida ~ '[^[:space:]]')");
                         });
                 });
 
@@ -2209,6 +2362,74 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("CAT032", null, t =>
                         {
                             t.HasCheckConstraint("ck_cat032_catalogo_codigo", "catalogo_codigo = 'CAT032'");
+                        });
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.EdicionAnticipoPresupuesto", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Antes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("antes");
+
+                    b.Property<long>("AnticipoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("anticipo_id");
+
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave");
+
+                    b.Property<string>("Despues")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("despues");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("motivo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ediciones_anticipo_presupuesto");
+
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_ediciones_anticipo_presupuesto_actor_id");
+
+                    b.HasIndex("EmpresaId", "AnticipoId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ediciones_anticipo_presupuesto_empresa_id_anticipo_id_clave");
+
+                    b.ToTable("ediciones_anticipo_presupuesto", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_edicion_anticipo_motivo", "motivo ~ '[^[:space:]]'");
                         });
                 });
 
@@ -4987,6 +5208,50 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_cat019_catalogos_maestros_catalogo_codigo");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.AnticipoPresupuesto", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_anticipos_presupuesto_clientes_cliente_id");
+
+                    b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_anticipos_presupuesto_asp_net_users_confirmado_por");
+
+                    b.HasOne("TributoSV.Domain.Entities.FormaPago", "FormaPago")
+                        .WithMany()
+                        .HasForeignKey("FormaPagoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_anticipos_presupuesto_formas_pago_forma_pago_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.InstitucionBancaria", "InstitucionBancaria")
+                        .WithMany()
+                        .HasForeignKey("InstitucionBancariaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_anticipos_presupuesto_instituciones_bancarias_institucion_b");
+
+                    b.HasOne("TributoSV.Domain.Entities.Presupuesto", "Presupuesto")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "PresupuestoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_anticipos_presupuesto_presupuestos_empresa_id_presupuesto_id");
+
+                    b.Navigation("FormaPago");
+
+                    b.Navigation("InstitucionBancaria");
+
+                    b.Navigation("Presupuesto");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.AplicacionNotaCredito", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Documento", null)
@@ -5366,6 +5631,24 @@ namespace TributoSV.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_cat032_catalogos_maestros_catalogo_codigo");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.EdicionAnticipoPresupuesto", b =>
+                {
+                    b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ediciones_anticipo_presupuesto_asp_net_users_actor_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.AnticipoPresupuesto", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "AnticipoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ediciones_anticipo_presupuesto_anticipos_presupuesto_empres");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.EdicionCompra", b =>

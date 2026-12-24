@@ -15,6 +15,7 @@ import { VistaPreviaPresupuesto } from './VistaPreviaPresupuesto'
 import { estadosPresupuesto, tonoEstado } from './estadosPresupuesto'
 import { fechaCorta, precio, vigencia } from '../ui/formatos'
 import { FichaResumen } from '../ui/FichaResumen'
+import { AnticipoPresupuestoPanel } from './AnticipoPresupuestoPanel'
 import { claseTono, type TonoEstado } from '../ui/estados'
 import { formatMoney } from '../../shared/format'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/presentation/shadcn/ui/table'
@@ -262,6 +263,9 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
         Ver versión actual{versionActual && ` · ${versionActual.numeroVersion}`}
       </Button>}
     </FichaResumen>
+    {!flujo.soloRevision && <AnticipoPresupuestoPanel key={datos.id} id={datos.id} version={flujo.numeroVersion}
+      cliente={datos.cliente.nombre} referencia={`P-${flujo.referencia}`} total={datos.total} abrir={abrir}
+      revision={`${datos.revision ?? ''}:${flujo.aprobadaVigente?.id ?? ''}`} />}
 
     <Card className="p-5 sm:p-6">
       <h2 className="text-base font-semibold text-navy">{productos} {productos === 1 ? 'producto o servicio' : 'productos y servicios'}</h2>
