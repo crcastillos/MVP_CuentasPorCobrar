@@ -195,7 +195,7 @@ public sealed partial class PresupuestosController
         string? motivoNoEditable = null;
         if (anticipo is not null)
         {
-            motivoNoEditable = MotivoAnticipoNoEditable(version.Id, aprobada?.Id, anticipo);
+            motivoNoEditable = await MotivoAnticipoNoEditable(version.Id, aprobada?.Id, anticipo, ct);
             var ediciones = await (from e in db.Set<EdicionAnticipoPresupuesto>().AsNoTracking()
                 join u in db.Users on e.ActorId equals u.Id
                 where e.EmpresaId == version.EmpresaId && e.AnticipoId == anticipo.Id
@@ -219,7 +219,7 @@ public sealed partial class PresupuestosController
         return new
         {
             puedeConfirmar,
-            compraBajoPedidoHabilitada = !conciliacion && anticipo?.PresupuestoId == version.Id,
+            compraBajoPedidoHabilitada = !conciliacion && anticipo?.PresupuestoId == version.Id && !Vencido(version.ValidoHasta),
             requiereConciliacion = conciliacion,
             versionAprobadaId = aprobada?.Id,
             puedeEditar = anticipo is not null && motivoNoEditable is null,

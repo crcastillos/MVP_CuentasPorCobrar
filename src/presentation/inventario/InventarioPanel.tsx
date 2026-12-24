@@ -21,6 +21,9 @@ import { SelectInput } from '../ui/SelectInput'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { DateInput } from '../ui/DateInput'
+import { DistribucionCantidades } from '../compras/DistribucionCantidades'
+import { destinosAsignados, unidadesDistribucion, validarDistribucion } from '../compras/distribucion'
+import type { DistribucionRecepcion } from '../../infrastructure/http/adquisiciones'
 
 const campo = controlFinanciero + ' w-full'
 const fecha = (valor: string) => valor.split('-').reverse().join('/')
@@ -58,9 +61,29 @@ type Borrador = {
   id: string; compraLineaId: string; productoId: string; estanteId: string; cantidad: string; costo: string
   unidad: string
   lote: string; caducidad: string; paisCodigo: string; series: string[]
+  distribucion: Record<string, string>; destinoSeries: Record<string, string>
 }
 const nuevaLinea = (): Borrador => ({ id: crypto.randomUUID(), compraLineaId: '', productoId: '', estanteId: '', cantidad: '', costo: '', unidad: '',
-  lote: '', caducidad: '', paisCodigo: '', series: [] })
+  lote: '', caducidad: '', paisCodigo: '', series: [], distribucion: {}, destinoSeries: {} })
+
+type LineaCompraIngreso = OpcionesIngreso['compras'][number]['lineas'][number]
+function distribuirIngreso(linea: Borrador, origen: LineaCompraIngreso, control: ProductoIngresoControl): { datos?: DistribucionRecepcion[]; error?: string } {
+  if (!origen.asignaciones?.length) return {}
+  const destinos = destinosAsignados(origen)
+  const valores = control === 'SERIE' ? Object.fromEntries(destinos.map(d => [d.id, String(linea.series.filter(s => linea.destinoSeries[s] === d.id).length)])) : linea.distribucion
+  if (control === 'SERIE' && linea.series.some(s => !destinos.some(d => d.id === linea.destinoSeries[s])))
+    return { error: 'Selecciona el destino de cada serie recibida.' }
+  const error = validarDistribucion(linea.cantidad.trim(), destinos, valores, true)
+  if (error) return { error }
+  const datos = destinos.flatMap(d => {
+    const valor = valores[d.id]?.trim()
+    if (!valor || unidadesDistribucion(valor) === 0n) return []
+    return [{ asignacionId: d.id === 'general' ? null : Number(d.id), cantidad: valor.replace(',', '.'),
+      ...(control === 'SERIE' ? { series: linea.series.filter(s => linea.destinoSeries[s] === d.id) } : {}) }]
+  })
+  return { datos }
+}
+type ProductoIngresoControl = OpcionesIngreso['productos'][number]['control']
 
 function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarCompra }: {
   opciones: OpcionesIngreso; compraInicial?: number; volverCompra?: () => void; recargar: () => void
@@ -99,10 +122,11 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
   function preparar(): LineaIngreso[] | undefined {
     const series = new Set<string>()
     const detalle: LineaIngreso[] = []
-    const cantidades = new Map<number, number>()
+    const cantidades = new Map<number, bigint>()
+    const distribuidas = new Map<string, bigint>()
     for (const [i, l] of lineas.entries()) {
       const control = opciones.productos.find(p => p.id === Number(l.productoId))?.control
-      const cantidad = Number(l.cantidad.replace(',', '.'))
+      const cantidad = unidadesDistribucion(l.cantidad.trim())
       const costo = l.costo.trim().replace(',', '.')
       const errorLinea = (mensaje: string, control = 'linea-compra') => {
         setError({ mensaje, campo: 'linea-' + (i + 1) })
@@ -113,7 +137,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
       if (compra && !origen)
         return errorLinea('Selecciona una línea de inventario de la compra.')
       if (!control || !l.estanteId) return errorLinea('Selecciona el producto y el estante.')
-      if (!/^\d+(?:[.,]\d{1,4})?$/.test(l.cantidad.trim()) || cantidad <= 0)
+      if (cantidad === null || cantidad <= 0n)
         return errorLinea('Ingresa una cantidad mayor que cero, con hasta cuatro decimales.')
       if (!/^\d+(?:\.\d{1,8})?$/.test(costo) || !/[1-9]/.test(costo))
         return errorLinea('Ingresa un costo en dólares mayor que cero y con hasta ocho decimales.')
@@ -121,25 +145,40 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
         && l.unidad.trim().toLocaleLowerCase('es') !== unidadCompra(origen.unidad).toLocaleLowerCase('es'))
         return errorLinea('Usa la misma unidad que figura en la factura.', 'unidad')
       if (origen?.pendiente != null) {
-        const acumulada = (cantidades.get(origen.id) ?? 0) + Math.round(cantidad * 10000)
-        if (acumulada > Math.round(origen.pendiente * 10000))
+        const acumulada = (cantidades.get(origen.id) ?? 0n) + cantidad
+        const pendiente = unidadesDistribucion(String(origen.pendiente))
+        if (pendiente === null || acumulada > pendiente)
           return errorLinea('La cantidad supera lo pendiente de recibir. Revisa la línea.', 'cantidad')
         cantidades.set(origen.id, acumulada)
       }
       if (control === 'LOTE' && (!l.lote.trim() || !l.caducidad)) return errorLinea('Ingresa el código y la fecha de caducidad del lote.')
       if (control === 'SERIE') {
-        if (l.series.length !== cantidad || l.series.length === 0) return errorLinea('Captura un número de serie por cada unidad.')
+        if (BigInt(l.series.length) * 10000n !== cantidad || l.series.length === 0) return errorLinea('Captura un número de serie por cada unidad.')
         for (const numero of l.series) {
           const clave = l.productoId + ':' + numero.toUpperCase()
           if (series.has(clave)) return errorLinea(`La serie ${numero} ya aparece en este ingreso.`)
           series.add(clave)
         }
       }
+      const distribucion = origen ? distribuirIngreso(l, origen, control) : {}
+      if (distribucion.error) return errorLinea(distribucion.error, 'distribucion')
+      if (origen && distribucion.datos) {
+        for (const destino of distribucion.datos) {
+          const asignacion = origen.asignaciones?.find(a => a.id === destino.asignacionId)
+          if (asignacion && asignacion.productoId !== Number(l.productoId)) return errorLinea('El producto no coincide con el presupuesto vinculado.', 'producto')
+          const claveDestino = `${origen.id}:${destino.asignacionId ?? 'general'}`
+          const acumulada = (distribuidas.get(claveDestino) ?? 0n) + (unidadesDistribucion(destino.cantidad) ?? 0n)
+          const limite = unidadesDistribucion(destino.asignacionId === null ? origen.general?.pendiente ?? '' : asignacion?.pendiente ?? '')
+          if (limite === null || acumulada > limite) return errorLinea('Las cantidades de este ingreso superan lo pendiente para un destino.', 'distribucion')
+          distribuidas.set(claveDestino, acumulada)
+        }
+      }
       detalle.push({ productoId: Number(l.productoId), estanteId: Number(l.estanteId), cantidad: l.cantidad.trim().replace(',', '.'), costoUnitario: costo, control,
         ...(compra && { compraLineaId: Number(l.compraLineaId) }),
         ...(origen?.unidad && { unidad: origen.unidad }),
         ...(control === 'LOTE' && { lote: l.lote.trim(), caducidad: l.caducidad }),
-        ...(control === 'SERIE' && { series: l.series }), ...(control !== 'NINGUNO' && l.paisCodigo && { paisCodigo: l.paisCodigo }) })
+        ...(control === 'SERIE' && { series: l.series }), ...(control !== 'NINGUNO' && l.paisCodigo && { paisCodigo: l.paisCodigo }),
+        ...(distribucion.datos && { distribucion: distribucion.datos }) })
     }
     return detalle
   }
@@ -201,7 +240,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
         <Campo id="recepcion" etiqueta="Fecha de recepción"><DateInput id="recepcion" className={campo} required value={dia}
           onChange={e => { limpiarRevision(); setDia(e.target.value) }} /></Campo>
         <Campo id="compra-ref" etiqueta="Compra de referencia (opcional)"><SelectInput id="compra-ref" className={campo} value={compra}
-          onChange={e => { limpiarRevision(); setCompra(e.target.value); setLineas(ls => ls.map(l => ({ ...l, compraLineaId: '', unidad: '' }))) }}>
+          onChange={e => { limpiarRevision(); setCompra(e.target.value); setLineas(ls => ls.map(l => ({ ...l, compraLineaId: '', unidad: '', distribucion: {}, destinoSeries: {} }))) }}>
           <option value="">Sin compra de referencia</option>
           {compra && !compraSeleccionada && <option value={compra} disabled>Compra {compra} · Sin líneas disponibles</option>}
           {opciones.compras.map(x => <option key={x.id} value={x.id}>{x.numeroDocumento ?? x.numeroControl} · {x.proveedor}</option>)}
@@ -305,7 +344,7 @@ function IngresoLinea({ linea: l, numero, opciones, compra, cambiar, quitar, err
       {compra && <div className="min-w-0 sm:col-span-2">
         <Campo id={id + 'linea-compra'} etiqueta="Línea de la compra">
           <SelectInput id={id + 'linea-compra'} className={campo + ' min-w-0'} required value={l.compraLineaId}
-            onChange={e => cambiar({ compraLineaId: e.target.value, unidad: '' })}>
+            onChange={e => cambiar({ compraLineaId: e.target.value, unidad: '', distribucion: {}, destinoSeries: {} })}>
             <option value="">Selecciona una línea de inventario</option>
             {compra.lineas.map(x => <option key={x.id} value={x.id} disabled={x.pendiente === 0}>
               Línea {x.numero} · {x.descripcion}{x.pendiente != null ? ' · Pendiente ' + x.pendiente : ''}
@@ -322,7 +361,7 @@ function IngresoLinea({ linea: l, numero, opciones, compra, cambiar, quitar, err
       </Campo>
       <Campo id={id + 'producto'} etiqueta="Producto">
         <SelectInput id={id + 'producto'} className={campo} value={l.productoId} onChange={e => {
-          cambiar({ productoId: e.target.value, lote: '', caducidad: '', paisCodigo: '', series: [] })
+          cambiar({ productoId: e.target.value, lote: '', caducidad: '', paisCodigo: '', series: [], distribucion: {}, destinoSeries: {} })
           setIndividual(''); setPegadas(''); setAviso('')
         }}>
           <option value="">Selecciona un producto</option>
@@ -381,6 +420,19 @@ function IngresoLinea({ linea: l, numero, opciones, compra, cambiar, quitar, err
         <Button size="sm" variant="secondary" onClick={() => cambiar({ series: l.series.filter(x => x !== s) })}>Quitar {s}</Button>
       </li>)}</ul>
     </div>}
+    {origen?.asignaciones?.length ? <div id={id + 'distribucion'} tabIndex={-1} className="space-y-3 border-t border-line pt-3">
+      {control === 'SERIE' ? <fieldset className="space-y-3"><legend className="font-semibold text-navy">Destino de cada serie recibida</legend>
+        <p className="text-sm text-slate">Selecciona para cada serie su presupuesto o inventario general. No se asignan automáticamente.</p>
+        {l.series.map((serie, indice) => <Field key={serie} label={`Destino de la serie ${serie}`} htmlFor={`${id}destino-serie-${indice}`}>
+          <SelectInput id={`${id}destino-serie-${indice}`} className={campo} value={l.destinoSeries[serie] ?? ''}
+            onChange={e => cambiar({ destinoSeries: { ...l.destinoSeries, [serie]: e.target.value } })}>
+            <option value="">Selecciona un destino</option>
+            {destinosAsignados(origen).map(d => <option key={d.id} value={d.id}>{d.nombre} · Pendiente {d.limite}</option>)}
+          </SelectInput>
+        </Field>)}
+      </fieldset> : <DistribucionCantidades modo="recepcion" capacidad={l.cantidad} unidad={unidadCompra(origen.unidad)}
+        destinos={destinosAsignados(origen)} valores={l.distribucion} cambiar={(destino, cantidad) => cambiar({ distribucion: { ...l.distribucion, [destino]: cantidad } })} />}
+    </div> : null}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
   </Card>
 }
@@ -396,6 +448,13 @@ export function IngresoGuardado({ id }: { id: number }) {
       numero={ingreso.numeroDocumentoRespaldo} proveedor={ingreso.proveedor} />
     {ingreso.observacion && <p className="text-sm [overflow-wrap:anywhere]">Observación: {ingreso.observacion}</p>}
     <Detalle lineas={ingreso.lineas} />
+    {Boolean(ingreso.distribucion?.length) && <section className="space-y-2 border-t border-line pt-3">
+      <h3 className="font-semibold">Destino de las unidades recibidas</h3>
+      <ul className="space-y-1 text-sm">{ingreso.distribucion?.map((d, i) => <li key={`${d.ingresoLineaId}-${d.asignacionId ?? 'general'}-${i}`} className="wrap-anywhere">
+        {ingreso.lineas.find(l => l.id === d.ingresoLineaId)?.producto ?? 'Línea recibida'} · {d.referencia ? `Presupuesto ${d.referencia} · Versión ${d.numeroVersion}` : 'Inventario general'} · {d.cantidad}
+        {Boolean(d.series?.length) && <> · Series: {d.series?.join(', ')}</>}
+      </li>)}</ul>
+    </section>}
   </div>
 }
 

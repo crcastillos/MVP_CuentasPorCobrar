@@ -34,6 +34,7 @@ const ClientesPanel = lazy(() => import('../presentation/clientes/ClientesPanel'
 const EmpresasPanel = lazy(() => import('../presentation/empresas/EmpresasPanel').then(m => ({ default: m.EmpresasPanel })))
 const ProveedoresPanel = lazy(() => import('../presentation/proveedores/ProveedoresPanel').then(m => ({ default: m.ProveedoresPanel })))
 const ComprasPanel = lazy(() => import('../presentation/compras/ComprasPanel').then(m => ({ default: m.ComprasPanel })))
+const CuentasPorPagar = lazy(() => import('../presentation/cuentasPorPagar/CuentasPorPagar').then(m => ({ default: m.CuentasPorPagar })))
 const ProductosPanel = lazy(() => import('../presentation/productos/ProductosPanel').then(m => ({ default: m.ProductosPanel })))
 const BodegasPanel = lazy(() => import('../presentation/bodegas/BodegasPanel').then(m => ({ default: m.BodegasPanel })))
 const InventarioPanel = lazy(() => import('../presentation/inventario/InventarioPanel').then(m => ({ default: m.InventarioPanel })))
@@ -80,9 +81,11 @@ function AppShell({ email }: { email: string }) {
   const [accesoAnterior, setAccesoAnterior] = useState<Vista>()
   const [recepcionCompra, setRecepcionCompra] = useState<number>()
   const [detalleCompraInicial, setDetalleCompraInicial] = useState<number>()
+  const [cuentaInicial, setCuentaInicial] = useState<number>()
   function setVista(siguiente: Vista) {
     seleccionarVista(siguiente)
     setDetalleCompraInicial(undefined)
+    setCuentaInicial(undefined)
     if (siguiente !== 'ingresos' && siguiente !== 'inventario') setRecepcionCompra(undefined)
   }
   const [pestana, setPestana] = useState<PestanaCobros>(pestanaInicialCobros)
@@ -94,6 +97,7 @@ function AppShell({ email }: { email: string }) {
     : vista === 'empresas' ? acceso?.administracionInnovasal
     : vista === 'configuraciones' ? acceso?.configuraciones
     : vista === 'presupuestos' ? Boolean(acceso && puedeVerModulo('presupuestos', acceso))
+    : vista === 'cuentasPorPagar' ? Boolean(acceso?.empresa && acceso.carteraEmpresa)
     : vista === 'compras' || vista === 'bodega' || grupo === 'compras' || grupo === 'bodega' ? Boolean(acceso?.empresa)
     : vista === 'cobros' || vista === 'ventas' || grupo === 'ventas' ? acceso?.legado || acceso?.carteraEmpresa
     : true
@@ -159,7 +163,7 @@ function AppShell({ email }: { email: string }) {
                 className="flex-1 px-4 pb-10 pt-3 sm:px-6 lg:px-8">
                 {vistaActual === 'ventas' && <MenuVentas enfocar={accesoAnterior} abrirClientes={() => setVista('clientes')}
                   abrirPresupuestos={acceso.empresa && acceso.carteraEmpresa ? () => setVista('presupuestos') : undefined} />}
-                {vistaActual === 'compras' && <MenuCompras enfocar={accesoAnterior} onSelect={setVista} />}
+                {vistaActual === 'compras' && <MenuCompras enfocar={accesoAnterior} onSelect={setVista} carteraEmpresa={acceso.carteraEmpresa} />}
                 {vistaActual === 'bodega' && <MenuBodega enfocar={accesoAnterior} onSelect={setVista} />}
                 <Suspense fallback={<LoadingState label={`Cargando ${tituloVista}…`} />}>
                   {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
@@ -173,8 +177,10 @@ function AppShell({ email }: { email: string }) {
                   {(vistaActual === 'registroCompras' || recepcionCompra !== undefined) &&
                     <div hidden={vistaActual !== 'registroCompras'}>
                       <ComprasPanel enRecepcion={vistaActual !== 'registroCompras'} detalleInicial={detalleCompraInicial}
+                        verCuenta={acceso.carteraEmpresa ? id => { setCuentaInicial(id); seleccionarVista('cuentasPorPagar') } : undefined}
                         recibir={id => { setRecepcionCompra(id); seleccionarVista('ingresos') }} />
                     </div>}
+                  {vistaActual === 'cuentasPorPagar' && <CuentasPorPagar detalleInicial={cuentaInicial} />}
                   {vistaActual === 'productos' && <ProductosPanel />}
                   {vistaActual === 'bodegas' && <BodegasPanel />}
                   {(vistaActual === 'inventario' || vistaActual === 'ingresos') &&

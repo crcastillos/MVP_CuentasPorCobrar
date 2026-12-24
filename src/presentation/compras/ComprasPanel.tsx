@@ -20,8 +20,8 @@ import { DateInput } from '../ui/DateInput'
 
 const sinFiltros: FiltrosCompras = { buscar: '', desde: '', hasta: '', origen: '' }
 
-export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
-  recibir?: (compraId: number) => void; enRecepcion?: boolean; detalleInicial?: number
+export function ComprasPanel({ recibir, verCuenta, enRecepcion = false, detalleInicial }: {
+  recibir?: (compraId: number) => void; verCuenta?: (compraId: number) => void; enRecepcion?: boolean; detalleInicial?: number
 }) {
   const [captura, setCaptura] = useState<'json' | 'manual'>()
   const [detalle, setDetalle] = useState(detalleInicial)
@@ -108,7 +108,7 @@ export function ComprasPanel({ recibir, enRecepcion = false, detalleInicial }: {
     {captura && <div hidden={detalle !== undefined}>
       {captura === 'json' ? <CargaCompraJson volver={volver} verCompra={ver} /> : <CompraManual volver={volver} verCompra={ver} />}
     </div>}
-    {detalle !== undefined && !enRecepcion && <DetalleCompra key={detalle} id={detalle} recibir={recibir} alEditar={lista.recargar} volver={() => {
+    {detalle !== undefined && !enRecepcion && <DetalleCompra key={detalle} id={detalle} recibir={recibir} verCuenta={verCuenta} alEditar={lista.recargar} volver={() => {
       setDetalle(undefined)
       requestAnimationFrame(() => (retorno.current ?? titulo.current)?.focus())
     }} />}

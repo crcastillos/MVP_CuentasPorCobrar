@@ -22,6 +22,8 @@ import { fechaCompra } from './formatCompra'
 import { SelectInput } from '../ui/SelectInput'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Plegable } from '../ui/Plegable'
+import { Combobox, type OpcionCombobox } from '../ui/Combobox'
+import { condicionesOperacion } from '../../infrastructure/catalogs'
 
 const campos = {
   tipo: '', numeroDocumento: '', fechaEmision: '', moneda: 'USD', total: '', impuestos: '', descuentos: '', cargos: '',
@@ -41,6 +43,7 @@ const centavos = (valor: string) => {
 
 export function CompraManual({ volver, verCompra }: { volver: () => void; verCompra: (id: number) => void }) {
   const [proveedor, setProveedor] = useState<Proveedor>()
+  const [condicion, setCondicion] = useState<OpcionCombobox | null>(null)
   const [altaProveedor, setAltaProveedor] = useState(false)
   const [datos, setDatos] = useState(campos)
   const [lineas, setLineas] = useState(() => [nuevaLinea()])
@@ -83,7 +86,13 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
   function dato(k: Campo, label: string, opciones: { type?: string; maxLength?: number; inputMode?: 'decimal'; required?: boolean } = {}) {
     const name = k.toLowerCase()
     return campo(name, label, <Input {...propsCampo(name)} {...opciones} className={control} value={datos[k]}
-      onChange={e => { setDatos(actual => ({ ...actual, [k]: e.target.value })); limpiar(name) }} />)
+      onChange={e => {
+        const valor = e.target.value
+        if (opciones.inputMode === 'decimal' && !/^\d*(?:[.,]\d{0,2})?$/.test(valor)) {
+          setErroresCampo(actual => ({ ...actual, [name]: 'Usa solo números y hasta dos decimales.' })); return
+        }
+        setDatos(actual => ({ ...actual, [k]: valor })); limpiar(name)
+      }} />)
   }
 
   function mostrarError(causa: unknown, confirmando: boolean) {
@@ -121,6 +130,9 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
     setError('')
     setCoincidencia(undefined)
     const errores: Record<string, string> = {}
+    for (const [campo, texto] of Object.entries(erroresCampo)) {
+      if (texto && (['total', 'impuestos', 'descuentos', 'cargos'].includes(campo) || /^lineas-\d+-(importe|cantidad)$/.test(campo))) errores[campo] = texto
+    }
     if (!proveedor) errores.proveedorid = 'Selecciona el proveedor que aparece en la factura.'
     if (!datos.tipo.trim()) errores.tipo = 'Ingresa el tipo de documento.'
     if (!datos.numeroDocumento.trim()) errores.numerodocumento = 'Ingresa el número completo.'
@@ -147,6 +159,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
     const captura: CapturaCompraManual = {
       proveedorId: proveedor!.id, tipo: datos.tipo.trim(), numeroDocumento: datos.numeroDocumento.trim(),
       fechaEmision: datos.fechaEmision, moneda: datos.moneda.trim().toUpperCase(), total: normalizarDecimal(datos.total),
+      condicionDocumentada: condicion?.id ?? null,
       impuestos: normalizarDecimal(datos.impuestos) || undefined, descuentos: normalizarDecimal(datos.descuentos) || undefined,
       cargos: normalizarDecimal(datos.cargos) || undefined, codigoGeneracion: datos.codigoGeneracion.trim() || undefined,
       seriePeriodo: datos.seriePeriodo.trim() || undefined, evidenciaDistincion: datos.evidenciaDistincion.trim() || undefined,
@@ -188,6 +201,11 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
   }
 
   function cambiarLinea(i: number, k: 'descripcion' | 'cantidad' | 'unidad' | 'importe' | 'destino', valor: string) {
+    if ((k === 'importe' && !/^\d*(?:[.,]\d{0,2})?$/.test(valor)) ||
+        (k === 'cantidad' && !/^\d*(?:[.,]\d{0,4})?$/.test(valor))) {
+      setErroresCampo(actual => ({ ...actual, ['lineas-' + i + '-' + k]: k === 'importe' ? 'Usa solo números y hasta dos decimales.' : 'Usa solo números y hasta cuatro decimales.' }))
+      return
+    }
     setLineas(actual => actual.map((l, pos) => pos === i ? { ...l, [k]: valor } : l))
     limpiar('lineas-' + i + '-' + k)
   }
@@ -216,7 +234,7 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
       </div>
     </Card> : revision ? <>
       <ResumenManual revision={revision} />
-      <InfoNote>La confirmación registra la compra. Las existencias se actualizan al confirmar la recepción física en Bodega.</InfoNote>
+      <InfoNote>La confirmación registra la compra. La situación financiera se revisa en Cuentas por pagar cuando corresponda. Las existencias se actualizan al confirmar la recepción física en Bodega.</InfoNote>
       {error && <ErrorState message={error} />}
       {coincidencia?.compra && <CoincidenciaCompra compra={coincidencia.compra} />}
       {coincidencia?.recursoId && <Button variant="secondary" onClick={() => verCompra(coincidencia.recursoId!)}>Ver compra existente</Button>}
@@ -240,6 +258,11 @@ export function CompraManual({ volver, verCompra }: { volver: () => void; verCom
             {dato('moneda', 'Moneda (código)', { maxLength: 3, required: true })}
             {dato('total', 'Total documentado', { inputMode: 'decimal', maxLength: 21, required: true })}
             {dato('codigoGeneracion', 'Código de generación (si consta)', { maxLength: 36 })}
+            <Field label="Condición documentada" htmlFor="manual-condicion">
+              <Combobox id="manual-condicion" etiqueta="Condición documentada" placeholder="Selecciona si consta en la factura" valor={condicion}
+                buscar={async texto => ({ results: condicionesOperacion.filter(c => `${c.codigo} ${c.nombre}`.toLowerCase().includes(texto.toLowerCase())).map(c => ({ id: c.codigo, text: `(${c.codigo}) ${c.nombre}` })) })}
+                alCambiar={setCondicion} />
+            </Field>
           </div>
           <Plegable titulo="Ajustes y referencias adicionales" abrir={Object.keys(erroresCampo).some(k => ['impuestos', 'descuentos', 'cargos', 'serieperiodo', 'evidenciadistincion'].includes(k) && erroresCampo[k]) || undefined} tituloClassName="text-sm font-semibold">
             <p className="mt-2 text-sm text-slate">Agrega solo los ajustes documentados que no estén incluidos en los importes de las líneas.</p>
@@ -343,6 +366,7 @@ function ResumenManual({ revision: { captura, empresa, proveedor } }: { revision
       <DatosCompra total={captura.total} moneda={captura.moneda} campos={[
         ['Empresa receptora', empresa], ['Proveedor', proveedor], ['Tipo de documento', captura.tipo],
         ['Número completo', captura.numeroDocumento], ['Fecha de emisión', fechaCompra(captura.fechaEmision)],
+        ['Condición documentada', condicionesOperacion.find(c => c.codigo === captura.condicionDocumentada)?.nombre ?? 'No indicada'],
         ...adicionales.flatMap(([nombre, valor]): [string, ReactNode][] =>
           valor != null ? [[nombre, <Money key={nombre} value={valor} moneda={captura.moneda} />]] : []),
         ...([['Código de generación', captura.codigoGeneracion], ['Serie o período', captura.seriePeriodo],

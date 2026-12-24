@@ -10,7 +10,7 @@ namespace TributoSV.Api.Controllers;
 public sealed record LineaCompraManual(string? Descripcion, decimal Cantidad, string? Unidad, decimal Importe, string? Destino);
 public sealed record CapturaCompraManual(long ProveedorId, string? Tipo, string? NumeroDocumento, DateOnly FechaEmision,
     string? Moneda, decimal Total, decimal? Impuestos, decimal? Descuentos, decimal? Cargos, Guid? CodigoGeneracion,
-    string? SeriePeriodo, string? EvidenciaDistincion, LineaCompraManual[]? Lineas);
+    string? SeriePeriodo, string? EvidenciaDistincion, LineaCompraManual[]? Lineas, string? CondicionDocumentada = null);
 public sealed record ConfirmarCompraManual(string Comprobante);
 
 public sealed partial class ComprasController
@@ -41,7 +41,7 @@ public sealed partial class ComprasController
             {
                 captura.ProveedorId, captura.Tipo, captura.NumeroDocumento, captura.FechaEmision, captura.Moneda,
                 captura.Total, captura.Impuestos, captura.Descuentos, captura.Cargos, captura.CodigoGeneracion,
-                captura.SeriePeriodo, captura.EvidenciaDistincion, totalExacto = DecimalExacto(captura.Total),
+                captura.SeriePeriodo, captura.EvidenciaDistincion, captura.CondicionDocumentada, totalExacto = DecimalExacto(captura.Total),
                 impuestosExactos = DecimalExacto(captura.Impuestos), descuentosExactos = DecimalExacto(captura.Descuentos),
                 cargosExactos = DecimalExacto(captura.Cargos),
                 lineas = captura.Lineas!.Select(l => new { l.Descripcion, l.Cantidad, l.Unidad, l.Importe, l.Destino,
@@ -78,7 +78,7 @@ public sealed partial class ComprasController
                 Numero = i + 1, Descripcion = x.Descripcion!, Cantidad = x.Cantidad,
                 Unidad = x.Unidad, Importe = x.Importe, Destino = x.Destino!,
             }).ToList(),
-        }, ct);
+        }, ct, captura.CondicionDocumentada);
     }
 
     private static CapturaCompraManual ValidarCaptura(CapturaCompraManual request)
@@ -90,6 +90,8 @@ public sealed partial class ComprasController
         if (moneda is not { Length: 3 } || moneda.Any(c => !char.IsAsciiLetterUpper(c)))
             throw Error("moneda", "Ingresa el código de tres letras de la moneda documentada.");
         if (request.FechaEmision == default) throw Error("fechaEmision", "Ingresa la fecha de emisión.");
+        if (request.CondicionDocumentada is not (null or "1" or "2" or "3"))
+            throw Error("condicionDocumentada", "Selecciona una condición documentada.");
         if (request.CodigoGeneracion == Guid.Empty) throw Error("codigoGeneracion", "Ingresa el código de generación documentado.");
         var serie = TextoCompra(request.SeriePeriodo, "seriePeriodo", 60);
         var evidencia = TextoCompra(request.EvidenciaDistincion, "evidenciaDistincion", 500);
@@ -132,7 +134,7 @@ public sealed partial class ComprasController
 
     private static void ValidarImporte(decimal? importe, string campo)
     {
-        if (importe is { } valor && (valor < 0 || valor >= 10000000000000000m || decimal.Round(valor, 2) != valor))
+        if (importe is { } valor && (valor < 0 || valor >= 10000000000000000m || valor.Scale > 2))
             throw Error(campo, "Ingresa un importe no negativo con hasta dos decimales.");
     }
 
@@ -145,8 +147,9 @@ public sealed partial class ComprasController
         return texto;
     }
 
-    private async Task<IActionResult> GuardarCompraAsync(Compra compra, CancellationToken ct)
+    private async Task<IActionResult> GuardarCompraAsync(Compra compra, CancellationToken ct, string? condicionDocumentada)
     {
+        ValidarImporte(compra.Total, "total");
         compra.NumeroNormalizado = RecepcionCompra.Normalizar(compra.NumeroControl);
         compra.SerieNormalizada = RecepcionCompra.Normalizar(compra.SeriePeriodo) ?? "";
         await using var tx = await db.IniciarTransaccionAsync(ct);
@@ -170,6 +173,12 @@ public sealed partial class ComprasController
 
         if (await BuscarConflictoCompraAsync(compra, ct) is { } conflicto) return conflicto;
         compra.ConfirmadoEnUtc = DateTime.UtcNow;
+        compra.CuentaPorPagar = new CuentaPorPagar
+        {
+            EmpresaId = compra.EmpresaId, Compra = compra, Estado = EstadoInicialCxP(compra),
+            CondicionDocumentada = condicionDocumentada,
+            CondicionOperacionId = await CondicionCatalogoCxP(condicionDocumentada, ct),
+        };
         db.Compras.Add(compra);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

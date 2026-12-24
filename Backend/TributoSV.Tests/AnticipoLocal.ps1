@@ -27,7 +27,7 @@ try {
   $env:Smtp__Host = '127.0.0.1'
   $env:Smtp__Port = '1'
   $env:ConnectionStrings__DefaultConnection = 'Host=127.0.0.1;Port=55563;Database=cxc_anticipo_test;Username=postgres;SSL Mode=Disable;Timeout=5'
-  dotnet ef database update 20261224065959_AuditarEdicionesAnticipoPresupuesto --no-build --project Backend/TributoSV.Infrastructure --startup-project Backend/TributoSV.Api --configuration AnticipoLocal
+  dotnet ef database update 20261224082423_VincularRecepcionesBajoPedido --no-build --project Backend/TributoSV.Infrastructure --startup-project Backend/TributoSV.Api --configuration AnticipoLocal
   if ($LASTEXITCODE) { throw 'Error al migrar la base desechable.' }
   $dll = 'Backend/TributoSV.Api/bin/AnticipoLocal/net10.0/TributoSV.Api.dll'
   $url = 'http://127.0.0.1:55646'

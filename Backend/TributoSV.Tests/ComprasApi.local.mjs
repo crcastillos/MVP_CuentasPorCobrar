@@ -207,6 +207,136 @@ const soloJson01Id = (await confirmaDte(soloJson01)).compraId
 assert.equal((await detalle(soloJson01Id)).version, 2)
 assert.equal((await confirmaDte(soloJson01, 409)).recursoId, soloJson01Id)
 
+const cxp = (id, token = a, status = 200) => api('/cuentas-por-pagar/' + id, { token, status })
+const revisarCxP = (id, body, status = 200, token = a) =>
+  api('/compras/' + id + '/situacion-financiera', { method: 'PUT', body, status, token })
+const fichaMexico = await cxp(mexico.id)
+assert.equal(fichaMexico.totalDocumentado, '150.25')
+assert.equal(fichaMexico.moneda, 'MXN')
+assert.equal(fichaMexico.estado, 'pago_por_comprobar')
+assert.equal(fichaMexico.saldoConfirmado, null)
+const filtroMx = await api('/cuentas-por-pagar?moneda=MXN&buscar=' + prefijo)
+assert.ok(filtroMx.items.some(f => f.compraId === mexico.id))
+await cxp(mexico.id, b, 404)
+await api('/cuentas-por-pagar', { token: sinEmpresa, status: 403 })
+await api('/cuentas-por-pagar', { token: makeToken('compras-revisor'), status: 403 })
+await cxp(mexico.id, makeToken('compras-revisor'), 403)
+for (const id of [primeroJson, soloJson01Id, historica.id]) {
+  const f = await cxp(id)
+  assert.equal(f.estado, 'excluida_pruebas')
+  assert.equal(f.saldoConfirmado, null)
+  assert.equal(f.puedeRevisar, false)
+}
+for (const [tipo, dia] of [['01', 22], ['03', 23]]) {
+  const documento = dte(tipo, dia)
+  documento.identificacion.ambiente = '01'
+  documento.resumen.condicionOperacion = 1
+  documento.resumen.pagos = [{ codigo: '01', montoPago: 20, referencia: 'REC-001', plazo: null, periodo: null }]
+  const id = (await confirmaDte(await vistaDte(documento))).compraId
+  const cuenta = await cxp(id)
+  assert.equal(cuenta.estado, 'pago_por_comprobar')
+  assert.equal(cuenta.condicionDocumentada, '1')
+  assert.equal(cuenta.saldoConfirmado, null)
+  assert.equal(cuenta.totalDocumentado, '20.00')
+}
+const solicitudCxP = { clave: randomUUID(), revision: fichaMexico.revision, revisionCompra: fichaMexico.revisionCompra,
+  estado: 'pendiente_confirmado', motivo: 'Revisión de la factura.', evidencia: 'Estado del proveedor 004', condicionDocumentada: '2' }
+await revisarCxP(mexico.id, { ...solicitudCxP, estado: 'pagada' }, 400)
+await revisarCxP(mexico.id, { ...solicitudCxP, saldoConfirmado: '0.00' }, 400)
+await revisarCxP(mexico.id, solicitudCxP, 400)
+await revisarCxP(mexico.id, { ...solicitudCxP, vencimiento: '2026-02-28' }, 400)
+const confirmacionCxP = { ...solicitudCxP, vencimiento: '2026-04-01' }
+const revisionesCxP = await Promise.all([
+  revisarCxP(mexico.id, confirmacionCxP, [200, 409]),
+  revisarCxP(mexico.id, { ...confirmacionCxP, clave: randomUUID() }, [200, 409]),
+])
+assert.deepEqual(revisionesCxP.map(f => f.status).sort(), [200, 409])
+const fichaConfirmada = revisionesCxP.find(f => f.status === 200)
+assert.equal(fichaConfirmada.saldoConfirmado, '150.25')
+assert.equal(fichaConfirmada.historial.length, 1)
+assert.equal(fichaConfirmada.historial[0].antes.saldoConfirmado, null)
+assert.equal(fichaConfirmada.historial[0].despues.vencimiento, '2026-04-01')
+const mismaRevision = fichaConfirmada.historial[0]
+assert.equal(mismaRevision.evidencia, solicitudCxP.evidencia)
+const conCero = await guardar(captura(prefijo + '-CXP-CERO', { total: '0', lineas: [linea(1, 0, 'Servicio', 'gasto')] }))
+assert.equal((await cxp(conCero)).estado, 'sin_importe')
+assert.equal((await cxp(conCero)).saldoConfirmado, null)
+const comercialHistorica = (await api('/compras?buscar=DTE-01-M001P001-000000000987655')).items[0]
+const historicaCxP = await cxp(comercialHistorica.id)
+assert.equal(historicaCxP.estado, 'por_conciliar')
+const evidenciaHistorica = { ...confirmacionCxP, clave: randomUUID(), revision: historicaCxP.revision,
+  revisionCompra: historicaCxP.revisionCompra, vencimiento: '2025-03-01' }
+const conciliada = await revisarCxP(comercialHistorica.id, evidenciaHistorica)
+assert.equal(conciliada.saldoConfirmado, '21.00')
+assert.equal((await revisarCxP(comercialHistorica.id, evidenciaHistorica)).historial.length, 1)
+
+const tagVencimientos = prefijo + '-CXP-VENC'
+const casosVencimiento = ['2026-05-01', ...Array(6).fill('2026-05-02'),
+  ...Array(6).fill('2026-05-03'), '2026-05-04', null]
+const fichasVencimiento = []
+for (const [i, vencimiento] of casosVencimiento.entries()) {
+  const total = String(201 + i)
+  const id = await guardar(captura(tagVencimientos + '-' + i, { total, lineas: [linea(1, total, 'Servicio', 'gasto')] }))
+  if (vencimiento) {
+    const ficha = await cxp(id)
+    await revisarCxP(id, { clave: randomUUID(), revision: ficha.revision, revisionCompra: ficha.revisionCompra,
+      estado: 'pago_por_comprobar', motivo: 'Vencimiento documentado en factura.', vencimiento })
+  }
+  fichasVencimiento.push({ id, vencimiento })
+}
+const consultaVencimiento = (filtros, status = 200) =>
+  api('/cuentas-por-pagar?' + new URLSearchParams({ buscar: tagVencimientos, ...filtros }), { status })
+const idsCxP = resultado => resultado.items.map(f => f.compraId).sort((a, b) => a - b)
+const esperadas = incluir => fichasVencimiento.filter(f => incluir(f.vencimiento)).map(f => f.id)
+assert.equal((await consultaVencimiento({})).total, 15)
+assert.deepEqual(idsCxP(await consultaVencimiento({ vencimientoDesde: '2026-05-02', vencimientoHasta: '2026-05-02' })),
+  esperadas(v => v === '2026-05-02'))
+assert.deepEqual(idsCxP(await consultaVencimiento({ vencimientoDesde: '2026-05-03' })),
+  esperadas(v => v !== null && v >= '2026-05-03'))
+assert.deepEqual(idsCxP(await consultaVencimiento({ vencimientoHasta: '2026-05-02' })),
+  esperadas(v => v !== null && v <= '2026-05-02'))
+const rangoVencimiento = { vencimientoDesde: '2026-05-02', vencimientoHasta: '2026-05-03', tamano: '10' }
+const paginaUno = await consultaVencimiento(rangoVencimiento)
+const paginaDos = await consultaVencimiento({ ...rangoVencimiento, pagina: '2' })
+assert.deepEqual([paginaUno.total, paginaDos.total, paginaUno.items.length, paginaDos.items.length], [12, 12, 10, 2])
+assert.deepEqual(idsCxP({ items: [...paginaUno.items, ...paginaDos.items] }),
+  esperadas(v => v === '2026-05-02' || v === '2026-05-03'))
+assert.equal((await consultaVencimiento({ vencimientoDesde: '2026-05-04', vencimientoHasta: '2026-05-02' }, 400)).campo, 'vencimientoDesde')
+assert.equal((await consultaVencimiento({ vencimientoHasta: '2026-02-30' }, 400)).campo, 'vencimientoHasta')
+assert.equal((await consultaVencimiento({ vencimientoDesde: '05/02/2026' }, 400)).campo, 'vencimientoDesde')
+const consultaPruebas = '/cuentas-por-pagar?buscar=DTE-01-M001P001-000000000987654'
+assert.equal((await api(consultaPruebas)).total, 0)
+assert.equal((await api(consultaPruebas + '&estado=excluida_pruebas')).total, 1)
+console.log('CxP por vencimiento: día, límites inclusivos, fechas ausentes, rango inválido y conteo previo a paginación.')
+
+if (process.env.COMPRAS_PRUEBAS_DB) {
+  const pg = new URL(process.env.COMPRAS_PRUEBAS_DB)
+  assert.equal(pg.hostname, '127.0.0.1')
+  assert.equal(pg.pathname, '/cxc_cxp_test')
+  const sqlCxP = input => execFileSync(process.env.COMPRAS_PRUEBAS_PSQL, [pg.href, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
+    { input, encoding: 'utf8' }).trim()
+  assert.equal(sqlCxP("SELECT host(inet_server_addr()) || '|' || current_database();"), '127.0.0.1|cxc_cxp_test')
+  const numero = prefijo + '-CXP-ATOMICA'
+  const aFallar = await vistaManual(captura(numero))
+  sqlCxP(`CREATE FUNCTION fallar_cxp_sintetica() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM compras WHERE id=NEW.compra_id AND numero_control='${numero}') THEN
+        RAISE EXCEPTION 'Fallo sintético al crear la ficha financiera';
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER fallar_cxp_sintetica BEFORE INSERT ON cuentas_por_pagar
+      FOR EACH ROW EXECUTE FUNCTION fallar_cxp_sintetica();`)
+  try {
+    await confirma(aFallar.comprobante, 500)
+    assert.equal((await api('/compras?buscar=' + numero)).total, 0)
+  } finally {
+    sqlCxP('DROP TRIGGER fallar_cxp_sintetica ON cuentas_por_pagar; DROP FUNCTION fallar_cxp_sintetica();')
+  }
+  assert.equal((await cxp((await confirma(aFallar.comprobante)).compraId)).estado, 'pago_por_comprobar')
+}
+console.log('CxP: JSON 01/03, contado declarado, ambiente de prueba, moneda extranjera, permisos, concurrencia y rechazo de liquidación ficticia.')
+
 const opciones = await api('/inventario/opciones')
 const historicoProducto = opciones.productos.find(x => x.codigo === 'HISTORICO')
 const estante = opciones.estantes.find(x => x.codigo === 'HIST-E')
@@ -425,6 +555,11 @@ const manualConMonto = cambios(editarManual, [{ id: compraExacta.lineas[0].id, i
 const editada = await editar(compraExacta.id, manualConMonto)
 assert.equal((await detalle(compraExacta.id)).datos.totalExacto, '70368744177664.02')
 assert.equal((await fichaEdicion(compraExacta.id)).historial[0].antes.totalExacto, importeExacto)
+const cxpEditada = await cxp(compraExacta.id)
+assert.equal(cxpEditada.totalDocumentado, '70368744177664.02')
+assert.equal(cxpEditada.estado, 'pago_por_comprobar')
+assert.equal(cxpEditada.historial[0].antes.totalDocumentado, importeExacto)
+assert.equal(cxpEditada.historial[0].despues.totalDocumentado, '70368744177664.02')
 assert.equal((await editar(compraExacta.id, manualConMonto)).edicionId, editada.edicionId)
 assert.equal((await editar(compraExacta.id, { ...manualConMonto, motivo: 'Otra solicitud' }, 409)).codigo, 'COMPRA_EDICION_CLAVE_REUTILIZADA')
 const estManual = await fichaEdicion(compraExacta.id)
@@ -573,7 +708,7 @@ assert.match(anteriorAlRegistroFiscal.motivo, /cobertura fiscal completa/)
 if (process.env.COMPRAS_PRUEBAS_DB) {
   const db = new URL(process.env.COMPRAS_PRUEBAS_DB)
   assert.equal(db.hostname, '127.0.0.1')
-  assert.ok(db.pathname.startsWith('/erp_compras_backend_edicion'))
+  assert.ok(db.pathname.startsWith('/erp_compras_backend_edicion') || db.pathname === '/cxc_cxp_test')
   const sql = consulta => execFileSync(process.env.COMPRAS_PRUEBAS_PSQL ?? 'psql',
     [db.href, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-f', '-'],
     { input: Buffer.from(consulta, 'utf8'), encoding: 'utf8', env: { ...process.env, PGCLIENTENCODING: 'UTF8' } }).trim()
@@ -813,3 +948,14 @@ if (process.env.COMPRAS_PRUEBAS_DB) {
   console.log('Corte oficial revertido: el DTE se desvinculó, la empresa conservó su huella y la edición concurrente perdió acceso.')
 }
 console.log('Edición de compras: auditoría, DTE inmutable, permisos, cantidades, lotes, series, compensación mixta/histórica, Kardex, cobertura histórica y concurrencia.')
+
+if (process.env.CXP_PRUEBAS_NAVEGADOR === '1') {
+  const { probarCuentasPorPagarEnEdge } = await import('./CuentasPorPagarBrowser.local.mjs')
+  const casos = await Promise.all([1440, 390].map(async ancho => {
+    const numero = prefijo + '-CXP-EDGE-' + ancho
+    const compraId = await guardar(captura(numero, { moneda: 'EUR', condicionDocumentada: '1',
+      fechaEmision: ancho === 1440 ? '2026-03-21' : '2026-03-22' }))
+    return { ancho, numero, compraId }
+  }))
+  await probarCuentasPorPagarEnEdge(apiUrl.origin, a, casos, cxp)
+}

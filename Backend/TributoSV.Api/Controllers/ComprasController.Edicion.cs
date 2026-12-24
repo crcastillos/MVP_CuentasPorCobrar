@@ -28,6 +28,8 @@ public sealed partial class ComprasController
         if (compra is null) return NotFound();
         var fisicas = await FilasFisicasAsync(compra, ct);
         var estado = await EvaluarEdicionAsync(compra, fisicas, ct);
+        var puedeVerCxp = await PuedeVerCxP(ct);
+        var puedeEditarImporteFinanciero = compra.CuentaPorPagar?.Estado != CuentaPorPagar.PendienteConfirmado || puedeVerCxp;
         var unidades = compra.Lineas.ToDictionary(l => l.Id, l => l.Unidad);
         var historial = await db.Set<EdicionCompra>().AsNoTracking().Where(x => x.EmpresaId == empresa && x.CompraId == id)
             .OrderByDescending(x => x.Id).Select(x => new
@@ -40,6 +42,8 @@ public sealed partial class ComprasController
         {
             estado.Revision, editable = estado.PuedeEditarObservacion || estado.Lineas.Any(l => l.Estado != "bloqueada"),
             estado.PuedeEditarDocumento, estado.MotivoBloqueoDocumento, estado.PuedeEditarReferencia, estado.PuedeEditarObservacion,
+            puedeEditarImporteFinanciero = puedeVerCxp ? puedeEditarImporteFinanciero : (bool?)null,
+            cuentaPorPagar = puedeVerCxp ? FichaCxP(compra) : null,
             observacion = compra.ObservacionInterna,
             lineas = estado.Lineas.Select(l => new
             {
@@ -102,6 +106,8 @@ public sealed partial class ComprasController
         if (cambios.Any(c => !lineas.ContainsKey(c.Id)))
             throw Error("lineas", "Selecciona líneas de esta compra.");
         var antes = InstantaneaEdicion(compra);
+        var antesCxP = FichaCxP(compra);
+        var cambiosCxP = false;
         if (request.Observacion is not null)
         {
             var observacion = TextoCompra(request.Observacion, "observacion", 500);
@@ -130,6 +136,13 @@ public sealed partial class ComprasController
                 (cambio.Unidad is not null && cambio.Unidad.Trim() != linea.Unidad) ||
                 (cambio.Importe.HasValue && cambio.Importe != linea.Importe);
             if (destino == linea.Destino && !editaDatos) continue;
+            if ((destino != linea.Destino || (cambio.Cantidad.HasValue && cambio.Cantidad != linea.Cantidad) ||
+                (cambio.Unidad is not null && cambio.Unidad.Trim() != linea.Unidad)) &&
+                await db.Set<AsignacionBajoPedido>().AnyAsync(a => a.EmpresaId == empresa &&
+                    a.CompraLineaId == linea.Id && a.Cantidad > 0, ct))
+                return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA",
+                    "Esta línea abastece un presupuesto. Revisa la asignación antes de cambiar la cantidad, unidad o destino.",
+                    cambio.Id, "COMPRA_BAJO_PEDIDO");
             if (elegible.Estado == "bloqueada" || (editaDatos && !elegible.PuedeEditarDatos))
                 return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA", elegible.Motivo ?? "Los datos documentados de esta línea son de solo lectura.", cambio.Id, elegible.Codigo);
             if (editaDatos && elegible.CantidadRecibida > 0 && ((cambio.Cantidad.HasValue && cambio.Cantidad < elegible.CantidadRecibida) ||
@@ -146,11 +159,20 @@ public sealed partial class ComprasController
 
         if (request.Documento is { } documento)
         {
+            cambiosCxP = documento.Total != compra.Total || documento.FechaEmision != compra.FechaEmision ||
+                documento.Moneda?.Trim().ToUpperInvariant() != compra.Moneda;
+            if (cambiosCxP && compra.CuentaPorPagar?.Estado == CuentaPorPagar.PendienteConfirmado && !await PuedeVerCxP(ct))
+                return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA", "La situación financiera debe revisarse antes de cambiar estos datos.");
             if (!estado.PuedeEditarDocumento)
                 return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA", estado.MotivoBloqueoDocumento!);
             var referenciaCambio = RecepcionCompra.TipoDocumento(documento.Tipo ?? "") != compra.Tipo ||
                 documento.NumeroDocumento?.Trim() != compra.NumeroControl || documento.FechaEmision != compra.FechaEmision ||
                 TextoCompra(documento.SeriePeriodo, "seriePeriodo", 60) != compra.SeriePeriodo;
+            if (referenciaCambio && await db.Set<AsignacionBajoPedido>().AnyAsync(a => a.EmpresaId == empresa &&
+                a.CompraId == compra.Id && a.Cantidad > 0, ct))
+                return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA",
+                    "Esta compra abastece un presupuesto. Revisa la asignación antes de cambiar el respaldo.",
+                    dependencia: "COMPRA_BAJO_PEDIDO");
             if (referenciaCambio && !estado.PuedeEditarReferencia)
                 return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA", "El respaldo de una recepción registrada se conserva.", dependencia: "RESPALDO_HISTORICO");
             var evidencia = TextoCompra(documento.EvidenciaDistincion, "evidenciaDistincion", 500);
@@ -184,6 +206,14 @@ public sealed partial class ComprasController
         var fecha = DateTime.UtcNow;
         var fechaLocal = DateOnly.FromDateTime(fecha.AddHours(-6));
         compra.RevisionEdicion++;
+        if (cambiosCxP && compra.CuentaPorPagar is { } ficha)
+        {
+            ficha.Estado = EstadoInicialCxP(compra);
+            ficha.Vencimiento = null;
+            ficha.Revision++;
+            AuditarCxP(compra, antesCxP, Guid.NewGuid(), huella, actor,
+                "La edición del documento requiere verificar nuevamente la obligación.", null);
+        }
         var edicion = new EdicionCompra
         {
             EmpresaId = empresa, CompraId = id, Clave = request.Clave, Huella = huella, RevisionResultante = "",
@@ -203,7 +233,8 @@ public sealed partial class ComprasController
     }
 
     private IQueryable<Compra> CompraEditable(long empresa, long id) =>
-        db.Compras.Include(x => x.Lineas).Where(x => x.EmpresaId == empresa && x.Id == id);
+        db.Compras.Include(x => x.Lineas).Include(x => x.Proveedor).Include(x => x.CuentaPorPagar)
+            .Where(x => x.EmpresaId == empresa && x.Id == id);
 
     private static void ValidarCompraManualEditada(Compra compra) =>
         ValidarCaptura(new CapturaCompraManual(compra.ProveedorId, compra.Tipo, compra.NumeroControl, compra.FechaEmision,

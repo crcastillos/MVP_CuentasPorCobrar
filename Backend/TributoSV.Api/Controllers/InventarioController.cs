@@ -23,7 +23,8 @@ public sealed record RecibirLinea(long ProductoId, long EstanteId,
     [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] decimal? CostoUnitario,
     string? Lote, DateOnly? Caducidad, string[]? Series, string? PaisCodigo, string? Control,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? CompraLineaId,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Unidad = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Unidad = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CapturaDistribucion[]? Distribucion = null);
 public sealed record ConfirmarIngreso(Guid Clave, DateOnly FechaRecepcion, long? CompraId, long? ProveedorId,
     RecibirLinea[] Lineas, string? Aprobacion,
     // Omitir campos nuevos nulos conserva la huella de los ingresos anteriores.
@@ -51,6 +52,8 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             .Include(x => x.Proveedor).Include(x => x.Lineas).OrderByDescending(x => x.Id).ToListAsync(ct);
         var recibidas = await RecepcionCompra.RecibidasAsync(db, empresa, compras.Select(x => x.Id).ToArray(), ct);
         var candidatos = await RecepcionCompra.CandidatosAsync(db, empresa, compras, ct);
+        var asignaciones = (await Abastecimiento.Consultar(db, empresa, compras.Select(x => x.Id).ToArray(), null, ct))
+            .ToLookup(x => x.CompraLineaId);
         return Ok(new
         {
             productos = await db.Productos.AsNoTracking().Where(x => x.EmpresaId == empresa &&
@@ -66,6 +69,8 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
                 estadoRecepcion = RecepcionCompra.Estado(x, recibidas, candidatos[x.Id].Count > 0),
                 lineas = x.Lineas.Where(l => l.Destino == LineaCompra.Inventario).OrderBy(l => l.Numero)
                     .Select(l => new { l.Id, l.Numero, l.Descripcion, l.Cantidad, l.Unidad,
+                        asignaciones = asignaciones[l.Id],
+                        general = Abastecimiento.General(l, recibidas.GetValueOrDefault(l.Id), asignaciones[l.Id]),
                         recibida = recibidas.GetValueOrDefault(l.Id), pendiente = Math.Max(0, l.Cantidad - recibidas.GetValueOrDefault(l.Id)) }).ToArray(),
             }).ToArray(),
             proveedores = await db.Proveedores.AsNoTracking().Where(x => x.EmpresaId == empresa && x.Activo)
@@ -211,9 +216,14 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
                 Proveedor = x.Compra != null ? x.Compra.Proveedor.Nombre : x.Proveedor == null ? null : x.Proveedor.Nombre,
             }).SingleOrDefaultAsync(ct);
         if (ingreso is null) return NotFound();
+        var distribucion = (await Abastecimiento.ConReferencias(db, Abastecimiento.Distribuciones(db, empresa)
+            .Where(x => x.IngresoLinea.IngresoId == id)).ToArrayAsync(ct)).ToLookup(x => x.IngresoLineaId);
+        var lineas = await Detalles(db.LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.IngresoId == id)).ToListAsync(ct);
         return Ok(new { ingreso.Id, ingreso.FechaRecepcion, ingreso.CompraId, ingreso.ProveedorId, ingreso.ConfirmadoEnUtc,
+            distribucion = lineas.Where(l => l.CompraLineaNumero != null || distribucion.Contains(l.Id))
+                .SelectMany(l => Abastecimiento.Detalle(l.Id, l.Cantidad, l.Serie, distribucion[l.Id])),
             ingreso.TipoDte, ingreso.TipoDocumentoRespaldo, ingreso.NumeroDocumentoRespaldo, ingreso.Proveedor, ingreso.Observacion,
-            lineas = await Detalles(db.LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.IngresoId == id)).ToListAsync(ct) });
+            lineas });
     }
 
     [HttpPost("ingresos")]
@@ -266,9 +276,19 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             ConfirmadoPor = actor, ConfirmadoEnUtc = DateTime.UtcNow };
         var filasLote = new List<(int Numero, LineaIngresoInventario Linea)>();
         var series = new HashSet<(long Producto, string Serie)>();
+        var comprasOrigen = request.CompraId is long compraOrigen ? new[] { compraOrigen } : [];
+        var asignacionesOrigen = await Abastecimiento.Consultar(db, empresa, comprasOrigen, null, ct);
+        var distribuir = new Abastecimiento.Recepcion(db, empresa, asignacionesOrigen);
+        var recibidasOrigen = await RecepcionCompra.RecibidasAsync(db, empresa, comprasOrigen, ct);
+        var lineasOrigen = await db.Compras.AsNoTracking().Where(x => x.EmpresaId == empresa && comprasOrigen.Contains(x.Id))
+            .SelectMany(x => x.Lineas).ToDictionaryAsync(x => x.Id, ct);
+        var atribuidasOrigen = await Abastecimiento.Distribuciones(db, empresa)
+            .Where(x => lineasOrigen.Keys.ToArray().Contains(x.CompraLineaId))
+            .GroupBy(x => x.CompraLineaId).ToDictionaryAsync(x => x.Key, x => x.Sum(y => y.Cantidad), ct);
         for (var i = 0; i < request.Lineas.Length; i++)
         {
             var fila = request.Lineas[i];
+            var primeraFisica = ingreso.Lineas.Count;
             var numero = i + 1;
             var control = productos[fila.ProductoId].TipoControlInventario;
             if (control is not ("NINGUNO" or "LOTE" or "SERIE") || control != fila.Control)
@@ -307,6 +327,12 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
                 filasLote.Add((numero, linea));
             }
             else ingreso.Lineas.Add(CrearLinea(fila.Cantidad));
+            if (fila.CompraLineaId is long origen)
+                distribuir.Distribuir(lineasOrigen[origen],
+                    recibidasOrigen.GetValueOrDefault(origen) - atribuidasOrigen.GetValueOrDefault(origen),
+                    ingreso.Lineas.GetRange(primeraFisica, ingreso.Lineas.Count - primeraFisica), fila.Distribucion);
+            else if (fila.Distribucion is { Length: > 0 })
+                throw LineaError(numero, "Selecciona una línea de compra para distribuir esta recepción.");
         }
 
         foreach (var grupo in series.GroupBy(x => x.Producto))

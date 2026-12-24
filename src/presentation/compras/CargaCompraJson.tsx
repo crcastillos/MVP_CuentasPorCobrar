@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../infrastructure/http/client'
 import { confirmarCompra, previsualizarCompra, type DestinoCompra, type ResumenCompra, type RevisionCompra } from '../../infrastructure/http/compras'
+import { condicionesOperacion } from '../../infrastructure/catalogs'
 import { FlujoProveedor } from '../proveedores/ProveedoresPanel'
 import { BarraAcciones } from '../ui/BarraAcciones'
 import { sinPuntoFinal } from '../ui/formatos'
@@ -121,6 +122,7 @@ export function CargaCompraJson({ volver, verCompra }: { volver: () => void; ver
         {archivo && <p className="text-sm [overflow-wrap:anywhere]">Archivo seleccionado: {archivo.name}</p>}
       </Field>}
       {revision && !resultado && !conflicto && <fieldset className="min-w-0 space-y-4" disabled={ocupado || incierto}>
+        <InfoNote>La confirmación registra la compra. La situación financiera se revisa en Cuentas por pagar cuando corresponda. Las existencias se actualizan al confirmar la recepción física en Bodega.</InfoNote>
         {revision.requiereConfirmarReceptor && <div className="space-y-2">
           <p>El documento no identifica a la empresa receptora. Confirma que corresponde a {sinPuntoFinal(revision.empresa)}.</p>
           <label className="flex items-start gap-2">
@@ -200,6 +202,7 @@ export function ResumenJson({ compra }: { compra: ResumenCompra }) {
       ['Documento', `DTE-${compra.tipo} v${compra.version}`], ['Número de control', datos.numeroControl],
       ['Código de generación', datos.codigoGeneracion?.toUpperCase()],
       ['Fecha de emisión', fechaCompra(datos.fechaEmision)],
+      ['Condición documentada', condicionesOperacion.find(c => c.codigo === datos.condicionDocumentada)?.nombre ?? 'No indicada'],
       ['Ambiente', datos.ambiente === '00' ? 'Pruebas' : 'Producción'],
     ]} />
 }

@@ -10,7 +10,7 @@ import { PageHeader } from '../ui/Layout'
 import { EmptyState } from '../ui/States'
 import './MainMenu.css'
 
-type VistaCompras = 'proveedores' | 'registroCompras'
+type VistaCompras = 'proveedores' | 'registroCompras' | 'cuentasPorPagar'
 type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
 
 interface DatosTarjeta {
@@ -269,11 +269,12 @@ const accesosCompras: (DatosTarjeta & { id: VistaCompras })[] = [
   { id: 'registroCompras', titulo: 'Registro de compras', descripcion: 'Registra compras con JSON o mediante captura manual.', Icono: iconos.registroCompras, tone: 'sky' },
 ]
 
-export function MenuCompras({ onSelect, enfocar }: { onSelect: (vista: VistaCompras) => void; enfocar?: string }) {
+export function MenuCompras({ onSelect, enfocar, carteraEmpresa }: { onSelect: (vista: VistaCompras) => void; enfocar?: string; carteraEmpresa: boolean }) {
   return (
     <MenuGrupo titulo="Compras" enfocar={enfocar}>
       <div className={cuadricula}>
         {accesosCompras.map(modulo => <TarjetaModulo key={modulo.id} modulo={modulo} onSelect={() => onSelect(modulo.id)} />)}
+        {carteraEmpresa && <TarjetaModulo modulo={{ id: 'cuentasPorPagar', titulo: 'Cuentas por pagar', descripcion: 'Consulta y revisa las obligaciones con proveedores.', Icono: iconos.cuentasPorPagar, tone: 'sky' }} onSelect={() => onSelect('cuentasPorPagar')} />}
       </div>
     </MenuGrupo>
   )

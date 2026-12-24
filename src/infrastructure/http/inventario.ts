@@ -1,5 +1,6 @@
 import { apiFetch } from './client'
 import type { EstadoRecepcion, OrigenCompra } from './compras'
+import type { AsignacionAdquisicion, DistribucionRecepcion, RemanenteGeneral } from './adquisiciones'
 
 export interface ProductoIngreso { id: number; codigo: string; nombre: string; control: 'NINGUNO' | 'LOTE' | 'SERIE' }
 export interface EstanteIngreso { id: number; codigo: string; nombre: string | null; bodega: string }
@@ -10,13 +11,14 @@ export interface OpcionesIngreso {
   compras: { id: number; tipo: string; numeroControl: string | null; numeroDocumento?: string; proveedor: string; fechaEmision: string;
     origen?: OrigenCompra; estadoRecepcion?: EstadoRecepcion;
     lineas: { id: number; numero: number; descripcion: string; cantidad?: number; unidad?: string | null;
-      recibida?: number | null; pendiente?: number | null }[] }[]
+      recibida?: number | null; pendiente?: number | null; asignaciones?: AsignacionAdquisicion[]; general?: RemanenteGeneral }[] }[]
   proveedores: { id: number; nombre: string }[]
 }
 export interface LineaIngreso {
   productoId: number; estanteId: number; cantidad: string; costoUnitario: string; compraLineaId?: number
   control: ProductoIngreso['control']; lote?: string; caducidad?: string; series?: string[]; paisCodigo?: string
   unidad?: string
+  distribucion?: DistribucionRecepcion[]
 }
 export interface CapturaIngreso {
   clave: string; fechaRecepcion: string; compraId?: number; proveedorId?: number; lineas: LineaIngreso[]; aprobacion?: string
@@ -38,6 +40,7 @@ export interface DetalleIngreso {
 
 interface IngresoRegistrado {
   id: number; fechaRecepcion: string; lineas: DetalleIngreso[]
+  distribucion?: DistribucionRegistrada[]
   tipoDte: string | null; tipoDocumentoRespaldo: string | null; numeroDocumentoRespaldo: string | null
   proveedor: string | null; observacion: string | null
 }
@@ -53,12 +56,15 @@ export interface IngresoHistorico {
   proveedor?: string | null
   coincidencia: 'exacta' | 'probable'; lineas: LineaIngresoHistorico[]
 }
-export interface AsignacionHistorica { ingresoLineaId: number; compraLineaId: number; unidad: string }
+export interface AsignacionHistorica { ingresoLineaId: number; compraLineaId: number; unidad: string; distribucion?: DistribucionRecepcion[] }
 export type AccionConciliacion = 'conciliar' | 'descartar' | 'corregir'
+export interface DistribucionRegistrada extends DistribucionRecepcion {
+  ingresoLineaId: number; referencia: string | null; numeroVersion: number | null
+}
 export interface RegistroConciliacion {
   id: number; ingresoId: number; actor: string; fecha: string; estado: string; activo?: boolean
   motivo: string | null; evidencia: string | null
-  asignaciones: (AsignacionHistorica & { cantidad?: number; activa?: boolean })[]
+  asignaciones: (Omit<AsignacionHistorica, 'distribucion'> & { cantidad?: number; activa?: boolean; distribucion?: DistribucionRegistrada[] })[]
 }
 export interface ConciliacionesCompra {
   candidatos: IngresoHistorico[]

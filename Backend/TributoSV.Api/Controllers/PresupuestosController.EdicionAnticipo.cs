@@ -37,12 +37,14 @@ public sealed partial class PresupuestosController
         return primera is null ? anticipo.ComentarioReferenciaCompartida : LeerInstantanea(primera).ComentarioReferenciaCompartida;
     }
 
-    private static string? MotivoAnticipoNoEditable(long version, long? aprobada, AnticipoPresupuesto anticipo)
+    private async Task<string?> MotivoAnticipoNoEditable(long version, long? aprobada, AnticipoPresupuesto anticipo, CancellationToken ct)
     {
         if (aprobada != anticipo.PresupuestoId)
             return "Hay otra versión aprobada. El anticipo original queda disponible para consulta.";
         if (version != anticipo.PresupuestoId)
             return "Abre la versión que recibió el anticipo para editarlo.";
+        if (await db.Set<AdquisicionBajoPedido>().AnyAsync(x => x.EmpresaId == anticipo.EmpresaId && x.AnticipoId == anticipo.Id, ct))
+            return "Este anticipo ya se usó para vincular una compra. Puedes consultarlo en su versión original.";
         return null;
     }
 
@@ -98,7 +100,7 @@ public sealed partial class PresupuestosController
                 throw new ConflictException("Esta confirmación se usó con otros datos. Revisa el anticipo.", "ANTICIPO_CLAVE_REUTILIZADA");
             return Ok(await EstadoAnticipo(version, ct));
         }
-        if (MotivoAnticipoNoEditable(id, (await UltimaAprobada(version, ct))?.Id, anticipo) is { } bloqueo)
+        if (await MotivoAnticipoNoEditable(id, (await UltimaAprobada(version, ct))?.Id, anticipo, ct) is { } bloqueo)
             throw new ConflictException(bloqueo, "ANTICIPO_NO_EDITABLE");
         if (anticipo.Revision != cambios.Revision)
             throw new ConflictException("El anticipo cambió mientras lo editabas. Revisa los datos actuales antes de guardar.", "ANTICIPO_REVISION_CAMBIO");

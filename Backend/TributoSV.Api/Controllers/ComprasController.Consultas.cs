@@ -49,7 +49,7 @@ public sealed partial class ComprasController
         var empresa = await EmpresaAsync(ct);
         await using var tx = await db.IniciarTransaccionAsync(ct, System.Data.IsolationLevel.RepeatableRead);
         var compra = await db.Compras.AsNoTracking().Where(x => x.EmpresaId == empresa.Id && x.Id == id)
-            .Include(x => x.Proveedor).Include(x => x.Lineas).SingleOrDefaultAsync(ct);
+            .Include(x => x.Proveedor).Include(x => x.Lineas).Include(x => x.CuentaPorPagar).SingleOrDefaultAsync(ct);
         if (compra is null) return NotFound();
 
         var recibidas = await RecepcionCompra.RecibidasAsync(db, empresa.Id, [id], ct);
@@ -61,20 +61,27 @@ public sealed partial class ComprasController
         var historicas = db.Set<AsignacionConciliacion>().AsNoTracking().Where(x => x.Activa && x.Conciliacion.EmpresaId == empresa.Id
             && x.Conciliacion.CompraId == id).Select(x => x.Conciliacion.IngresoId);
         var recepciones = await directas.Union(historicas).OrderBy(x => x).ToArrayAsync(ct);
+        var asignaciones = (await Abastecimiento.Consultar(db, empresa.Id, [id], null, ct)).ToLookup(x => x.CompraLineaId);
         return Ok(new
         {
             compra.Id, empresa = empresa.RazonSocial, proveedor = compra.Proveedor.Nombre, compra.ProveedorId,
+            compra.RevisionEdicion,
             tipo = RecepcionCompra.TipoVisible(compra), compra.Version, compra.Origen, numeroDocumento = compra.NumeroControl,
             compra.SeriePeriodo, compra.EvidenciaDistincion, observacion = compra.ObservacionInterna,
+            condicionDocumentada = compra.CuentaPorPagar?.CondicionDocumentada,
+            cuentaPorPagar = await PuedeVerCxP(ct) ? FichaCxP(compra) : null,
             compra.Impuestos, compra.Descuentos, compra.Cargos,
             impuestosExactos = DecimalExacto(compra.Impuestos), descuentosExactos = DecimalExacto(compra.Descuentos),
             cargosExactos = DecimalExacto(compra.Cargos),
             estadoRecepcion = RecepcionCompra.Estado(compra, recibidas, candidatos[id].Count > 0), recepciones,
             datos = DatosConTotalExacto(new DatosDteCompra(compra.CodigoGeneracion, compra.Ambiente, compra.NumeroControl,
-                compra.FechaEmision, compra.Moneda, compra.Total)),
+                compra.FechaEmision, compra.Moneda, compra.Total, compra.CuentaPorPagar?.CondicionDocumentada)),
             lineas = compra.Lineas.OrderBy(l => l.Numero).Select(l => new
             {
                 l.Id, l.Numero, l.Descripcion, l.Cantidad, l.Destino, l.Unidad, l.Importe,
+                asignaciones = asignaciones[l.Id],
+                general = l.Destino == LineaCompra.Inventario
+                    ? Abastecimiento.General(l, recibidas.GetValueOrDefault(l.Id), asignaciones[l.Id]) : null,
                 importeExacto = DecimalExacto(l.Importe),
                 unidadNombre = l.Unidad is { } unidad ? nombresUnidad.GetValueOrDefault(unidad, unidad) : null,
                 recibida = l.Destino == LineaCompra.Inventario ? recibidas.GetValueOrDefault(l.Id) : (decimal?)null,
@@ -85,7 +92,7 @@ public sealed partial class ComprasController
 
     private static object DatosConTotalExacto(DatosDteCompra datos) => new
     {
-        datos.CodigoGeneracion, datos.Ambiente, datos.NumeroControl, datos.FechaEmision, datos.Moneda, datos.Total,
+        datos.CodigoGeneracion, datos.Ambiente, datos.NumeroControl, datos.FechaEmision, datos.Moneda, datos.Total, datos.CondicionDocumentada,
         totalExacto = DecimalExacto(datos.Total),
     };
 

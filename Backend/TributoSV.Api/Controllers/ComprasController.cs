@@ -47,6 +47,7 @@ public sealed partial class ComprasController(AppDbContext db, AccesoCuenta acce
         catch (ValidationException ex) when (ex.Errors.Any(e => e.ErrorMessage == "El archivo no contiene JSON UTF-8 válido."))
         { throw Error("archivo", "No pudimos leer el archivo. Selecciona el JSON original."); }
 
+        ValidarImporte(dte.Datos.Total, "total");
         var confirmar = AltaProveedorDesdeJson.ConfirmacionRequerida(empresa, dte.Tipo, dte.TipoReceptor,
             dte.NumeroReceptor, dte.NrcReceptor, ReceptorAjeno);
         var proveedor = await proveedores.ResolverDesdeDteAsync(empresa.Id, dte.IdentificadorEmisor, dte.NrcEmisor, ct);
@@ -111,7 +112,7 @@ public sealed partial class ComprasController(AppDbContext db, AccesoCuenta acce
             }).ToList(),
         };
         compra.EvidenciaDistincion = TextoCompra(request.EvidenciaDistincion, "evidenciaDistincion", 500);
-        return await GuardarCompraAsync(compra, ct);
+        return await GuardarCompraAsync(compra, ct, datos.CondicionDocumentada);
     }
 
     private Revision LeerRevision(string comprobante)

@@ -5,7 +5,7 @@ import {
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 
 export type Vista = 'inicio' | 'ventas' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
-  | 'compras' | 'proveedores' | 'registroCompras' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
+  | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
 export type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 export type VistaModulo = 'ventas' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
 
@@ -18,6 +18,7 @@ export const iconos = {
   compras: ShoppingCart,
   proveedores: Truck,
   registroCompras: FileText,
+  cuentasPorPagar: HandCoins,
   ordenesCompra: ClipboardCheck,
   bodega: Warehouse,
   productos: Package,
@@ -41,6 +42,7 @@ export const titulosVista: Record<Exclude<Vista, 'inicio'>, string> = {
   compras: 'Compras',
   proveedores: 'Proveedores',
   registroCompras: 'Registro de compras',
+  cuentasPorPagar: 'Cuentas por pagar',
   bodega: 'Bodega',
   productos: 'Productos',
   bodegas: 'Bodegas y estantes',
@@ -64,6 +66,7 @@ export const grupoPadre: Partial<Record<Vista, VistaModulo>> = {
   presupuestos: 'ventas',
   proveedores: 'compras',
   registroCompras: 'compras',
+  cuentasPorPagar: 'compras',
   productos: 'bodega',
   bodegas: 'bodega',
   inventario: 'bodega',
@@ -129,7 +132,7 @@ export function seccionesNavegacion(acceso: AccesoCuenta): SeccionNavegacion[] {
   if (puedeVerModulo('compras', acceso)) {
     operacion.push({
       id: 'compras', titulo: titulosVista.compras, Icono: iconos.compras, modulo: 'compras', destino: { vista: 'compras' },
-      hijos: [hijo('proveedores'), hijo('registroCompras')],
+      hijos: [hijo('proveedores'), hijo('registroCompras'), ...(acceso.carteraEmpresa ? [hijo('cuentasPorPagar')] : [])],
     })
   }
   if (puedeVerModulo('bodega', acceso)) {

@@ -11,7 +11,7 @@ public sealed class CompraConfiguration : IEntityTypeConfiguration<Compra>, IEnt
 
     public void Configure(EntityTypeBuilder<Compra> b)
     {
-        b.ToTable("compras");
+        b.ToTable("compras", t => t.HasCheckConstraint("ck_compra_total_finito", "scale(total) IS NOT NULL AND total >= 0"));
         b.HasIndex(x => new { x.EmpresaId, x.CodigoGeneracion }).IsUnique().HasDatabaseName(CodigoUnico);
         b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Proveedor).WithMany().HasForeignKey(x => new { x.EmpresaId, x.ProveedorId })

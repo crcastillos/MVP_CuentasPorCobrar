@@ -34,6 +34,7 @@ public sealed class Compra
     public DateTime ConfirmadoEnUtc { get; set; }
     public bool ReceptorConfirmadoExpresamente { get; set; }
     public List<LineaCompra> Lineas { get; set; } = [];
+    public CuentaPorPagar? CuentaPorPagar { get; set; }
 }
 
 public sealed class LineaCompra

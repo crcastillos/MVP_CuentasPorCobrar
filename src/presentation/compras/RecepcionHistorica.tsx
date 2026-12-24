@@ -21,6 +21,8 @@ import { SelectInput } from '../ui/SelectInput'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { CheckboxInput } from '../ui/CheckboxInput'
+import { DistribucionCantidades } from './DistribucionCantidades'
+import { destinosAsignados, mostrarUnidadesDistribucion, unidadesDistribucion, validarDistribucion } from './distribucion'
 
 type Revision = { ingreso: IngresoHistorico; accion: AccionConciliacion; original?: RegistroConciliacion }
 const control = controlClassName + ' w-full min-w-0'
@@ -120,6 +122,10 @@ export function RecepcionHistorica({ id, datos, lineas, refrescar, respaldo }: {
               {h.asignaciones.map(a => <li key={a.ingresoLineaId}>
                 Línea física {a.ingresoLineaId} · Línea de factura {lineas.find(l => l.id === a.compraLineaId)?.numero ?? a.compraLineaId}
                 {a.cantidad != null && ' · ' + a.cantidad + ' ' + unidadCompra(a.unidad)}
+                {Boolean(a.distribucion?.length) && <ul className="ml-3 space-y-1">{a.distribucion?.map((d, i) => <li key={`${d.asignacionId ?? 'general'}-${i}`}>
+                  {d.referencia ? `Presupuesto ${d.referencia} · Versión ${d.numeroVersion}` : 'Inventario general'} · {d.cantidad} {unidadCompra(a.unidad)}
+                  {Boolean(d.series?.length) && <> · Series: {d.series?.join(', ')}</>}
+                </li>)}</ul>}
               </li>)}
             </ul>}
             <div className="flex flex-wrap gap-2">
@@ -147,6 +153,14 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
   refrescar: () => void; verRecepciones: () => void; respaldo: Respaldo
 }) {
   const { ingreso } = revision
+  function destinosPara(destino: LineaCompra, ingresoLineaId: number) {
+    const anterior = revision.original?.asignaciones.find(a => a.ingresoLineaId === ingresoLineaId && a.compraLineaId === destino.id)
+    return destinosAsignados(destino).map(d => {
+      const previo = anterior?.distribucion?.find(x => (x.asignacionId === null ? 'general' : String(x.asignacionId)) === d.id)
+      const disponible = unidadesDistribucion(d.limite), cantidadAnterior = unidadesDistribucion(previo?.cantidad ?? '0')
+      return disponible !== null && cantidadAnterior !== null ? { ...d, limite: mostrarUnidadesDistribucion(disponible + cantidadAnterior) } : d
+    })
+  }
   const [accion, setAccion] = useState(revision.accion)
   const [seleccionadas, setSeleccionadas] = useState<Record<number, number>>(() =>
     Object.fromEntries((revision.original?.asignaciones ?? []).map(a => [a.ingresoLineaId, a.compraLineaId])))
@@ -154,6 +168,12 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
   const [evidencia, setEvidencia] = useState(revision.original?.evidencia ?? '')
   const [unidades, setUnidades] = useState<Record<number, string>>(() =>
     Object.fromEntries((revision.original?.asignaciones ?? []).map(a => [a.ingresoLineaId, a.unidad])))
+  const [distribuciones, setDistribuciones] = useState<Record<number, Record<string, string>>>(() =>
+    Object.fromEntries((revision.original?.asignaciones ?? []).map(a => [a.ingresoLineaId,
+      Object.fromEntries((a.distribucion ?? []).map(d => [d.asignacionId === null ? 'general' : String(d.asignacionId), d.cantidad]))])))
+  const [destinosSerie, setDestinosSerie] = useState<Record<number, string>>(() =>
+    Object.fromEntries((revision.original?.asignaciones ?? []).flatMap(a => (a.distribucion ?? []).filter(d => d.series?.length)
+      .map(d => [a.ingresoLineaId, d.asignacionId === null ? 'general' : String(d.asignacionId)]))))
   const [retirar, setRetirar] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -167,7 +187,8 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
     && normalizar(respaldo.numero) === normalizar(ingreso.numeroDocumentoRespaldo)
   const verificable = ingreso.coincidencia === 'exacta' || comparacionConSerie
   const faltaUnidad = ingreso.lineas.some(l => !l.unidad || (seleccionadas[l.id] && !lineas.find(x => x.id === seleccionadas[l.id])?.unidad))
-  const requiereEvidencia = accion === 'descartar' || (conciliar && (faltaUnidad || comparacionConSerie))
+  const conDistribucion = ingreso.lineas.some(l => lineas.find(x => x.id === seleccionadas[l.id])?.asignaciones?.length)
+  const requiereEvidencia = accion === 'descartar' || (conciliar && (faltaUnidad || comparacionConSerie || conDistribucion))
   const requiereMotivo = accion !== 'conciliar'
   useEffect(() => { if (confirmar) document.getElementById('conciliar-confirmar')?.focus() }, [confirmar])
 
@@ -189,7 +210,19 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
         }
         const unidad = destino.unidad ?? l.unidad ?? unidades[l.id]?.trim()
         if (!unidad) { marcar('conciliar-unidad-' + l.id, 'Ingresa la unidad que verifica el respaldo.'); return }
-        asignaciones.push({ ingresoLineaId: l.id, compraLineaId: destino.id, unidad })
+        let distribucion: AsignacionHistorica['distribucion']
+        if (destino.asignaciones?.length) {
+          const destinos = destinosPara(destino, l.id)
+          const valores = l.serie ? Object.fromEntries(destinos.map(d => [d.id, destinosSerie[l.id] === d.id ? '1' : '0'])) : distribuciones[l.id] ?? {}
+          const errorDistribucion = validarDistribucion(String(l.cantidad), destinos, valores, true)
+          if (errorDistribucion) { marcar('conciliar-distribucion-' + l.id, errorDistribucion); return }
+          distribucion = destinos.flatMap(d => {
+            const valor = valores[d.id]?.trim()
+            if (!valor || unidadesDistribucion(valor) === 0n) return []
+            return [{ asignacionId: d.id === 'general' ? null : Number(d.id), cantidad: valor.replace(',', '.'), ...(l.serie ? { series: [l.serie] } : {}) }]
+          })
+        }
+        asignaciones.push({ ingresoLineaId: l.id, compraLineaId: destino.id, unidad, ...(distribucion && { distribucion }) })
       }
     }
     if (requiereEvidencia && !evidencia.trim()) { marcar('conciliar-evidencia', 'Describe el respaldo que permite verificar la decisión.'); return }
@@ -265,7 +298,7 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
               {conciliar && verificable && <div className="min-w-0 space-y-2">
                 <Field label={'Línea de la factura para ' + l.producto} htmlFor={campo}>
                 <SelectInput id={campo} {...estadoCampo(campo)} className={control} aria-required="true" value={seleccionadas[l.id] ?? ''}
-                  onChange={e => cambiar(() => setSeleccionadas(x => ({ ...x, [l.id]: Number(e.target.value) })))}>
+                  onChange={e => cambiar(() => { setSeleccionadas(x => ({ ...x, [l.id]: Number(e.target.value) })); setDistribuciones(x => ({ ...x, [l.id]: {} })); setDestinosSerie(x => ({ ...x, [l.id]: '' })) })}>
                   <option value="">Selecciona una línea</option>
                   {lineas.map(x => <option key={x.id ?? x.numero} value={x.id ?? ''}
                     disabled={!x.id || Boolean(l.unidad && x.unidad && normalizar(l.unidad) !== normalizar(x.unidad))}>
@@ -279,6 +312,17 @@ function RevisionIngreso({ id, revision, lineas, cerrar, guardado, refrescar, ve
                     className={control} maxLength={60}
                     onChange={e => cambiar(() => setUnidades(actual => ({ ...actual, [l.id]: e.target.value })))} />
                 </Field>}
+                {destino?.asignaciones?.length ? <div id={'conciliar-distribucion-' + l.id} tabIndex={-1}>
+                  {l.serie ? <Field label={'Destino de la serie ' + l.serie} htmlFor={'conciliar-serie-' + l.id} required>
+                    <SelectInput id={'conciliar-serie-' + l.id} className={control} value={destinosSerie[l.id] ?? ''}
+                      onChange={e => cambiar(() => setDestinosSerie(x => ({ ...x, [l.id]: e.target.value })))}>
+                      <option value="">Selecciona un destino</option>
+                      {destinosPara(destino, l.id).map(d => <option key={d.id} value={d.id}>{d.nombre} · Disponible {d.limite}</option>)}
+                    </SelectInput>
+                  </Field> : <DistribucionCantidades modo="recepcion" capacidad={String(l.cantidad)} unidad={unidadCompra(destino.unidad)}
+                    destinos={destinosPara(destino, l.id)} valores={distribuciones[l.id] ?? {}}
+                    cambiar={(idDestino, cantidad) => cambiar(() => setDistribuciones(x => ({ ...x, [l.id]: { ...x[l.id], [idDestino]: cantidad } })))} />}
+                </div> : null}
               </div>}
             </li>
           })}

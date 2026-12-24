@@ -1,5 +1,6 @@
 import { apiFetch } from './client'
 import type { Proveedor } from './proveedores'
+import type { AsignacionAdquisicion, RemanenteGeneral } from './adquisiciones'
 
 interface DatosCompra {
   codigoGeneracion: string | null
@@ -9,6 +10,7 @@ interface DatosCompra {
   moneda: string
   total: number
   totalExacto?: string
+  condicionDocumentada?: string | null
 }
 
 export type DestinoCompra = 'inventario' | 'gasto'
@@ -26,6 +28,8 @@ export interface LineaCompra {
   destino?: DestinoCompra | null
   recibida?: number | null
   pendiente?: number | null
+  asignaciones?: AsignacionAdquisicion[]
+  general?: RemanenteGeneral
 }
 
 interface AjustesExactosCompra {
@@ -41,10 +45,12 @@ export interface ResumenCompra extends AjustesExactosCompra {
   version: number | null
   origen?: OrigenCompra
   proveedorId?: number
+  revisionEdicion?: number
   numeroDocumento?: string
   seriePeriodo?: string | null
   evidenciaDistincion?: string | null
   observacion?: string | null
+  condicionDocumentada?: string | null
   impuestos?: number | string | null
   descuentos?: number | string | null
   cargos?: number | string | null
@@ -83,6 +89,7 @@ export interface CapturaCompraManual {
   fechaEmision: string
   moneda: string
   total: string
+  condicionDocumentada?: string | null
   impuestos?: string
   descuentos?: string
   cargos?: string

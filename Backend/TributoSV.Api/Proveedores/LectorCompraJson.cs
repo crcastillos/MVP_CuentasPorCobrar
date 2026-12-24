@@ -9,7 +9,7 @@ using TributoSV.Infrastructure.Proveedores;
 namespace TributoSV.Api.Proveedores;
 
 internal sealed record DatosDteCompra(Guid? CodigoGeneracion, string? Ambiente, string NumeroControl,
-    DateOnly FechaEmision, string Moneda, decimal Total);
+    DateOnly FechaEmision, string Moneda, decimal Total, string? CondicionDocumentada = null);
 
 internal sealed record ItemDteCompra(int Numero, string Descripcion, decimal Cantidad, string Unidad, decimal Importe);
 
@@ -94,10 +94,14 @@ internal static class LectorCompraJson
             Texto(direccion, "departamento"), Texto(direccion, "municipio"), Texto(direccion, "distrito"),
             Texto(direccion, "complemento"), Texto(emisor, "telefono"), Texto(emisor, "correo"));
         var huella = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(instancia.GetRawText())));
+        var resumen = raiz.GetProperty("resumen");
+        var operacion = resumen.GetProperty("condicionOperacion");
+        var condicion = operacion.TryGetDecimal(out var codigo) && decimal.Truncate(codigo) == codigo
+            ? codigo.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : operacion.GetRawText();
         var datos = new DatosDteCompra(id.GetProperty("codigoGeneracion").GetGuid(),
             Texto(id, "ambiente")!, Texto(id, "numeroControl")!,
             DateOnly.ParseExact(Texto(id, "fecEmi")!, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-            Texto(id, "tipoMoneda")!, raiz.GetProperty("resumen").GetProperty("totalPagar").GetDecimal());
+            Texto(id, "tipoMoneda")!, resumen.GetProperty("totalPagar").GetDecimal(), condicion.Length <= 20 ? condicion : null);
         return new(tipo!, version, huella, datos, tipoReceptor, numeroReceptor, Texto(receptor, "nrc"), identificador, nrc, ficha,
             raiz.GetProperty("cuerpoDocumento").EnumerateArray().Select(x => new ItemDteCompra(
                 x.GetProperty("numItem").GetInt32(), Texto(x, "descripcion")!, x.GetProperty("cantidad").GetDecimal(),

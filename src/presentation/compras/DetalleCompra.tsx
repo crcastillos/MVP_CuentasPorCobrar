@@ -14,9 +14,10 @@ import { DatosCompra, DestinoLinea, EstadoRecepcion, OrigenCompra, RecepcionComp
 import { EditorCompra } from './EditorCompra'
 import { bloqueoCambioDestino, datosRecepcion, fechaCompra, unidadCompra } from './formatCompra'
 import { RecepcionHistorica } from './RecepcionHistorica'
+import { condicionesOperacion } from '../../infrastructure/catalogs'
 
-export function DetalleCompra({ id, volver, recibir, alEditar }: {
-  id: number; volver: () => void; recibir?: (compraId: number) => void; alEditar?: () => void
+export function DetalleCompra({ id, volver, recibir, verCuenta, alEditar }: {
+  id: number; volver: () => void; recibir?: (compraId: number) => void; verCuenta?: (compraId: number) => void; alEditar?: () => void
 }) {
   const leer = useCallback((signal: AbortSignal) => consultarCompra(id, signal), [id])
   const consulta = useLecturaFinanciera(leer)
@@ -93,6 +94,7 @@ export function DetalleCompra({ id, volver, recibir, alEditar }: {
           {datosRecepcion(compra.estadoRecepcion).paso}
         </FichaResumen>
         <CabeceraCompra compra={compra} />
+        {verCuenta && compra.datos.ambiente !== '00' && <Button variant="secondary" onClick={() => verCuenta(id)}>Ver cuenta por pagar</Button>}
         {consulta.error && <ErrorState message="No pudimos recargar la compra." onRetry={refrescar} />}
         {disponible?.observacion && <Card className="space-y-1 p-4">
           <h2 className="font-semibold">Observación interna</h2><p className="text-sm whitespace-pre-wrap wrap-anywhere">{disponible.observacion}</p>
@@ -136,6 +138,7 @@ function CabeceraCompra({ compra }: { compra: ResumenCompra }) {
     ['Documento', manual ? compra.tipo : 'DTE-' + compra.tipo + (compra.version ? ' v' + compra.version : '')],
     ['Número completo', compra.numeroDocumento ?? datos.numeroControl],
     ['Fecha de emisión', fechaCompra(datos.fechaEmision)],
+    ['Condición documentada', condicionesOperacion.find(c => c.codigo === (compra.condicionDocumentada ?? datos.condicionDocumentada))?.nombre ?? 'No indicada'],
   ]
   if (datos.codigoGeneracion) campos.push(['Código de generación', datos.codigoGeneracion.toUpperCase()])
   if (datos.ambiente) campos.push(['Ambiente', datos.ambiente === '00' ? 'Pruebas' : 'Producción'])
@@ -170,6 +173,12 @@ function LineasCompra({ compra, edicion, editar }: {
             <div className="min-w-0 wrap-anywhere"><p className="font-semibold">{l.numero}. {l.descripcion}</p>
               <p className="text-slate">{l.cantidad} · {unidadCompra(l.unidad)}</p>
               {importe != null && <p className="font-semibold"><Money value={importe} moneda={compra.datos.moneda} /></p>}
+              {Boolean(l.asignaciones?.length) && <div className="mt-2 space-y-1 text-slate">
+                <p className="font-semibold text-navy">Compra bajo pedido</p>
+                {l.asignaciones?.map(a => <p key={a.id}>Presupuesto {a.referencia} · Versión {a.numeroVersion}: asignado {a.cantidad} {a.unidad}, recibido {a.recibida}, pendiente físico {a.pendiente}.</p>)}
+                {l.general && <p>Inventario general: {l.general.cantidad} · Recibido {l.general.recibida} · Pendiente físico {l.general.pendiente}.</p>}
+                <p>La distribución no reserva existencias.</p>
+              </div>}
             </div>
             <div className="space-y-1"><p className="text-xs font-semibold text-slate">Destino</p><DestinoLinea destino={l.destino} /></div>
             {permiso && <div className="min-w-0 space-y-2">

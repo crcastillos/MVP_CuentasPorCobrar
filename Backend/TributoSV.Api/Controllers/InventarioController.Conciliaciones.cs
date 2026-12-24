@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Domain.Entities;
@@ -6,7 +7,8 @@ using TributoSV.Domain.Exceptions;
 
 namespace TributoSV.Api.Controllers;
 
-public sealed record AsignarIngresoHistorico(long IngresoLineaId, long CompraLineaId, string? Unidad);
+public sealed record AsignarIngresoHistorico(long IngresoLineaId, long CompraLineaId, string? Unidad,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CapturaDistribucion[]? Distribucion = null);
 public sealed record ResolverIngresoHistorico(Guid Clave, long IngresoId, string? Accion, AsignarIngresoHistorico[]? Asignaciones,
     string? Motivo, string? Evidencia);
 
@@ -29,7 +31,8 @@ public sealed partial class InventarioController
                 fecha = x.FechaUtc, x.Estado, x.Motivo, x.Evidencia, x.TipoRespaldo, x.NumeroRespaldo,
                 activo = x.Asignaciones.Any(a => a.Activa),
                 asignaciones = x.Asignaciones.OrderBy(a => a.Id).Select(a =>
-                    new { a.IngresoLineaId, a.CompraLineaId, a.Cantidad, a.Unidad, a.Activa }).ToArray(),
+                    new { a.IngresoLineaId, a.CompraLineaId, a.Cantidad, a.Unidad, a.Activa,
+                        serie = db.LineasIngresoInventario.Where(l => l.Id == a.IngresoLineaId).Select(l => l.Serie).FirstOrDefault() }).ToArray(),
             }).ToListAsync(ct);
         var ids = pendientes.Select(x => x.IngresoId).ToArray();
         var ingresos = await db.IngresosInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && ids.Contains(x.Id))
@@ -52,7 +55,22 @@ public sealed partial class InventarioController
         var recepciones = await db.IngresosInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.CompraId == compraId &&
             x.Lineas.Any(l => l.CompraLineaId != null)).OrderByDescending(x => x.ConfirmadoEnUtc)
             .Select(x => new { ingresoId = x.Id, x.FechaRecepcion, x.ConfirmadoEnUtc }).ToArrayAsync(ct);
-        return Ok(new { candidatos, historial, recepciones });
+        var asignaciones = (await Abastecimiento.Consultar(db, empresa, [compraId], null, ct)).ToLookup(x => x.CompraLineaId);
+        var recibidas = await RecepcionCompra.RecibidasAsync(db, empresa, [compraId], ct);
+        var historialIds = historial.Select(x => x.Id).ToArray();
+        var distribuciones = await Abastecimiento.ConReferencias(db, db.Set<DistribucionBajoPedido>().AsNoTracking()
+            .Where(x => x.EmpresaId == empresa && x.ConciliacionId != null && historialIds.Contains(x.ConciliacionId.Value))).ToArrayAsync(ct);
+        var porFisica = distribuciones.ToLookup(x => (x.ConciliacionId, x.IngresoLineaId));
+        return Ok(new { candidatos, recepciones,
+            lineas = compra.Lineas.Where(x => x.Destino == LineaCompra.Inventario)
+                .Select(x => new { x.Id, asignaciones = asignaciones[x.Id],
+                    general = Abastecimiento.General(x, recibidas.GetValueOrDefault(x.Id), asignaciones[x.Id]) }),
+            historial = historial.Select(x => new { x.Id, x.IngresoId, x.actorId, x.actor, x.fecha, x.Estado, x.Motivo,
+                x.Evidencia, x.TipoRespaldo, x.NumeroRespaldo, x.activo,
+                asignaciones = x.asignaciones.Select(a => new { a.IngresoLineaId, a.CompraLineaId, a.Cantidad, a.Unidad, a.Activa,
+                    distribucion = Abastecimiento.Detalle(a.IngresoLineaId, a.Cantidad, a.serie, porFisica[((long?)x.Id, a.IngresoLineaId)]) }),
+                distribucion = x.asignaciones.SelectMany(a =>
+                    Abastecimiento.Detalle(a.IngresoLineaId, a.Cantidad, a.serie, porFisica[((long?)x.Id, a.IngresoLineaId)])) }) });
     }
 
     [HttpPost("compras/{compraId:long}/conciliaciones")]
@@ -129,16 +147,27 @@ public sealed partial class InventarioController
         if (elegibles.Count == 0) throw Error("compra", "Esta compra no tiene líneas clasificadas para inventario.");
         var nuevas = accion == "descartar" || (accion == "corregir" && asignaciones.Length == 0) ? []
             : ValidarAsignaciones(ingreso, asignaciones, elegibles, evidencia);
+        if (asignaciones.Any(x => x.Distribucion is { Length: > 0 }) && evidencia is null)
+            throw Error("evidencia", "Indica el respaldo que permite atribuir la recepción al presupuesto.");
         var anterioresPorLinea = activas.GroupBy(x => x.CompraLineaId).ToDictionary(x => x.Key, x => x.Sum(y => y.Cantidad));
         var nuevasPorLinea = nuevas.GroupBy(x => x.CompraLineaId).ToDictionary(x => x.Key, x => x.Sum(y => y.Cantidad));
         if (accion == "corregir")
         {
+            var conciliacionesActivas = activas.Select(x => x.ConciliacionId).Distinct().ToArray();
+            var conAtribucion = await db.Set<DistribucionBajoPedido>().AnyAsync(x => x.EmpresaId == empresa &&
+                x.ConciliacionId != null && conciliacionesActivas.Contains(x.ConciliacionId.Value), ct);
+            if (conAtribucion && nuevas.Count == 0)
+                throw new ConflictException("La recepción ya está atribuida. Indica la distribución corregida para conservar el vínculo.",
+                    "CONCILIACION_BAJO_PEDIDO");
             var afectadas = anterioresPorLinea.Keys.Union(nuevasPorLinea.Keys)
-                .Where(id => anterioresPorLinea.GetValueOrDefault(id) != nuevasPorLinea.GetValueOrDefault(id)).ToArray();
+                .Where(id => conAtribucion || anterioresPorLinea.GetValueOrDefault(id) != nuevasPorLinea.GetValueOrDefault(id)).ToArray();
             var inicio = await eventos.Where(x => x.CompraId == compraId && x.IngresoId == ingreso.Id && x.Estado == "conciliada")
                 .MaxAsync(x => x.FechaUtc, ct);
             if (await db.LineasIngresoInventario.AnyAsync(x => x.EmpresaId == empresa && x.Ingreso.CompraId == compraId &&
-                x.CompraLineaId != null && afectadas.Contains(x.CompraLineaId.Value) && x.Ingreso.ConfirmadoEnUtc >= inicio, ct))
+                x.CompraLineaId != null && afectadas.Contains(x.CompraLineaId.Value) && x.Ingreso.ConfirmadoEnUtc >= inicio, ct) ||
+                await db.Set<AsignacionConciliacion>().AnyAsync(x => x.Activa && afectadas.Contains(x.CompraLineaId) &&
+                    x.Conciliacion.EmpresaId == empresa && x.Conciliacion.CompraId == compraId &&
+                    x.Conciliacion.IngresoId != ingreso.Id && x.Conciliacion.FechaUtc >= inicio, ct))
                 throw new ConflictException("Hay recepciones posteriores que dependen de esta conciliación. Revisa esas recepciones antes de corregir el vínculo.",
                     "CONCILIACION_RECEPCIONES_POSTERIORES");
         }
@@ -162,6 +191,25 @@ public sealed partial class InventarioController
             NumeroRespaldo = ingreso.CompraId.HasValue ? compra.NumeroControl : ingreso.NumeroDocumentoRespaldo,
             Motivo = motivo, Evidencia = evidencia, Asignaciones = nuevas,
         };
+        if (nuevas.Count > 0)
+        {
+            var destinos = await Abastecimiento.Consultar(db, empresa, [compraId], null, ct);
+            var distribuir = new Abastecimiento.Recepcion(db, empresa, destinos);
+            var fisicas = ingreso.Lineas.ToDictionary(x => x.Id);
+            var capturas = asignaciones.ToDictionary(x => x.IngresoLineaId);
+            var recibidas = await RecepcionCompra.RecibidasAsync(db, empresa, [compraId], ct);
+            var idsCompra = elegibles.Keys.ToArray();
+            var atribuidas = await Abastecimiento.Distribuciones(db, empresa).Where(x => idsCompra.Contains(x.CompraLineaId))
+                .GroupBy(x => x.CompraLineaId).ToDictionaryAsync(x => x.Key, x => x.Sum(y => y.Cantidad), ct);
+            foreach (var nueva in nuevas)
+            {
+                var fisica = fisicas[nueva.IngresoLineaId];
+                fisica.Unidad = nueva.Unidad;
+                distribuir.Distribuir(elegibles[nueva.CompraLineaId],
+                    recibidas.GetValueOrDefault(nueva.CompraLineaId) - atribuidas.GetValueOrDefault(nueva.CompraLineaId),
+                    [fisica], capturas[nueva.IngresoLineaId].Distribucion, evento);
+            }
+        }
         db.Add(evento);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
