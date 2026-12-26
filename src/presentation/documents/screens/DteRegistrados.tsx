@@ -3,6 +3,7 @@ import {
   assignPaymentTerms,
   listDocuments,
   getDocumentJson,
+  getDocumentFiscalDetail,
   deleteDocument,
   updateDueDate,
   type DocumentFilters,
@@ -51,6 +52,9 @@ import { Plegable } from '../../ui/Plegable'
 import { FiltroEstados } from '../../ui/FiltroEstados'
 import { ResumenSaldos } from '../../ui/ResumenSaldos'
 import { Skeleton } from '@/presentation/shadcn/ui/skeleton'
+import { DatosFiscalesDialog, type DatosFiscalesCaptura } from '../components/DatosFiscalesDialog'
+import { completarDatosFiscales } from '../../../infrastructure/http/facturacion'
+import { useClaveOperacion } from '../../receivables/finanzasUi'
 
 const PdfPreview = lazy(() =>
   import('../components/PdfPreview').then((module) => ({ default: module.PdfPreview })),
@@ -95,14 +99,14 @@ interface TermsAlert {
 
 const toTermsTarget = (item: DocumentListItem): TermsTarget => ({
   id: item.id,
-  numeroControl: item.numeroControl,
+  numeroControl: item.numeroControl ?? `Venta ${item.id}`,
   fechaEmision: item.fechaEmision,
   condicionPago: item.condicionPago ?? null,
   fechaVencimiento: item.fechaVencimiento ?? null,
   diasCredito: item.diasCredito ?? null,
 })
 
-export function DteRegistrados() {
+export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: boolean }) {
   const [initialRange] = useState(() => getMonthRange())
 
   const [items, setItems] = useState<DocumentListItem[]>([])
@@ -116,6 +120,10 @@ export function DteRegistrados() {
   const [errorCliente, setErrorCliente] = useState('')
   const [revisionClientes, setRevisionClientes] = useState(0)
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
+  const [pendienteFiscal, setPendienteFiscal] = useState<DocumentListItem | null>(null)
+  const [fiscalAbierto, setFiscalAbierto] = useState(false), [fiscalOcupado, setFiscalOcupado] = useState(false), [fiscalError, setFiscalError] = useState('')
+  const [fiscalMensaje, setFiscalMensaje] = useState('')
+  const claveFiscal = useClaveOperacion()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [consultaSaldo, setConsultaSaldo] = useState<DteCardData | null>(null)
   const [verListaMovil, setVerListaMovil] = useState(true)
@@ -254,11 +262,14 @@ export function DteRegistrados() {
     setSelectedId(item.id)
     setEsqueletoPara(null)
     setError(null)
+    if (item.estado === 'PendienteFiscal') { setEntry(null); setSelectedTarget(toTermsTarget(item)); setPendienteFiscal(item); return }
+    setPendienteFiscal(null)
     // El detalle anterior permanece hasta que llegue el nuevo: vaciarlo devolvía la vista a la lista general.
     try {
-      const json = await getDocumentJson(item.id, apertura.signal)
+      const [json, detalleFiscal] = await Promise.all([getDocumentJson(item.id, apertura.signal), getDocumentFiscalDetail(item.id, apertura.signal)])
       if (apertura.signal.aborted) return
       const doc = validarEstructuraDte(json)
+      if (detalleFiscal.selloRecibido) doc.selloRecibido = detalleFiscal.selloRecibido
       setSelectedTarget(toTermsTarget(item))
       setEntry({
         id: String(item.id),
@@ -446,7 +457,8 @@ export function DteRegistrados() {
     id: item.id,
     tipoDte: item.tipoDte,
       version: item.version,
-    identificador: item.numeroControl,
+    identificador: item.numeroControl ?? `Venta ${item.id}`,
+    pendienteFiscal: item.estado === 'PendienteFiscal',
     cliente: item.receptorNombre,
     importe: item.totalPagar,
     saldo: item.saldoPendiente,
@@ -482,6 +494,7 @@ export function DteRegistrados() {
     aperturaActual.current?.abort()
     setSelectedId(null)
     setSelectedTarget(null)
+    setPendienteFiscal(null)
     setEntry(null)
     setViewerOpen(false)
     setVerListaMovil(true)
@@ -771,7 +784,8 @@ export function DteRegistrados() {
               onRetry={actualizar}
             />
           </Card>
-          {!entry ? (
+          {fiscalMensaje && <p role="status" className="mt-3 text-sm text-success">{fiscalMensaje}</p>}
+          {!entry && !pendienteFiscal ? (
             <Card className="mt-4 flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-soft text-navy">
                 <FileIcon className="h-4.5 w-4.5" />
@@ -786,6 +800,15 @@ export function DteRegistrados() {
           ) : null}
         </div>
 
+        {pendienteFiscal && <div className={`min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
+          <Button size="sm" variant="secondary" onClick={cerrarDetalle}>Volver a resultados</Button>
+          <Card className="space-y-3 p-4"><h2 className="font-semibold">{pendienteFiscal.receptorNombre} · Venta {pendienteFiscal.id}</h2>
+            <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning" role="status">Datos fiscales pendientes. Completa los datos para descargar o imprimir el DTE.</p>
+            {carteraEmpresa && <Button onClick={() => { setFiscalError(''); setFiscalAbierto(true) }}>Completar datos fiscales</Button>}
+          </Card>
+          <CuentasPorCobrarPanel key={pendienteFiscal.id} id={pendienteFiscal.id} tipo={pendienteFiscal.tipoDte} cliente={pendienteFiscal.receptorNombre}
+            condicion={pendienteFiscal.condicionPago ?? null} vencimiento={pendienteFiscal.fechaVencimiento ?? null} onCambio={actualizar} />
+        </div>}
         {entry ? (
           <div className={`min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
             <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
@@ -840,6 +863,14 @@ export function DteRegistrados() {
           </div>
         ) : null}
       </div>
+
+      {fiscalAbierto && pendienteFiscal && <DatosFiscalesDialog ocupado={fiscalOcupado} error={fiscalError} cerrar={() => setFiscalAbierto(false)} confirmar={async (datos: DatosFiscalesCaptura) => {
+        const captura = { revisionFiscal: 0, datosFiscales: { codigoGeneracion: datos.codigoGeneracion, numeroControl: datos.numeroControl, selloRecibido: datos.selloRecepcion } }
+        setFiscalOcupado(true); setFiscalError('')
+        try { await completarDatosFiscales(pendienteFiscal.id, { ...captura, clave: claveFiscal({ id: pendienteFiscal.id, ...captura }) }); setFiscalAbierto(false); setPendienteFiscal(null); setSelectedId(null); setVerListaMovil(true); setFiscalMensaje('Datos fiscales registrados.'); actualizar() }
+        catch (e) { setFiscalError(e instanceof Error ? e.message : 'No pudimos confirmar los datos. Vuelve a intentar con la misma captura.') }
+        finally { setFiscalOcupado(false) }
+      }} />}
 
       {edicionCliente ? <ClienteDialog key={edicionCliente.id} venta={edicionCliente.venta} documentoId={edicionCliente.id}
         cerrar={() => setEdicionCliente(null)} guardado={() => {

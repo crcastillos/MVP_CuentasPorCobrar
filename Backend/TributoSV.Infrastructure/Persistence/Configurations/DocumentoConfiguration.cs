@@ -9,13 +9,18 @@ public class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
 {
     public void Configure(EntityTypeBuilder<Documento> b)
     {
-        b.ToTable("documentos");
+        b.ToTable("documentos", t => t.HasCheckConstraint("ck_documento_datos_fiscales", """
+            (estado = 'PendienteFiscal' AND empresa_id IS NOT NULL AND numero_control IS NULL
+                AND codigo_generacion IS NULL AND json_original IS NULL AND hash_sha256 IS NULL AND sello_recibido IS NULL)
+            OR (estado <> 'PendienteFiscal' AND numero_control IS NOT NULL AND codigo_generacion IS NOT NULL
+                AND json_original IS NOT NULL AND hash_sha256 IS NOT NULL)
+            """));
         b.HasKey(x => x.Id);
 
         b.Property(x => x.TipoDte).HasMaxLength(2).IsRequired();
         b.Property(x => x.Ambiente).HasMaxLength(10).IsRequired();
-        b.Property(x => x.NumeroControl).HasMaxLength(50).IsRequired();
-        b.Property(x => x.CodigoGeneracion).HasMaxLength(50).IsRequired();
+        b.Property(x => x.NumeroControl).HasMaxLength(50);
+        b.Property(x => x.CodigoGeneracion).HasMaxLength(50);
         b.Property(x => x.MotivoContin).HasMaxLength(500);
         b.Property(x => x.TipoMoneda).HasMaxLength(3);
         b.Property(x => x.TotalLetras).HasMaxLength(1000).IsRequired();
@@ -23,14 +28,14 @@ public class DocumentoConfiguration : IEntityTypeConfiguration<Documento>
         b.Property(x => x.CodigoRetencionMH).HasMaxLength(50);
         b.Property(x => x.Observaciones).HasColumnType("text");
         b.Property(x => x.SelloRecibido).HasColumnType("text");
-        b.Property(x => x.HashSha256).HasMaxLength(64).IsRequired();
+        b.Property(x => x.HashSha256).HasMaxLength(64);
 
         // JSONB (texto JSON en bruto)
         b.Property(x => x.ExtensionJson).HasColumnType("jsonb");
         b.Property(x => x.ApendiceJson).HasColumnType("jsonb");
         b.Property(x => x.OtrosDocumentosJson).HasColumnType("jsonb");
         b.Property(x => x.VentaTerceroJson).HasColumnType("jsonb");
-        b.Property(x => x.JsonOriginal).HasColumnType("jsonb").IsRequired();
+        b.Property(x => x.JsonOriginal).HasColumnType("jsonb");
 
         // Enum → string
         b.Property(x => x.Estado).HasConversion<string>().HasMaxLength(20);

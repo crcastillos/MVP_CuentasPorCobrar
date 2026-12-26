@@ -28,7 +28,9 @@ public sealed partial class PresupuestosController
         if (version is null) return NotFound();
         var anticipo = await db.Set<AnticipoPresupuesto>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.EmpresaId == empresa && x.PresupuestoId == id, ct);
-        var puedeVincular = anticipo is not null && !Vencido(version.ValidoHasta) && (await UltimaAprobada(version, ct))?.Id == id;
+        var facturado = await VentasDelGrupo(version).AnyAsync(ct);
+        var puedeVincular = !facturado && anticipo is not null && !Vencido(version.ValidoHasta)
+            && (await UltimaAprobada(version, ct))?.Id == id;
         var asignaciones = await Abastecimiento.Consultar(db, empresa, null, id, ct);
         var acumuladas = asignaciones.ToLookup(x => x.PresupuestoLineaId);
         var historial = await db.Set<CambioAsignacionBajoPedido>().AsNoTracking()
@@ -55,7 +57,8 @@ public sealed partial class PresupuestosController
             }).ToArray();
         return Ok(new { presupuestoId = id, version.NumeroVersion, revisionPresupuesto = version.Revision,
             revisionAnticipo = anticipo?.Revision, puedeVincular,
-            motivo = puedeVincular ? null : anticipo is null ? "Esta versión no tiene un anticipo confirmado."
+            motivo = puedeVincular ? null : facturado ? "Este presupuesto ya se facturó. Consulta los vínculos existentes."
+                : anticipo is null ? "Esta versión no tiene un anticipo confirmado."
                 : "Puedes recibir lo que ya se vinculó a esta versión. Las asignaciones nuevas están cerradas.",
             lineas, asignaciones, historial = historial.Select(x => new { x.Id, x.AsignacionId, x.autor, x.FechaUtc, x.Motivo,
                 cantidadAnterior = Abastecimiento.Exacta(x.Anterior), cantidadNueva = Abastecimiento.Exacta(x.Nueva) }) });
@@ -96,6 +99,9 @@ public sealed partial class PresupuestosController
             return Ok(new { previa.Asignacion.AdquisicionId, previa.AsignacionId });
         }
 
+        if (await VentasDelGrupo(version).AnyAsync(ct))
+            throw new ConflictException("Este presupuesto ya se facturó. Consulta los vínculos existentes.", "VENTA_EXISTENTE");
+
         var compras = db.Compras.AsNoTracking().Where(x => x.EmpresaId == empresa && x.Ambiente != "00" &&
             x.Lineas.Any(l => l.Id == datos.CompraLineaId));
         var compra = await compras.SingleOrDefaultAsync(ct);
@@ -119,6 +125,9 @@ public sealed partial class PresupuestosController
             throw Error("presupuestoLineaId", "El producto no admite recepción de inventario.");
         if (producto.TipoControlInventario == "SERIE" && decimal.Truncate(datos.Cantidad) != datos.Cantidad)
             throw Error("cantidad", "Escribe un número entero de unidades para este producto.");
+        if (linea.UnidadCodigo is null || producto?.UnidadCodigo != linea.UnidadCodigo || unidad != linea.UnidadCodigo)
+            throw Error("unidadVerificada", "La unidad debe coincidir con la del presupuesto y la ficha del producto.");
+
         var unidadNormal = RecepcionCompra.Normalizar(unidad);
         if (documentada.Unidad is null ? string.IsNullOrEmpty(evidencia) :
             RecepcionCompra.Normalizar(documentada.Unidad) != unidadNormal)

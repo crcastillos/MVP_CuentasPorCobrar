@@ -119,7 +119,7 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
   const [lineas, setLineas] = useState<BorradorLinea[]>(() => datos?.lineas.map(x => ({
     clave: crypto.randomUUID(), informativa: x.productoId === null, cantidad: x.cantidad ?? '', precio: x.precioUnitario ?? '',
     comentario: x.comentario, producto: x.productoId === null ? undefined : {
-      id: x.productoId, codigo: x.codigo ?? '', nombre: x.nombre ?? '', tipoItemCodigo: x.tipoItemCodigo ?? '', saldo: x.saldo,
+      id: x.productoId, codigo: x.codigo ?? '', nombre: x.nombre ?? '', tipoItemCodigo: x.tipoItemCodigo ?? '', saldo: x.saldo, unidadCodigo: x.unidadCodigo ?? null, unidadNombre: x.unidadNombre ?? null,
     },
   })) ?? [nuevaLinea()])
   const [comentarios, setComentarios] = useState(datos?.comentarios ?? [])
@@ -438,6 +438,7 @@ function EditorLinea({ linea, numero, ocupado, solicitado, errores, limpiarError
                   errorId={idError(productoId, errorProducto)} className="min-w-0 flex-1" />
                 <ChipTipoItem codigo={producto?.tipoItemCodigo} />
               </div>
+              {producto && <p className="text-xs text-slate">Unidad: {producto.unidadCodigo ? `(${producto.unidadCodigo}) ${producto.unidadNombre ?? ''}` : 'Sin verificar'}</p>}
             </Field>
             <Field label="Cantidad" htmlFor={cantidadId} required error={errores[cantidadId]}
               errorId={`${cantidadId}-error`} className="md:col-span-2">

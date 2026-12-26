@@ -61,16 +61,38 @@ public class DocumentService : IDocumentService
         }
 
         var codigoGeneracion = identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty;
+        var documento = DteNormalizer.Normalizar(request.Documento, usuarioId, rawJson, hash);
 
         var duplicado = await _db.Documentos
             .AnyAsync(d => d.EmpresaId == _db.EmpresaCarteraId &&
                 (d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash), cancellationToken);
+        if (_db.EmpresaCarteraId is { } empresa)
+        {
+            // Antes de que se conozca el código fiscal, una coincidencia posible se revisa sobre la venta existente.
+            var receptor = documento.Receptor.Nit ?? documento.Receptor.NumDocumento;
+            var emisor = documento.Emisor.Nit;
+            var control = documento.NumeroControl?.ToUpperInvariant();
+            var codigo = codigoGeneracion.ToUpperInvariant();
+            var anio = documento.FechaEmision.Year;
+            if (await _db.Documentos.AnyAsync(d => d.EmpresaId == empresa && d.VentaPresupuesto != null &&
+                (d.CodigoGeneracion!.ToUpper() == codigo ||
+                 (d.Ambiente == documento.Ambiente && d.FechaEmision.Year == anio && d.NumeroControl!.ToUpper() == control)),
+                cancellationToken))
+                throw new DuplicateDteException("Estos datos fiscales ya están registrados en una venta. Consulta su detalle.");
+            if (await _db.Documentos.AnyAsync(d => d.EmpresaId == empresa
+                && d.Estado == EstadoDocumento.PendienteFiscal && d.TipoDte == tipoDte
+                && d.Ambiente == documento.Ambiente && d.TotalPagar == documento.TotalPagar
+                && d.Emisor.Nit == emisor
+                && (receptor == null ? d.FechaEmision == documento.FechaEmision :
+                    d.Receptor.Nit == receptor || d.Receptor.NumDocumento == receptor), cancellationToken))
+                throw new ConflictException("Puede corresponder a una venta pendiente. Revisa Facturación antes de importar.",
+                    "POSIBLE_VENTA_PENDIENTE");
+        }
         if (duplicado)
         {
             throw new DuplicateDteException("Ya existe un documento con el mismo código de generación o contenido.");
         }
 
-        var documento = DteNormalizer.Normalizar(request.Documento, usuarioId, rawJson, hash);
         documento.EmpresaId = _db.EmpresaCarteraId;
         documento.CondicionPago = CrearCondicionPago(
             condicion,
@@ -104,8 +126,8 @@ public class DocumentService : IDocumentService
         if (q.Version.HasValue) query = query.Where(d => d.Version == q.Version.Value);
         if (q.FechaDesde.HasValue) query = query.Where(d => d.FechaEmision >= q.FechaDesde.Value);
         if (q.FechaHasta.HasValue) query = query.Where(d => d.FechaEmision <= q.FechaHasta.Value);
-        if (!string.IsNullOrWhiteSpace(q.NumeroControl)) query = query.Where(d => d.NumeroControl.Contains(q.NumeroControl));
-        if (!string.IsNullOrWhiteSpace(q.CodigoGeneracion)) query = query.Where(d => d.CodigoGeneracion.Contains(q.CodigoGeneracion));
+        if (!string.IsNullOrWhiteSpace(q.NumeroControl)) query = query.Where(d => d.NumeroControl != null && d.NumeroControl.Contains(q.NumeroControl));
+        if (!string.IsNullOrWhiteSpace(q.CodigoGeneracion)) query = query.Where(d => d.CodigoGeneracion != null && d.CodigoGeneracion.Contains(q.CodigoGeneracion));
         if (!string.IsNullOrWhiteSpace(q.Cliente))
         {
             var cliente = q.Cliente.Trim().ToLower();
@@ -237,8 +259,8 @@ public class DocumentService : IDocumentService
 
         return await _db.DocumentosDeCartera(usuarioId)
             .AsNoTracking()
-            .Where(documento => codigos.Contains(documento.CodigoGeneracion))
-            .Select(documento => documento.CodigoGeneracion)
+            .Where(documento => documento.CodigoGeneracion != null && codigos.Contains(documento.CodigoGeneracion))
+            .Select(documento => documento.CodigoGeneracion!)
             .ToListAsync(cancellationToken);
     }
 
@@ -248,6 +270,7 @@ public class DocumentService : IDocumentService
             .Include(x => x.Emisor)
             .Include(x => x.Receptor)
             .Include(x => x.Items)
+            .Include(x => x.VentaPresupuesto)
             .Include(x => x.CondicionPago)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
@@ -260,12 +283,14 @@ public class DocumentService : IDocumentService
     {
         var json = await _db.DocumentosDeCartera(usuarioId).AsNoTracking()
             .Where(d => d.Id == id)
-            .Select(d => d.JsonOriginal)
+            .Select(d => new { d.JsonOriginal, d.Estado })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (json is null) throw new NotFoundException("Documento no encontrado.");
+        if (json.Estado == EstadoDocumento.PendienteFiscal)
+            throw new ConflictException("Completa los datos fiscales para descargar o imprimir.", "DATOS_FISCALES_PENDIENTES");
 
-        return json;
+        return json.JsonOriginal!;
     }
 
     public async Task<CondicionPagoDto> AsignarCondicionPagoAsync(
@@ -350,6 +375,8 @@ public class DocumentService : IDocumentService
 
         if (documento is null) throw new NotFoundException("Documento no encontrado.");
 
+        if (await _db.Documentos.AnyAsync(d => d.Id == id && d.VentaPresupuesto != null, cancellationToken))
+            throw new ConflictException("La venta tiene un registro de facturación que debe conservarse.", "VENTA_FACTURADA");
         if (await _db.AuditoriasFinancieras.AnyAsync(x => x.DocumentoId == id || x.NotaId == id, cancellationToken))
             throw new ConflictException("El DTE tiene historial financiero y debe conservarse.", "HISTORIAL_FINANCIERO");
         _db.Documentos.Remove(documento);
@@ -549,6 +576,10 @@ public class DocumentService : IDocumentService
             condicion?.FechaVencimiento,
             condicion?.FechaVencimiento is { } vencimiento
                 ? CondicionPagoCalculator.CalcularDias(d.FechaEmision, vencimiento)
-                : null);
+                : null,
+            d.SelloRecibido,
+            d.VentaPresupuesto is null ? null : d.Estado == EstadoDocumento.PendienteFiscal ? "pendiente" : "registrado",
+            d.VentaPresupuesto is null ? null : d.Estado == EstadoDocumento.PendienteFiscal ? 0 : 1,
+            d.Observaciones);
     }
 }

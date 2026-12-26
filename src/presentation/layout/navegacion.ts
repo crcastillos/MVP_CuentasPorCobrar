@@ -4,14 +4,15 @@ import {
 } from 'lucide-react'
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 
-export type Vista = 'inicio' | 'ventas' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
-  | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
+export type Vista = 'inicio' | 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
+  | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones'
 export type PestanaCobros = 'leer' | 'registrados' | 'reportes'
-export type VistaModulo = 'ventas' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
+export type VistaModulo = 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
 
 /** Un icono por significado en toda la aplicación (lucide, trazo de 2 px). */
 export const iconos = {
   ventas: Receipt,
+  facturacion: FileText,
   clientes: Users,
   presupuestos: FileText,
   cobros: HandCoins,
@@ -24,6 +25,7 @@ export const iconos = {
   productos: Package,
   bodegas: Rows3,
   ingresos: PackagePlus,
+  despachos: Truck,
   inventario: Boxes,
   salidaInterna: PackageMinus,
   kardex: ClipboardList,
@@ -36,6 +38,7 @@ export const iconos = {
 
 export const titulosVista: Record<Exclude<Vista, 'inicio'>, string> = {
   ventas: 'Ventas',
+  facturacion: 'Facturación',
   clientes: 'Clientes',
   presupuestos: 'Presupuestos',
   cobros: 'Cuentas por cobrar',
@@ -47,6 +50,8 @@ export const titulosVista: Record<Exclude<Vista, 'inicio'>, string> = {
   productos: 'Productos',
   bodegas: 'Bodegas y estantes',
   ingresos: 'Ingresos',
+  despachos: 'Despachos',
+  devoluciones: 'Devoluciones',
   inventario: 'Existencias',
   salidaInterna: 'Salida por uso interno',
   kardex: 'Kardex',
@@ -71,6 +76,8 @@ export const grupoPadre: Partial<Record<Vista, VistaModulo>> = {
   bodegas: 'bodega',
   inventario: 'bodega',
   ingresos: 'bodega',
+  despachos: 'bodega',
+  devoluciones: 'bodega',
   kardex: 'bodega',
   salidaInterna: 'bodega',
 }
@@ -99,7 +106,8 @@ export function puedeVerModulo(id: VistaModulo, acceso: AccesoCuenta): boolean {
     case 'configuraciones': return acceso.configuraciones
     case 'compras':
     case 'bodega': return Boolean(acceso.empresa)
-    case 'presupuestos': return Boolean(acceso.empresa && acceso.carteraEmpresa)
+    case 'presupuestos':
+    case 'facturacion': return Boolean(acceso.empresa && acceso.carteraEmpresa)
     default: return acceso.legado || acceso.carteraEmpresa
   }
 }
@@ -121,6 +129,9 @@ export function seccionesNavegacion(acceso: AccesoCuenta): SeccionNavegacion[] {
       hijos: [hijo('clientes'), ...(puedeVerModulo('presupuestos', acceso) ? [hijo('presupuestos')] : [])],
     })
   }
+  if (puedeVerModulo('facturacion', acceso)) {
+    operacion.push({ id: 'facturacion', titulo: titulosVista.facturacion, Icono: iconos.facturacion, modulo: 'facturacion', destino: { vista: 'facturacion' } })
+  }
   if (puedeVerModulo('cobros', acceso)) {
     operacion.push({
       id: 'cobros', titulo: titulosVista.cobros, Icono: iconos.cobros, modulo: 'cobros', destino: { vista: 'cobros', pestana: 'registrados' },
@@ -138,7 +149,7 @@ export function seccionesNavegacion(acceso: AccesoCuenta): SeccionNavegacion[] {
   if (puedeVerModulo('bodega', acceso)) {
     operacion.push({
       id: 'bodega', titulo: titulosVista.bodega, Icono: iconos.bodega, modulo: 'bodega', destino: { vista: 'bodega' },
-      hijos: [hijo('productos'), hijo('bodegas'), hijo('ingresos'), hijo('inventario'), hijo('salidaInterna'), hijo('kardex')],
+      hijos: [hijo('productos'), hijo('bodegas'), hijo('ingresos'), hijo('inventario'), hijo('despachos'), hijo('devoluciones'), hijo('salidaInterna'), hijo('kardex')],
     })
   }
   const administracion: ItemNavegacion[] = []

@@ -12,7 +12,7 @@ public sealed class CuentaPorPagarConfiguration : IEntityTypeConfiguration<Cuent
     {
         b.ToTable("cuentas_por_pagar", t =>
         {
-            t.HasCheckConstraint("ck_cxp_estado", "estado IN ('pago_por_comprobar','pendiente_confirmado','sin_importe','excluida_pruebas')");
+            t.HasCheckConstraint("ck_cxp_estado", "estado IN ('pago_por_comprobar','pendiente_confirmado','por_conciliar','sin_importe','excluida_pruebas')");
             t.HasCheckConstraint("ck_cxp_revision", "revision >= 0");
         });
         b.HasKey(x => new { x.EmpresaId, x.CompraId });

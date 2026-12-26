@@ -111,7 +111,7 @@ function ReporteVentaModal({ cerrar, abrirGeneral, pagina = false }: { cerrar: (
       {seleccion ? (
         <div className="space-y-3">
           <Button size="sm" variant="secondary" onClick={() => setSeleccion(null)}>Elegir otra venta</Button>
-          <VistaReporte key={seleccion.id} id={seleccion.id} />
+          <VistaReporte key={seleccion.id} id={seleccion.id} pendienteFiscal={seleccion.estado === 'PendienteFiscal'} />
         </div>
       ) : <SelectorVenta filtros={filtros} aplicar={setFiltros} elegir={setSeleccion} />}
     </MarcoReporte>
@@ -201,9 +201,10 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
           const moneda = venta.moneda ?? 'USD'
           const estado = estadoCobro({ saldo: venta.saldoPendiente, condicionPago: venta.condicionPago, fechaVencimiento: venta.fechaVencimiento })
           return {
-            id: venta.id, codigo: venta.numeroControl, titulo: venta.receptorNombre,
+            id: venta.id, codigo: venta.numeroControl ?? `Venta ${venta.id}`, titulo: venta.receptorNombre,
             datos: <>
               <p className="mb-1 text-xs text-muted-foreground">Emitido el {formatIsoDateShort(venta.fechaEmision)}</p>
+              {venta.estado === 'PendienteFiscal' && <p className="text-sm text-warning">Datos fiscales pendientes</p>}
               <Importes filas={[
                 { etiqueta: 'Total del documento', valor: monto(venta.totalPagar, moneda) },
                 ...(venta.saldoPendiente != null ? [{ etiqueta: 'Saldo', valor: monto(venta.saldoPendiente, moneda), fuerte: true }] : []),
@@ -219,7 +220,7 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
   )
 }
 
-function VistaReporte({ id }: { id: number }) {
+function VistaReporte({ id, pendienteFiscal }: { id: number; pendienteFiscal: boolean }) {
   const leer = useCallback((signal: AbortSignal) => obtenerReporteVenta(id, signal), [id])
   const consulta = useLecturaFinanciera(leer)
   const [descarga, setDescarga] = useState<'pdf' | 'xlsx' | null>(null)
@@ -233,7 +234,7 @@ function VistaReporte({ id }: { id: number }) {
   const paso = pasoCobro({ saldo: r.saldo, condicionPago: r.condicionPago, fechaVencimiento: r.fechaVencimiento, vencido: r.vencido })
 
   async function descargar(formato: 'pdf' | 'xlsx') {
-    if (!reporte || descarga) return
+    if (!reporte || descarga || pendienteFiscal) return
     setDescarga(formato)
     setError(undefined)
     try {
@@ -255,11 +256,12 @@ function VistaReporte({ id }: { id: number }) {
       <FichaResumen tono={paso.tono} titulo={reporte.cliente} etiquetaCifra="Saldo a la fecha" cifra={monto(r.saldo, moneda)}
         insignias={<>
           <InsigniaCobro tono={paso.tono} texto={reporte.estado} />
-          <span className="break-all text-xs text-slate">{reporte.numeroControl}</span>
+          <span className="break-all text-xs text-slate">{reporte.numeroControl ?? `Venta ${id}`}</span>
+          {pendienteFiscal && <span className="rounded bg-warning-soft px-2 py-1 text-xs text-warning">Datos fiscales pendientes</span>}
         </>}
         etiquetaAcciones="Descargas del resumen"
         acciones={<div className="col-span-2">
-          <Exportar descarga={descarga} excel={() => void descargar('xlsx')} pdf={() => void descargar('pdf')} />
+          {pendienteFiscal ? <p className="text-sm text-slate">Completa los datos fiscales para descargar el documento.</p> : <Exportar descarga={descarga} excel={() => void descargar('xlsx')} pdf={() => void descargar('pdf')} />}
         </div>}>
         <p className="font-semibold">{paso.texto}</p>
       </FichaResumen>

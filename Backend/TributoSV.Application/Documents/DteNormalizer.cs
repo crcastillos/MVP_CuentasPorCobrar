@@ -8,7 +8,7 @@ namespace TributoSV.Application.Documents;
 /// <summary>Convierte el JSON de un DTE en el grafo de entidades del modelo (núcleo normalizado + JSONB).</summary>
 public static class DteNormalizer
 {
-    public static Documento Normalizar(JsonElement root, string usuarioId, string jsonOriginal, string hashSha256)
+    public static Documento Normalizar(JsonElement root, string usuarioId, string? jsonOriginal, string? hashSha256)
     {
         var id = root.GetProperty("identificacion");
         var emisor = root.GetProperty("emisor");
@@ -21,8 +21,8 @@ public static class DteNormalizer
             TipoDte = StrReq(id, "tipoDte"),
             Version = Int(id, "version") ?? 0,
             Ambiente = StrReq(id, "ambiente"),
-            NumeroControl = StrReq(id, "numeroControl"),
-            CodigoGeneracion = StrReq(id, "codigoGeneracion"),
+            NumeroControl = Str(id, "numeroControl"),
+            CodigoGeneracion = Str(id, "codigoGeneracion"),
             TipoModelo = Int(id, "tipoModelo"),
             TipoOperacion = Int(id, "tipoOperacion"),
             TipoContingencia = Int(id, "tipoContingencia"),
@@ -196,7 +196,7 @@ public static class DteNormalizer
             CodTributo = Str(item, "codTributo"),
             Descripcion = StrReq(item, "descripcion"),
             Cantidad = Dec(item, "cantidad") ?? 0,
-            UniMedida = Str(item, "uniMedida"),
+            UniMedida = Int(item, "uniMedida")?.ToString(CultureInfo.InvariantCulture) ?? Str(item, "uniMedida"),
             PrecioUni = Dec(item, "precioUni") ?? 0,
             MontoDescu = Dec(item, "montoDescu") ?? 0,
             VentaNoSuj = Dec(item, "ventaNoSuj") ?? 0,

@@ -7,8 +7,8 @@ public sealed record DocumentoResumenDto(
     string TipoDte,
     int Version,
     string Ambiente,
-    string NumeroControl,
-    string CodigoGeneracion,
+    string? NumeroControl,
+    string? CodigoGeneracion,
     DateOnly FechaEmision,
     string? EmisorNombre,
     string? EmisorNit,
@@ -42,8 +42,8 @@ public sealed record DocumentoDetalleDto(
     string TipoDte,
     int Version,
     string Ambiente,
-    string NumeroControl,
-    string CodigoGeneracion,
+    string? NumeroControl,
+    string? CodigoGeneracion,
     DateOnly FechaEmision,
     TimeOnly? HoraEmision,
     string EmisorNombre,
@@ -58,7 +58,11 @@ public sealed record DocumentoDetalleDto(
     IReadOnlyList<DocumentoItemDto> Items,
     string? CondicionPago = null,
     DateOnly? FechaVencimiento = null,
-    int? DiasCredito = null);
+    int? DiasCredito = null,
+    string? SelloRecibido = null,
+    string? EstadoFiscal = null,
+    int? RevisionFiscal = null,
+    string? Observaciones = null);
 
 public sealed record DocumentQuery(
     string? TipoDte,

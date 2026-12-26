@@ -8,5 +8,8 @@ public sealed class Producto
     public required string Nombre { get; set; }
     public required string TipoItemCodigo { get; set; }
     public TipoItem TipoItem { get; set; } = null!;
+    public string? UnidadCodigo { get; set; }
+    public UnidadMedida? Unidad { get; set; }
+    public bool UnidadBloqueada { get; set; }
     public string? TipoControlInventario { get; set; }
 }

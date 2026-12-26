@@ -20,6 +20,9 @@ public sealed class ProductoConfiguration : IEntityTypeConfiguration<Producto>
         });
         b.Property(x => x.Nombre).HasMaxLength(250);
         b.Property(x => x.Codigo).HasMaxLength(LongitudCodigo);
+        b.Property(x => x.UnidadCodigo).HasMaxLength(20);
+        b.HasOne(x => x.Unidad).WithMany().HasForeignKey(x => x.UnidadCodigo)
+            .HasPrincipalKey(x => x.Codigo).OnDelete(DeleteBehavior.Restrict);
         b.Property(x => x.TipoItemCodigo).HasMaxLength(20);
         b.Property(x => x.TipoControlInventario).HasMaxLength(20);
         b.HasOne<Empresa>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);

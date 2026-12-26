@@ -97,7 +97,7 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         return Ok(await db.Productos.AsNoTracking().Where(x => x.EmpresaId == empresa
                 && (x.Nombre.ToLower().Contains(termino) || x.Codigo.ToLower().Contains(termino)))
             .OrderBy(x => x.Nombre).ThenBy(x => x.Id).Take(30)
-            .Select(x => new { x.Id, x.Nombre, x.Codigo }).ToListAsync(ct));
+            .Select(x => new { x.Id, x.Nombre, x.Codigo, x.UnidadCodigo, unidadNombre = x.Unidad == null ? null : x.Unidad.Nombre }).ToListAsync(ct));
     }
 
     [HttpGet("productos/{id:long}")]
@@ -107,7 +107,7 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         if (await Empresa(ct) is not { } empresa) return Forbid();
         var producto = await db.Productos.AsNoTracking().SingleOrDefaultAsync(x => x.EmpresaId == empresa && x.Id == id, ct);
         if (producto is null) return NotFound();
-        return Ok(new { producto.Id, producto.Codigo, producto.Nombre, producto.TipoItemCodigo, saldo = await Saldo(empresa, producto, ct) });
+        return Ok(new { producto.Id, producto.Codigo, producto.Nombre, producto.TipoItemCodigo, producto.UnidadCodigo, unidadNombre = await NombreUnidad(producto.UnidadCodigo, ct), saldo = await Saldo(empresa, producto, ct) });
     }
 
     [HttpGet("{id:long}")]
@@ -165,7 +165,13 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         if (cliente is null || (!cliente.Activo && p?.ClienteId != cliente.Id))
             throw Error("cliente", "Selecciona un cliente activo de tu empresa.");
         var ids = datos.Lineas.Select(x => x.ProductoId).OfType<long>().Distinct().ToArray();
-        var productos = await db.Productos.AsNoTracking().Where(x => x.EmpresaId == empresa && ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var productos = new Dictionary<long, Producto>();
+        foreach (var productoId in ids.Order())
+        {
+            var producto = await db.BloquearProductoInventarioAsync(empresa, productoId, ct);
+            if (producto is null) throw Error("lineas", "Selecciona un producto de tu empresa.");
+            productos.Add(productoId, producto);
+        }
         var anteriores = p is null ? new Dictionary<long, LineaPresupuesto>() : await db.LineasPresupuesto.AsNoTracking()
             .Where(x => x.EmpresaId == empresa && x.PresupuestoId == p.Id && x.ProductoId != null)
             .GroupBy(x => x.ProductoId!.Value).Select(x => x.OrderBy(l => l.Posicion).First()).ToDictionaryAsync(x => x.ProductoId!.Value, ct);
@@ -205,6 +211,7 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
     private async Task<object> Detalle(Presupuesto p, CancellationToken ct)
     {
         var ids = p.Lineas.Select(x => x.ProductoId).OfType<long>().Distinct().ToArray();
+        var unidades = await NombresUnidades(p.Lineas, ct);
         var saldos = new Dictionary<long, string?>();
         if (!await SoloRevision(ct))
         {
@@ -220,7 +227,8 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
             subtotal = Dinero(p.Subtotal), iva = Dinero(p.Iva), total = Dinero(p.Subtotal + p.Iva),
             lineas = p.Lineas.OrderBy(x => x.Posicion).Select(x => new
             {
-                x.ProductoId, x.Codigo, x.Nombre, x.TipoItemCodigo, x.Comentario,
+                x.ProductoId, x.Codigo, x.Nombre, x.TipoItemCodigo, x.Comentario, x.UnidadCodigo,
+                unidadNombre = unidades.GetValueOrDefault(x.UnidadCodigo ?? ""),
                 cantidad = x.Cantidad?.ToString(CultureInfo.InvariantCulture), precioUnitario = x.PrecioUnitario?.ToString(CultureInfo.InvariantCulture),
                 saldo = x.ProductoId is { } id ? saldos.GetValueOrDefault(id) : null,
                 subtotal = Dinero(x.Subtotal), iva = Dinero(x.Iva), total = Dinero(x.Subtotal + x.Iva),
@@ -250,11 +258,23 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
         linea.Codigo = previa?.Codigo ?? p.Codigo;
         linea.Nombre = previa?.Nombre ?? p.Nombre;
         linea.TipoItemCodigo = previa?.TipoItemCodigo ?? p.TipoItemCodigo;
+        linea.UnidadCodigo = previa is null ? p.UnidadCodigo : previa.UnidadCodigo;
+        if (p.UnidadCodigo is null || linea.UnidadCodigo is null)
+            throw Error(campo, "La unidad está por verificar. Revisa la ficha antes de guardar.");
         linea.Cantidad = cantidad;
         linea.PrecioUnitario = precio;
         linea.Subtotal = Redondear(cantidad * precio);
         linea.Iva = Redondear(linea.Subtotal * 0.13m);
         return linea;
+    }
+
+    private Task<string?> NombreUnidad(string? codigo, CancellationToken ct) =>
+        db.UnidadesMedida.Where(u => u.Codigo == codigo).Select(u => (string?)u.Nombre).SingleOrDefaultAsync(ct);
+
+    private Task<Dictionary<string, string>> NombresUnidades(IEnumerable<LineaPresupuesto> lineas, CancellationToken ct)
+    {
+        var codigos = lineas.Select(l => l.UnidadCodigo).OfType<string>().Distinct().ToArray();
+        return db.UnidadesMedida.Where(u => codigos.Contains(u.Codigo)).ToDictionaryAsync(u => u.Codigo, u => u.Nombre, ct);
     }
 
     private static Bloque[] ValidarComentarios(Bloque[] bloques)
@@ -271,7 +291,7 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
 
     private async Task<string?> Saldo(long empresa, Producto p, CancellationToken ct) =>
         p.TipoControlInventario is "NINGUNO" or "LOTE" or "SERIE"
-            ? (await db.ConSaldo(empresa).Where(x => x.ProductoId == p.Id).SumAsync(x => x.Cantidad - x.SalidasInternas.Sum(s => s.Cantidad), ct)).ToString(CultureInfo.InvariantCulture)
+            ? (await db.ConSaldo(empresa).Where(x => x.ProductoId == p.Id).SumAsync(x => x.Cantidad - x.SalidasInternas.Sum(s => s.Cantidad) - x.DescargosVenta.Sum(s => s.Cantidad), ct)).ToString(CultureInfo.InvariantCulture)
             : null;
     private async Task<long?> Empresa(CancellationToken ct) =>
         await acceso.ConsultarAsync(ct) is { Empresa: { } empresa, Presupuestos: true } ? empresa.Id : null;

@@ -143,6 +143,7 @@ export function presupuestoPdf(datos: DocumentoPresupuesto) {
       indice,
       codigo: tieneNombre ? linea.codigo : null,
       nombre: tieneNombre ? linea.nombre : 'Línea informativa',
+      unidad: tieneNombre ? (linea.unidadCodigo ? `(${linea.unidadCodigo}) ${linea.unidadNombre ?? ''}` : 'Sin verificar') : null,
       cantidad: linea.cantidad ?? '—',
       unitario: linea.precioUnitario ? moneda(linea.precioUnitario) : '—',
       importe: moneda(linea.importe),
@@ -202,6 +203,7 @@ export function presupuestoPdf(datos: DocumentoPresupuesto) {
                     {linea.codigo ? <><Text style={estilos.codigoLinea}>{linea.codigo}</Text><Text style={estilos.separadorLinea}> · </Text></> : null}
                     <Text style={estilos.nombreLinea}>{linea.nombre}</Text>
                   </Text>
+                  {linea.unidad && <Text style={estilos.comentario}>Unidad: {linea.unidad}</Text>}
                   {comentario && !columnasAnchas && <Text style={estilos.comentario} hyphenationCallback={partirPalabra}>{comentario}</Text>}
                 </View>
                 <Text style={[estilos.numero, anchoCantidad, estilos.numeroTexto, escalaNumero]} hyphenationCallback={noPartir}>{linea.cantidad}</Text>

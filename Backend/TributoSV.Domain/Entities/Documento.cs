@@ -11,13 +11,15 @@ public class Documento
     public string UsuarioId { get; set; } = null!;
     public long? EmpresaId { get; set; }
     public long RevisionFinanciera { get; set; }
+    public VentaPresupuesto? VentaPresupuesto { get; set; }
+
 
     // --- identificacion (aplanada) ---
     public string TipoDte { get; set; } = null!;
     public int Version { get; set; }
     public string Ambiente { get; set; } = null!;
-    public string NumeroControl { get; set; } = null!;
-    public string CodigoGeneracion { get; set; } = null!;
+    public string? NumeroControl { get; set; }
+    public string? CodigoGeneracion { get; set; }
     public int? TipoModelo { get; set; }
     public int? TipoOperacion { get; set; }
     public int? TipoContingencia { get; set; }
@@ -67,8 +69,8 @@ public class Documento
     public string? VentaTerceroJson { get; set; }
 
     // --- original e integridad ---
-    public string JsonOriginal { get; set; } = null!;
-    public string HashSha256 { get; set; } = null!;
+    public string? JsonOriginal { get; set; }
+    public string? HashSha256 { get; set; }
 
     public EstadoDocumento Estado { get; set; } = EstadoDocumento.Validado;
     public DateTime CreatedAt { get; set; }

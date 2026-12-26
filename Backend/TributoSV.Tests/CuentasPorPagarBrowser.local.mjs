@@ -25,7 +25,7 @@ export async function conEdgeComprasLocal(base, token, recorrer, dist = 'dist') 
       }
       const ruta = url.pathname === '/' ? '/index.html' : url.pathname
       if (ruta !== '/index.html' && !/^\/assets\/[\w.-]+$/.test(ruta)) return res.writeHead(404).end()
-      const tipo = ruta.endsWith('.js') ? 'text/javascript' : ruta.endsWith('.css') ? 'text/css'
+      const tipo = /\.m?js$/.test(ruta) ? 'text/javascript' : ruta.endsWith('.css') ? 'text/css'
         : ruta.endsWith('.html') ? 'text/html' : 'application/octet-stream'
       res.writeHead(200, { 'Content-Type': tipo }).end(readFileSync(dist + ruta))
     } catch { res.writeHead(500).end() }

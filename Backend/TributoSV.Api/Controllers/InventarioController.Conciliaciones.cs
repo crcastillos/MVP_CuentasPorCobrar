@@ -153,6 +153,9 @@ public sealed partial class InventarioController
         var nuevasPorLinea = nuevas.GroupBy(x => x.CompraLineaId).ToDictionary(x => x.Key, x => x.Sum(y => y.Cantidad));
         if (accion == "corregir")
         {
+            if (await db.Set<DescargoVenta>().AnyAsync(x => x.EmpresaId == empresa && x.IngresoLinea.IngresoId == ingreso.Id, ct))
+                throw new ConflictException("La recepción ya se usó en una venta. Consulta el descargo en Kardex.",
+                    "CONCILIACION_RECEPCION_FACTURADA");
             var conciliacionesActivas = activas.Select(x => x.ConciliacionId).Distinct().ToArray();
             var conAtribucion = await db.Set<DistribucionBajoPedido>().AnyAsync(x => x.EmpresaId == empresa &&
                 x.ConciliacionId != null && conciliacionesActivas.Contains(x.ConciliacionId.Value), ct);

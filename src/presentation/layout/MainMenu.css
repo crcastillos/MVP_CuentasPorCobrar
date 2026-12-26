@@ -84,6 +84,7 @@
 
 /* Color por módulo: icono, círculo, flecha y foco. Contraste AA sobre blanco y sobre su tinte. */
 [data-modulo-menu='ventas']  { --acento: #1d4ed8; --acento-fondo: #eaf0ff; }
+[data-modulo-menu='facturacion'] { --acento: #007078; --acento-fondo: #e2f4f4; }
 [data-modulo-menu='cobros']  { --acento: #047857; --acento-fondo: #e3f5ec; }
 [data-modulo-menu='compras'] { --acento: #b45309; --acento-fondo: #fdf0dc; }
 [data-modulo-menu='bodega']  { --acento: #6d28d9; --acento-fondo: #f0e9fe; }

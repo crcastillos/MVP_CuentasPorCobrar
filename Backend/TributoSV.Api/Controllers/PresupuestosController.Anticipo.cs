@@ -76,6 +76,8 @@ public sealed partial class PresupuestosController
             return Ok(await EstadoAnticipo(version, ct));
         }
         version = await versiones.SingleAsync(p => p.Id == id, ct);
+        if (await VentasDelGrupo(version).AnyAsync(ct))
+            throw new ConflictException("Este presupuesto ya se facturó. Consulta la venta en cartera.", "VENTA_EXISTENTE");
         if (await tabla.AnyAsync(a => a.EmpresaId == empresa && a.GrupoVersion == version.GrupoVersion, ct))
             throw new ConflictException("Esta oferta ya tiene un anticipo confirmado. Revisa la versión aceptada.", "ANTICIPO_YA_CONFIRMADO");
         var aprobada = await UltimaAprobada(version, ct);
@@ -213,13 +215,14 @@ public sealed partial class PresupuestosController
                 ediciones.Count == 0 ? Instantanea(anticipo) : LeerInstantanea(ediciones[0].Antes)));
         }
         var conciliacion = anticipo is not null && aprobada is not null && anticipo.PresupuestoId != aprobada.Id;
-        var puedeConfirmar = anticipo is null && aprobada?.Id == version.Id && !Vencido(version.ValidoHasta)
+        var facturado = await VentasDelGrupo(version).AnyAsync(ct);
+        var puedeConfirmar = !facturado && anticipo is null && aprobada?.Id == version.Id && !Vencido(version.ValidoHasta)
             && await db.EventosPresupuesto.AnyAsync(e => e.EmpresaId == version.EmpresaId
                 && e.PresupuestoId == version.Id && e.Accion == "aprobar", ct);
         return new
         {
             puedeConfirmar,
-            compraBajoPedidoHabilitada = !conciliacion && anticipo?.PresupuestoId == version.Id && !Vencido(version.ValidoHasta),
+            compraBajoPedidoHabilitada = !facturado && !conciliacion && anticipo?.PresupuestoId == version.Id && !Vencido(version.ValidoHasta),
             requiereConciliacion = conciliacion,
             versionAprobadaId = aprobada?.Id,
             puedeEditar = anticipo is not null && motivoNoEditable is null,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../infrastructure/http/client'
-import { clasificacionesProductos, comprobarCodigoProducto, guardarProducto, listarProductos, type Producto, type TipoControl } from '../../infrastructure/http/productos'
+import { clasificacionesProductos, comprobarCodigoProducto, guardarProducto, listarProductos, unidadesProductos, type Producto, type TipoControl } from '../../infrastructure/http/productos'
+import { Combobox, type OpcionCombobox } from '../ui/Combobox'
 import { controlFinanciero, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
 import { CircleAlert, Package } from 'lucide-react'
@@ -58,6 +59,8 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
   const consultaCodigo = useRef<AbortController | null>(null)
   useEffect(() => () => consultaCodigo.current?.abort(), [])
   const [nombre, setNombre] = useState(producto?.nombre ?? '')
+  const [unidad, setUnidad] = useState<OpcionCombobox | null>(producto?.unidadCodigo ? { id: producto.unidadCodigo, text: `(${producto.unidadCodigo}) ${producto.unidadNombre ?? 'Unidad sin verificar'}${producto.unidadActiva ? '' : ' · Inactiva'}` } : null)
+  const unidades = useLecturaFinanciera(unidadesProductos)
   const [codigo, setCodigo] = useState(producto?.tipoItemCodigo ?? '')
   const [control, setControl] = useState<TipoControl | null>(producto?.tipoControlInventario ?? null)
   const [controlEditado, setControlEditado] = useState(false)
@@ -90,6 +93,7 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
     e.preventDefault()
     if (guardando) return
     if (!codigo) { setError('Selecciona la clasificación fiscal del producto.'); return }
+    if (!unidad && (!producto || producto.unidadEditable)) { setError('Selecciona la unidad de medida del producto.'); return }
     if (incompatible) { setError(incompatibilidad); return }
     consultaCodigo.current?.abort()
     setError('')
@@ -99,11 +103,12 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
     try {
       await guardarProducto({
         codigo: producto ? undefined : codigoProducto.trim(),
-        nombre, tipoItemCodigo: codigo, tipoControlInventario: controlEditado ? control : undefined,
+        nombre, tipoItemCodigo: codigo, unidadCodigo: unidad && (!producto || unidad.id !== producto.unidadCodigo) ? unidad.id : undefined, tipoControlInventario: controlEditado ? control : undefined,
       }, producto?.id)
       guardado()
     } catch (causa) {
       if (causa instanceof ApiError && causa.campo === 'codigo') setErrorCodigo(causa.message)
+      else if (causa instanceof ApiError && causa.codigo === 'UNIDAD_PRODUCTO_FIJA') setError('La unidad está fija porque el producto ya se usó. Actualiza el producto antes de continuar.')
       else setError(causa instanceof ApiError && [400, 409].includes(causa.status) ? causa.message : 'No pudimos guardar el producto. Vuelve a intentarlo.')
       if (causa instanceof ApiError && causa.campo === 'tipoItemCodigo') clasificaciones.recargar()
     } finally { setGuardando(false) }
@@ -128,6 +133,11 @@ function ProductoDialog({ producto, cerrar, guardado }: { producto?: Producto; c
         <Input id={id + 'nombre'} className={controlFinanciero + ' w-full'} required maxLength={250}
           disabled={guardando} value={nombre} onChange={e => setNombre(e.target.value)} />
       </Field>
+      <Field label="Unidad de medida" htmlFor={id + 'unidad'} required hint={producto && !producto.unidadEditable ? 'La unidad está fija porque el producto ya se usó.' : undefined}>
+        <Combobox id={id + 'unidad'} etiqueta="Unidad de medida" placeholder="Selecciona una unidad" valor={unidad} disabled={guardando || !unidades.data || Boolean(producto && !producto.unidadEditable)}
+          buscar={async texto => ({ results: (unidades.data ?? []).filter(x => `${x.codigo} ${x.nombre}`.toLowerCase().includes(texto.toLowerCase())).map(x => ({ id: x.codigo, text: `(${x.codigo}) ${x.nombre}` })) })} alCambiar={setUnidad} />
+      </Field>
+      {unidades.error && <ErrorState message="No pudimos cargar las unidades de medida." onRetry={unidades.recargar} />}
       <Field label="Clasificación fiscal" htmlFor={id + 'clasificacion'} required>
         <SelectInput id={id + 'clasificacion'} className={controlFinanciero + ' w-full'}
           disabled={guardando || !opciones || Boolean(clasificaciones.error)}

@@ -24,6 +24,7 @@ import { DateInput } from '../ui/DateInput'
 import { DistribucionCantidades } from '../compras/DistribucionCantidades'
 import { destinosAsignados, unidadesDistribucion, validarDistribucion } from '../compras/distribucion'
 import type { DistribucionRecepcion } from '../../infrastructure/http/adquisiciones'
+import { ListaIngresos } from './ListaIngresos'
 
 const campo = controlFinanciero + ' w-full'
 const fecha = (valor: string) => valor.split('-').reverse().join('/')
@@ -36,21 +37,31 @@ export function InventarioPanel({ vista, cambiarVista, compraInicial, volverComp
   compraInicial?: number; volverCompra?: () => void
   revisarCompra?: (id: number) => void
 }) {
-  const [ingresoAbierto, setIngresoAbierto] = useState(vista === 'ingreso')
-  if (vista === 'ingreso' && !ingresoAbierto) setIngresoAbierto(true)
-  const consulta = useLecturaFinanciera(ingresoAbierto ? opcionesIngreso : null)
+  const [ingresoAbierto, setIngresoAbierto] = useState(Boolean(compraInicial))
+  const [formularioMontado, setFormularioMontado] = useState(Boolean(compraInicial))
+  const [finalizado, setFinalizado] = useState(false)
+  const [actualizacion, setActualizacion] = useState(0)
+  const consulta = useLecturaFinanciera(formularioMontado ? opcionesIngreso : null)
+  const abrirIngreso = () => { setFormularioMontado(true); setIngresoAbierto(true) }
+  const volverLista = () => {
+    setIngresoAbierto(false)
+    if (finalizado) { setFormularioMontado(false); setFinalizado(false) }
+    setActualizacion(v => v + 1)
+  }
   return <section className="space-y-4">
     <PageHeader title="Inventario" description={vista === 'ingreso'
-      ? 'Registra lo que entra a bodega: ubicación, cantidad y costo.' : 'Consulta cuánto hay de cada producto y dónde está.'} actions={<>
+      ? 'Consulta los ingresos y registra lo recibido en bodega.' : 'Consulta cuánto hay de cada producto y dónde está.'} actions={<>
       <Button variant={vista === 'ingreso' ? 'selected' : 'secondary'} aria-pressed={vista === 'ingreso'} icon={PlusIcon}
-        onClick={() => cambiarVista('ingreso')}>Registrar ingreso</Button>
+        onClick={() => cambiarVista('ingreso')}>Ingresos</Button>
       <Button variant={vista === 'existencias' ? 'selected' : 'secondary'} aria-pressed={vista === 'existencias'} icon={SearchIcon}
         onClick={() => cambiarVista('existencias')}>Consultar existencias</Button>
     </>} />
-    {ingresoAbierto && <div hidden={vista !== 'ingreso'}>
+    <div hidden={vista !== 'ingreso' || ingresoAbierto}><ListaIngresos activa={vista === 'ingreso' && !ingresoAbierto} abrirIngreso={abrirIngreso} actualizacion={actualizacion} /></div>
+    {formularioMontado && <div hidden={vista !== 'ingreso' || !ingresoAbierto}>
       {consulta.error ? <ErrorState message="No pudimos abrir el formulario de ingreso." onRetry={consulta.recargar} />
         : consulta.data ? <IngresoForm opciones={consulta.data} compraInicial={compraInicial} volverCompra={volverCompra}
-          revisarCompra={revisarCompra} recargar={consulta.recargar} />
+          revisarCompra={revisarCompra} recargar={consulta.recargar} volverLista={volverLista}
+          alGuardar={() => { setFinalizado(true); setActualizacion(v => v + 1) }} alNuevo={() => setFinalizado(false)} />
         : <LoadingState label="Cargando formulario de ingreso…" />}
     </div>}
     {vista === 'existencias' && <ExistenciasPanel />}
@@ -85,9 +96,10 @@ function distribuirIngreso(linea: Borrador, origen: LineaCompraIngreso, control:
 }
 type ProductoIngresoControl = OpcionesIngreso['productos'][number]['control']
 
-function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarCompra }: {
+function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarCompra, volverLista, alGuardar, alNuevo }: {
   opciones: OpcionesIngreso; compraInicial?: number; volverCompra?: () => void; recargar: () => void
   revisarCompra?: (id: number) => void
+  volverLista: () => void; alGuardar: () => void; alNuevo: () => void
 }) {
   const [clave, setClave] = useState(() => crypto.randomUUID())
   const [dia, setDia] = useState(hoy)
@@ -141,7 +153,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
         return errorLinea('Ingresa una cantidad mayor que cero, con hasta cuatro decimales.')
       if (!/^\d+(?:\.\d{1,8})?$/.test(costo) || !/[1-9]/.test(costo))
         return errorLinea('Ingresa un costo en dólares mayor que cero y con hasta ocho decimales.')
-      if (origen?.unidad && l.unidad.trim().toLocaleLowerCase('es') !== origen.unidad.toLocaleLowerCase('es')
+      if (origen?.unidad && l.unidad.trim() && l.unidad.trim().toLocaleLowerCase('es') !== origen.unidad.toLocaleLowerCase('es')
         && l.unidad.trim().toLocaleLowerCase('es') !== unidadCompra(origen.unidad).toLocaleLowerCase('es'))
         return errorLinea('Usa la misma unidad que figura en la factura.', 'unidad')
       if (origen?.pendiente != null) {
@@ -210,7 +222,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
       const respuesta = await recibirInventario(captura)
       setIncierto(false)
       if ('revision' in respuesta) setRevision(respuesta)
-      else { setResultado(respuesta.id); setRevision(undefined) }
+      else { setResultado(respuesta.id); setRevision(undefined); alGuardar() }
     } catch (causa) {
       const conocido = causa instanceof ApiError && [400, 403, 409].includes(causa.status)
       setIncierto(!conocido)
@@ -224,10 +236,12 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
     <InfoNote tone="success" role="status">Ingreso registrado.</InfoNote>
     <div className="flex gap-2">
       <Button onClick={() => setVer(true)}>Ver ingreso</Button>
+      <Button variant="secondary" onClick={volverLista}>Volver a ingresos</Button>
       {volverCompra && <Button variant="secondary" onClick={volverCompra}>Volver a la compra</Button>}
       <Button variant="secondary" onClick={() => {
         setClave(crypto.randomUUID()); setResultado(undefined); setVer(false); setCompra(''); setProveedor(''); setDia(hoy()); setLineas([nuevaLinea()])
         setTipoDocumento(''); setNumeroDocumento(''); setObservacion('')
+        alNuevo()
       }}>Registrar otro ingreso</Button>
     </div>
     {ver && <IngresoGuardado id={resultado} />}
@@ -300,6 +314,7 @@ function IngresoForm({ opciones, compraInicial, volverCompra, recargar, revisarC
     <BarraAcciones fija className="justify-end">
       <p className="mr-auto text-sm text-slate">{lineas.length === 1 ? '1 línea en este ingreso' : `${lineas.length} líneas en este ingreso`}</p>
       {volverCompra && <Button variant="secondary" disabled={ocupado} onClick={volverCompra}>Volver a la compra</Button>}
+      <Button type="button" variant="secondary" disabled={ocupado || incierto} onClick={volverLista}>Volver a ingresos</Button>
       {(!revision || incierto) && <Button type="submit" disabled={ocupado || (!incierto && (compraNoDisponible || ingresoPorRevisar || sinSaldo))}>
         {incierto ? 'Volver a intentar' : 'Confirmar ingreso'}
       </Button>}
@@ -369,6 +384,8 @@ function IngresoLinea({ linea: l, numero, opciones, compra, cambiar, quitar, err
             .map(x => <option key={x.id} value={x.id}>{x.codigo} · {x.nombre}</option>)}
         </SelectInput>
       </Campo>
+      {producto && <div className="text-sm text-slate sm:col-span-2">Unidad del producto: {producto.unidadCodigo ? `(${producto.unidadCodigo}) ${producto.unidadNombre ?? ''}` : 'Sin verificar'}
+        {origen?.unidad && producto.unidadCodigo && origen.unidad !== producto.unidadCodigo && <p role="alert" className="text-danger">La unidad de la factura no coincide con la del producto. Revisa ambas antes de recibir.</p>}</div>}
       <Campo id={id + 'estante'} etiqueta="Estante"><SelectInput id={id + 'estante'} className={campo} value={l.estanteId}
         onChange={e => cambiar({ estanteId: e.target.value })}>
         <option value="">Selecciona un estante</option>
@@ -496,7 +513,9 @@ function ExistenciasPanel() {
       && (!estanteId || String(x.estanteId) === estanteId)).map(x => ({
       id: x.productoId + ':' + x.estanteId, codigo: x.codigo, titulo: x.producto,
       texto: `${x.codigo} ${x.producto} ${x.bodega} ${x.estante}`,
-      datos: <><p>{x.bodega} · {x.estante}</p><p>Existencia física <strong>{x.cantidad}</strong></p></>,
+      datos: <><p>{x.bodega} · {x.estante}</p><p>Disponible <strong>{x.cantidad}</strong></p>
+        {x.fisico != null && <p>Físico <strong>{x.fisico}</strong></p>}
+        {x.pendienteDisposicion != null && <p>Pendiente de disposición <strong>{x.pendienteDisposicion}</strong></p>}</>,
       acciones: <Button size="sm" variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>,
     }))} />}
     {detalle && <Card className="space-y-3 p-4">

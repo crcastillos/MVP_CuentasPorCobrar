@@ -7,6 +7,7 @@ import { Card } from '../ui/Card'
 import { DialogShell } from '../ui/DialogShell'
 import { Field } from '../ui/Field'
 import { PageHeader } from '../ui/Layout'
+import { FacturacionPresupuesto } from './FacturacionPresupuesto'
 import { controlAreaClassName } from '../ui/controls'
 import {
   AlertIcon, CheckIcon, ChevronLeftIcon, CloseIcon, CopyIcon, EditIcon, EyeIcon, MessageIcon, SendIcon,
@@ -268,6 +269,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
       cliente={datos.cliente.nombre} referencia={`P-${flujo.referencia}`} total={datos.total} abrir={abrir}
       revision={`${datos.revision ?? ''}:${flujo.aprobadaVigente?.id ?? ''}`} />}
     {!flujo.soloRevision && <AdquisicionPresupuesto key={datos.id} id={datos.id} />}
+    {vigente && <FacturacionPresupuesto key={datos.id} id={datos.id} />}
 
     <Card className="p-5 sm:p-6">
       <h2 className="text-base font-semibold text-navy">{productos} {productos === 1 ? 'producto o servicio' : 'productos y servicios'}</h2>
@@ -286,6 +288,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
               <TableCell className="px-0 py-3 align-top whitespace-normal [overflow-wrap:anywhere]">
                 <p className="font-semibold text-navy">{linea.productoId === null ? 'Nota sin precio' : linea.nombre}</p>
                 {linea.productoId !== null && <p className="text-xs text-slate">{linea.codigo}</p>}
+                {linea.productoId !== null && <p className="text-xs text-slate">Unidad: {linea.unidadCodigo ? `(${linea.unidadCodigo}) ${linea.unidadNombre ?? ''}` : 'Sin verificar'}</p>}
                 {linea.comentario && <p className="whitespace-pre-wrap text-ink">{linea.comentario}</p>}
               </TableCell>
               <TableCell className="py-3 text-right align-top tabular-nums">{linea.cantidad ?? '—'}</TableCell>
@@ -302,7 +305,7 @@ export function RevisionPresupuesto({ datos, volver, editar, abrir, cargando, an
             <p className="shrink-0 font-semibold tabular-nums">{importe(linea)}</p>
           </div>
           {linea.productoId !== null && <p className="text-xs tabular-nums text-slate">
-            {linea.codigo} · {linea.cantidad} × {precio(linea.precioUnitario)} sin IVA · importe {conIva ? 'con' : 'sin'} IVA
+            {linea.codigo} · {linea.cantidad} · {linea.unidadCodigo ? `(${linea.unidadCodigo}) ${linea.unidadNombre ?? ''}` : 'Unidad sin verificar'} × {precio(linea.precioUnitario)} sin IVA · importe {conIva ? 'con' : 'sin'} IVA
           </p>}
           {linea.comentario && <p className="whitespace-pre-wrap">{linea.comentario}</p>}
         </li>)}

@@ -62,6 +62,8 @@ internal sealed class ReferenciasCatalogosMaestros(IAppDbContext db)
                 await Agregar(db.Productos.Select(x => x.TipoItemCodigo));
                 break;
             case "CAT014":
+                await Agregar(db.Productos.Select(x => x.UnidadCodigo));
+                await Agregar(db.LineasPresupuesto.Select(x => x.UnidadCodigo));
                 await Agregar(db.DocumentoItems.Select(x => x.UniMedida));
                 // Las unidades numéricas se conservan en el JSON, aunque no se proyecten a UniMedida.
                 foreach (var codigo in await db.CodigosDesdeJsonOriginalAsync("$.cuerpoDocumento[*].uniMedida", ct))

@@ -64,6 +64,9 @@ public sealed class PresupuestoConfiguration : IEntityTypeConfiguration<Presupue
             """));
         b.HasIndex(x => new { x.PresupuestoId, x.Posicion }).IsUnique();
         b.Property(x => x.Comentario).HasMaxLength(550);
+        b.Property(x => x.UnidadCodigo).HasMaxLength(20);
+        b.HasOne(x => x.Unidad).WithMany().HasForeignKey(x => x.UnidadCodigo)
+            .HasPrincipalKey(x => x.Codigo).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Producto>().WithMany().HasForeignKey(x => new { x.EmpresaId, x.ProductoId })
             .HasPrincipalKey(x => new { x.EmpresaId, x.Id }).OnDelete(DeleteBehavior.Restrict);
     }

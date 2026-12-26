@@ -43,6 +43,8 @@ public sealed partial class PresupuestosController
             return "Hay otra versión aprobada. El anticipo original queda disponible para consulta.";
         if (version != anticipo.PresupuestoId)
             return "Abre la versión que recibió el anticipo para editarlo.";
+        if (await db.Set<VentaPresupuesto>().AnyAsync(x => x.EmpresaId == anticipo.EmpresaId && x.GrupoVersion == anticipo.GrupoVersion, ct))
+            return "Este presupuesto ya se facturó. El anticipo está disponible para consulta.";
         if (await db.Set<AdquisicionBajoPedido>().AnyAsync(x => x.EmpresaId == anticipo.EmpresaId && x.AnticipoId == anticipo.Id, ct))
             return "Este anticipo ya se usó para vincular una compra. Puedes consultarlo en su versión original.";
         return null;

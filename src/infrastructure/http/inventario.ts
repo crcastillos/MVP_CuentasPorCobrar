@@ -2,7 +2,7 @@ import { apiFetch } from './client'
 import type { EstadoRecepcion, OrigenCompra } from './compras'
 import type { AsignacionAdquisicion, DistribucionRecepcion, RemanenteGeneral } from './adquisiciones'
 
-export interface ProductoIngreso { id: number; codigo: string; nombre: string; control: 'NINGUNO' | 'LOTE' | 'SERIE' }
+export interface ProductoIngreso { id: number; codigo: string; nombre: string; control: 'NINGUNO' | 'LOTE' | 'SERIE'; unidadCodigo: string | null; unidadNombre: string | null }
 export interface EstanteIngreso { id: number; codigo: string; nombre: string | null; bodega: string }
 export interface OpcionesIngreso {
   productos: ProductoIngreso[]
@@ -29,7 +29,7 @@ export interface RevisionIngreso {
   diferencias: { linea: number; lote: string; capturada: string; registradas: string[] }[]
 }
 export interface SaldoIngreso {
-  productoId: number; estanteId: number; codigo: string; producto: string; bodega: string; estante: string; cantidad: number
+  productoId: number; estanteId: number; codigo: string; producto: string; bodega: string; estante: string; cantidad: number; fisico?: string; pendienteDisposicion?: string
 }
 export interface DetalleIngreso {
   id: number; ingresoId: number; fechaRecepcion: string; compraId: number | null; codigo: string; producto: string; bodega: string
@@ -46,6 +46,16 @@ interface IngresoRegistrado {
 }
 
 const raiz = '/api/inventario'
+
+export interface ResumenIngreso {
+  id: number; fechaRecepcion: string; compraId: number | null; proveedorNombre: string | null
+  numeroDocumento: string | null; tipoDocumento: string | null; cantidadLineas: number
+}
+export interface FiltrosIngresos { fechaDesde: string; fechaHasta: string; buscar: string }
+export function listarIngresos(filtros: FiltrosIngresos, pagina: number, tamano: number, signal: AbortSignal) {
+  const parametros = new URLSearchParams({ ...filtros, pagina: String(pagina), tamano: String(tamano) })
+  return apiFetch<{ items: ResumenIngreso[]; total: number; pagina: number; tamano: number }>(`${raiz}/ingresos?${parametros}`, {}, signal)
+}
 
 export interface LineaIngresoHistorico {
   id: number; producto: string; bodega: string; estante: string; cantidad: number; unidad: string | null
@@ -95,7 +105,7 @@ export const consultarIngreso = (id: number, signal: AbortSignal) =>
 type OpcionKardex = { id: number; codigo: string; nombre: string | null }
 export type FiltroKardex = { productoId: string; bodegaId: string; estanteId: string; desde: string; hasta: string }
 type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & {
-  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna'; valeId?: number
+  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna' | 'descargo_venta' | 'devolucion_cliente'; valeId?: number | null; documentoId?: number | null; devolucionId?: number | null; condicion?: string | null; disponible?: string | null; pendienteDisposicion?: string | null
 }
 export const filtrosKardex = (signal: AbortSignal) =>
   apiFetch<{ productos: OpcionKardex[]; bodegas: OpcionKardex[]; estantes: (OpcionKardex & { bodegaId: number })[] }>(

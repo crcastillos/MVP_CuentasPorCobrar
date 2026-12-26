@@ -69,7 +69,7 @@ public sealed partial class ComprasController
             tipo = RecepcionCompra.TipoVisible(compra), compra.Version, compra.Origen, numeroDocumento = compra.NumeroControl,
             compra.SeriePeriodo, compra.EvidenciaDistincion, observacion = compra.ObservacionInterna,
             condicionDocumentada = compra.CuentaPorPagar?.CondicionDocumentada,
-            cuentaPorPagar = await PuedeVerCxP(ct) ? FichaCxP(compra) : null,
+            cuentaPorPagar = await PuedeVerCxP(ct) ? FichaCxP(compra, await PagadoCxP(compra, ct)) : null,
             compra.Impuestos, compra.Descuentos, compra.Cargos,
             impuestosExactos = DecimalExacto(compra.Impuestos), descuentosExactos = DecimalExacto(compra.Descuentos),
             cargosExactos = DecimalExacto(compra.Cargos),

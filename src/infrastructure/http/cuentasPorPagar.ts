@@ -1,10 +1,11 @@
 import { apiFetch } from './client'
 
-export type EstadoCuentaPorPagar = 'pago_por_comprobar' | 'pendiente_confirmado' | 'por_conciliar' | 'sin_importe' | 'excluida_pruebas'
+export type EstadoCuentaPorPagar = 'pago_por_comprobar' | 'pendiente_confirmado' | 'pago_parcial' | 'pagada' | 'por_conciliar' | 'sin_importe' | 'excluida_pruebas'
 export interface CuentaPorPagar {
   compraId: number; proveedor: string; numeroDocumento: string; fechaEmision: string; moneda: string
   totalDocumentado: string; saldoConfirmado: string | null; condicionDocumentada: string | null
   estado: EstadoCuentaPorPagar; vencimiento: string | null; revision: number; revisionCompra: number; puedeRevisar: boolean
+  pagadoRegistrado?: string; puedeRegistrarPago?: boolean; puedeGestionarPagos?: boolean
 }
 export interface DetalleCuentaPorPagar extends CuentaPorPagar {
   historial: { id: number; fechaUtc: string; motivo: string; evidencia: string | null; autor: string;

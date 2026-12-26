@@ -14,9 +14,9 @@ using TributoSV.Infrastructure.Persistence.Configurations;
 
 namespace TributoSV.Api.Controllers;
 
-public sealed record GuardarProductoRequest(string? Nombre, string? TipoItemCodigo, JsonElement TipoControlInventario, string? Codigo);
+public sealed record GuardarProductoRequest(string? Nombre, string? TipoItemCodigo, JsonElement TipoControlInventario, string? Codigo, string? UnidadCodigo);
 public sealed record ProductoDto(long Id, string Codigo, string Nombre, string TipoItemCodigo, string TipoItemNombre, bool TipoItemActivo,
-    string? TipoControlInventario);
+    string? TipoControlInventario, string? UnidadCodigo, string? UnidadNombre, bool UnidadActiva, bool UnidadEditable);
 public sealed record ClasificacionProducto(string Codigo, string Nombre);
 
 [ApiController]
@@ -25,7 +25,8 @@ public sealed record ClasificacionProducto(string Codigo, string Nombre);
 public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : ControllerBase
 {
     private static readonly Expression<Func<Producto, ProductoDto>> Ficha = p =>
-        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
+        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario,
+            p.UnidadCodigo, p.Unidad == null ? null : p.Unidad.Nombre, p.Unidad != null && p.Unidad.Activo, !p.UnidadBloqueada);
 
     [HttpGet]
     public async Task<IReadOnlyList<ProductoDto>> Listar(string? buscar, CancellationToken ct)
@@ -56,6 +57,15 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         await db.TiposItem.AsNoTracking().Where(x => x.Activo && (x.Codigo == "1" || x.Codigo == "2"))
             .OrderBy(x => x.Codigo).Select(x => new ClasificacionProducto(x.Codigo, x.Nombre)).ToListAsync(ct);
 
+    [HttpGet("unidades")]
+    public async Task<IReadOnlyList<ClasificacionProducto>> Unidades(CancellationToken ct)
+    {
+        var activas = await db.UnidadesMedida.AsNoTracking().Where(x => x.Activo)
+            .OrderBy(x => x.Nombre).ThenBy(x => x.Codigo)
+            .Select(x => new ClasificacionProducto(x.Codigo, x.Nombre)).ToListAsync(ct);
+        return activas.Where(x => CodigoFiscalUnidad(x.Codigo)).ToArray();
+    }
+
     [HttpGet("{id:long}")]
     public async Task<ActionResult<ProductoDto>> Consultar(long id, CancellationToken ct)
     {
@@ -73,7 +83,8 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         var control = ValidarControl(request.TipoControlInventario, datos.Codigo);
         await using var transaccion = await db.IniciarTransaccionAsync(ct);
         var clasificacion = await SeleccionarAsync(datos.Codigo, ct);
-        var producto = new Producto { EmpresaId = empresa, Codigo = codigoProducto, Nombre = datos.Nombre, TipoItem = clasificacion,
+        var unidad = await UnidadActivaAsync(request.UnidadCodigo, ct);
+        var producto = new Producto { Unidad = unidad, UnidadCodigo = unidad.Codigo, EmpresaId = empresa, Codigo = codigoProducto, Nombre = datos.Nombre, TipoItem = clasificacion,
             TipoItemCodigo = clasificacion.Codigo, TipoControlInventario = control };
         db.Productos.Add(producto);
         try { await db.SaveChangesAsync(ct); }
@@ -99,13 +110,21 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
         if (request.Codigo is not null && request.Codigo != producto.Codigo)
             throw Error("codigo", "El código del producto se conserva al editar.");
         var control = ValidarControl(request.TipoControlInventario, datos.Codigo, producto.TipoControlInventario);
-        if (control != producto.TipoControlInventario && await db.ConSaldo(empresa).AnyAsync(x => x.ProductoId == id, ct))
+        if (control != producto.TipoControlInventario && await db.ConSaldoFisico(empresa).AnyAsync(x => x.ProductoId == id, ct))
             throw new ConflictException("Este producto tiene existencias. Conserva su tipo de control.");
         producto.TipoControlInventario = control;
         if (datos.Codigo != producto.TipoItemCodigo)
             producto.TipoItem = await ClasificacionActivaAsync(datos.Codigo, ct);
         else
             await db.Entry(producto).Reference(p => p.TipoItem).LoadAsync(ct);
+        if (request.UnidadCodigo is not null && request.UnidadCodigo != producto.UnidadCodigo)
+        {
+            if (producto.UnidadBloqueada)
+                throw new ConflictException("La unidad está fija porque el producto ya se usó.", "UNIDAD_PRODUCTO_FIJA");
+            producto.Unidad = await UnidadActivaAsync(request.UnidadCodigo, ct);
+        }
+        else
+            await db.Entry(producto).Reference(p => p.Unidad).LoadAsync(ct);
         producto.Nombre = datos.Nombre;
         await db.SaveChangesAsync(ct);
         await transaccion.CommitAsync(ct);
@@ -156,7 +175,21 @@ public sealed class ProductosController(AppDbContext db, AccesoCuenta acceso) : 
     }
 
     private static ProductoDto Mapear(Producto p) =>
-        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario);
+        new(p.Id, p.Codigo, p.Nombre, p.TipoItemCodigo, p.TipoItem.Nombre, p.TipoItem.Activo, p.TipoControlInventario,
+            p.UnidadCodigo, p.Unidad == null ? null : p.Unidad.Nombre, p.Unidad != null && p.Unidad.Activo, !p.UnidadBloqueada);
+
+    internal static bool CodigoFiscalUnidad(string? codigo) =>
+        codigo is { Length: > 0 and <= 20 } && codigo.All(char.IsAsciiDigit)
+            && int.TryParse(codigo, out var valor) && valor is >= 1 and <= 99;
+
+    private async Task<UnidadMedida> UnidadActivaAsync(string? codigo, CancellationToken ct)
+    {
+        if (!CodigoFiscalUnidad(codigo))
+            throw Error("unidadCodigo", "Selecciona una unidad de medida del catálogo.");
+        await db.BloquearCatalogoMaestroAsync("CAT014", ct);
+        return await db.UnidadesMedida.SingleOrDefaultAsync(u => u.Codigo == codigo && u.Activo, ct)
+            ?? throw Error("unidadCodigo", "Esta unidad ya no está disponible. Selecciona otra.");
+    }
 
     private static string ValidarCodigo(string? valor)
     {

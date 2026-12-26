@@ -15,7 +15,6 @@ import {
   grupoPadre, migasDePan, puedeVerModulo, titulosPestanaCobros, titulosVista, type Destino, type PestanaCobros, type Vista, type VistaModulo,
 } from '../presentation/layout/navegacion'
 import { SidebarInset, SidebarProvider } from '@/presentation/shadcn/ui/sidebar'
-import { SpinnerIcon } from '../presentation/ui/Icons'
 import { Tabs } from '../presentation/ui/Tabs'
 import { LoginScreen } from '../presentation/auth/LoginScreen'
 import { consultarAccesoCuenta } from '../infrastructure/http/empresas'
@@ -40,7 +39,10 @@ const BodegasPanel = lazy(() => import('../presentation/bodegas/BodegasPanel').t
 const InventarioPanel = lazy(() => import('../presentation/inventario/InventarioPanel').then(m => ({ default: m.InventarioPanel })))
 const SalidaInternaPanel = lazy(() => import('../presentation/inventario/SalidaInternaPanel').then(m => ({ default: m.SalidaInternaPanel })))
 const KardexPanel = lazy(() => import('../presentation/inventario/KardexPanel').then(m => ({ default: m.KardexPanel })))
+const DespachosPanel = lazy(() => import('../presentation/inventario/DespachosPanel').then(m => ({ default: m.DespachosPanel })))
+const DevolucionesPanel = lazy(() => import('../presentation/inventario/DevolucionesPanel').then(m => ({ default: m.DevolucionesPanel })))
 const PresupuestosPanel = lazy(() => import('../presentation/presupuestos/PresupuestosPanel').then(m => ({ default: m.PresupuestosPanel })))
+const FacturacionPanel = lazy(() => import('../presentation/presupuestos/FacturacionPanel').then(m => ({ default: m.FacturacionPanel })))
 
 const pestanaInicialCobros: PestanaCobros = 'registrados'
 
@@ -64,7 +66,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="app-backdrop flex min-h-screen items-center justify-center">
-        <SpinnerIcon className="h-7 w-7 text-navy" />
+        <LoadingState label="Verificando tu sesión…" />
       </div>
     )
   }
@@ -82,7 +84,9 @@ function AppShell({ email }: { email: string }) {
   const [recepcionCompra, setRecepcionCompra] = useState<number>()
   const [detalleCompraInicial, setDetalleCompraInicial] = useState<number>()
   const [cuentaInicial, setCuentaInicial] = useState<number>()
+  const [ventaDevolucion, setVentaDevolucion] = useState<number>()
   function setVista(siguiente: Vista) {
+    setVentaDevolucion(undefined)
     seleccionarVista(siguiente)
     setDetalleCompraInicial(undefined)
     setCuentaInicial(undefined)
@@ -96,7 +100,7 @@ function AppShell({ email }: { email: string }) {
   const puedeAbrir = acceso?.soloRevisionPresupuestos ? vista === 'presupuestos' && acceso.presupuestos
     : vista === 'empresas' ? acceso?.administracionInnovasal
     : vista === 'configuraciones' ? acceso?.configuraciones
-    : vista === 'presupuestos' ? Boolean(acceso && puedeVerModulo('presupuestos', acceso))
+    : vista === 'presupuestos' || vista === 'facturacion' ? Boolean(acceso && puedeVerModulo(vista, acceso))
     : vista === 'cuentasPorPagar' ? Boolean(acceso?.empresa && acceso.carteraEmpresa)
     : vista === 'compras' || vista === 'bodega' || grupo === 'compras' || grupo === 'bodega' ? Boolean(acceso?.empresa)
     : vista === 'cobros' || vista === 'ventas' || grupo === 'ventas' ? acceso?.legado || acceso?.carteraEmpresa
@@ -167,11 +171,12 @@ function AppShell({ email }: { email: string }) {
                 {vistaActual === 'bodega' && <MenuBodega enfocar={accesoAnterior} onSelect={setVista} />}
                 <Suspense fallback={<LoadingState label={`Cargando ${tituloVista}…`} />}>
                   {vistaActual === 'cobros' && pestana === 'leer' && <LeerDte />}
-                  {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados />}
+                  {vistaActual === 'cobros' && pestana === 'registrados' && <DteRegistrados carteraEmpresa={Boolean(acceso.carteraEmpresa && acceso.empresa)} />}
                   {vistaActual === 'cobros' && pestana === 'reportes' && <Reportes permiteLibro={acceso.carteraEmpresa} />}
                   {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
                   {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
                   {vistaActual === 'presupuestos' && <PresupuestosPanel soloRevision={acceso.soloRevisionPresupuestos} />}
+                  {vistaActual === 'facturacion' && <FacturacionPanel />}
                   {vistaActual === 'empresas' && <EmpresasPanel />}
                   {vistaActual === 'proveedores' && <ProveedoresPanel />}
                   {(vistaActual === 'registroCompras' || recepcionCompra !== undefined) &&
@@ -191,6 +196,8 @@ function AppShell({ email }: { email: string }) {
                       cambiarVista={siguiente => setVista(siguiente === 'ingreso' ? 'ingresos' : 'inventario')} />}
                   {vistaActual === 'salidaInterna' && <SalidaInternaPanel />}
                   {vistaActual === 'kardex' && <KardexPanel />}
+                  {vistaActual === 'despachos' && <DespachosPanel devolver={id => { setVentaDevolucion(id); seleccionarVista('devoluciones') }} />}
+                  {vistaActual === 'devoluciones' && <DevolucionesPanel ventaInicial={ventaDevolucion} />}
                 </Suspense>
               </div>
             </>

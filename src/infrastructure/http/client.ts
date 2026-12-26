@@ -56,11 +56,13 @@ export class ApiError extends Error {
   readonly referenciaCompartida?: {
     comprobante: string; presupuestos: { referencia: number; version: number }[]
   }
+  readonly coincidencias?: { pagoId: number; referencia: string | null; identificadorMovimiento: string | null; importe: string; porAplicar: string; documentos: string[] }[]
+  readonly comprobanteReferenciaCompartida?: string
   readonly compra?: { tipo: string; numeroDocumento: string; fechaEmision: string; moneda: string; total: number | string; totalExacto?: string
     origen: 'json' | 'manual'; seriePeriodo?: string | null }
 
   constructor(message: string, status: number, codigo?: string, campo?: string, recursoId?: number, errors?: Record<string, string[]>,
-    compra?: ApiError['compra'], referenciaCompartida?: ApiError['referenciaCompartida']) {
+    compra?: ApiError['compra'], referenciaCompartida?: ApiError['referenciaCompartida'], coincidencias?: ApiError['coincidencias'], comprobanteReferenciaCompartida?: string) {
     super(message)
     this.status = status
     this.codigo = codigo
@@ -69,6 +71,8 @@ export class ApiError extends Error {
     this.errors = errors
     this.compra = compra
     this.referenciaCompartida = referenciaCompartida
+    this.coincidencias = coincidencias
+    this.comprobanteReferenciaCompartida = comprobanteReferenciaCompartida
   }
 }
 
@@ -143,11 +147,15 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
     let errors: Record<string, string[]> | undefined
     let compra: ApiError['compra']
     let referenciaCompartida: ApiError['referenciaCompartida']
+    let coincidencias: ApiError['coincidencias']
+    let comprobanteReferenciaCompartida: string | undefined
     try {
       const problem = (await res.json()) as {
         detail?: string; title?: string; codigo?: string; campo?: string; recursoId?: number; errors?: Record<string, string[]>
         compra?: ApiError['compra']
         referenciaCompartida?: ApiError['referenciaCompartida']
+        coincidencias?: ApiError['coincidencias']
+        comprobanteReferenciaCompartida?: string
       }
       message = problem.detail ?? problem.title ?? message
       codigo = problem.codigo ?? undefined
@@ -156,10 +164,12 @@ async function apiRequest(path: string, init: RequestInit, signal?: AbortSignal)
       errors = problem.errors
       compra = problem.compra
       referenciaCompartida = problem.referenciaCompartida
+      coincidencias = problem.coincidencias
+      comprobanteReferenciaCompartida = problem.comprobanteReferenciaCompartida
     } catch {
       // sin cuerpo JSON; se conserva el mensaje genérico
     }
-    throw new ApiError(message, res.status, codigo, campo, recursoId, errors, compra, referenciaCompartida)
+    throw new ApiError(message, res.status, codigo, campo, recursoId, errors, compra, referenciaCompartida, coincidencias, comprobanteReferenciaCompartida)
   }
 
   return res

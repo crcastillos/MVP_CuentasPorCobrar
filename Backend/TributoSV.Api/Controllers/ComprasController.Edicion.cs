@@ -43,7 +43,7 @@ public sealed partial class ComprasController
             estado.Revision, editable = estado.PuedeEditarObservacion || estado.Lineas.Any(l => l.Estado != "bloqueada"),
             estado.PuedeEditarDocumento, estado.MotivoBloqueoDocumento, estado.PuedeEditarReferencia, estado.PuedeEditarObservacion,
             puedeEditarImporteFinanciero = puedeVerCxp ? puedeEditarImporteFinanciero : (bool?)null,
-            cuentaPorPagar = puedeVerCxp ? FichaCxP(compra) : null,
+            cuentaPorPagar = puedeVerCxp ? FichaCxP(compra, await PagadoCxP(compra, ct)) : null,
             observacion = compra.ObservacionInterna,
             lineas = estado.Lineas.Select(l => new
             {
@@ -106,7 +106,8 @@ public sealed partial class ComprasController
         if (cambios.Any(c => !lineas.ContainsKey(c.Id)))
             throw Error("lineas", "Selecciona líneas de esta compra.");
         var antes = InstantaneaEdicion(compra);
-        var antesCxP = FichaCxP(compra);
+        var pagadoCxP = await PagadoCxP(compra, ct);
+        var antesCxP = FichaCxP(compra, pagadoCxP);
         var cambiosCxP = false;
         if (request.Observacion is not null)
         {
@@ -122,6 +123,9 @@ public sealed partial class ComprasController
         if (origenesCompensados.Length > 0 && await db.Set<LineaSalidaInterna>()
             .AnyAsync(x => x.EmpresaId == empresa && origenesCompensados.Contains(x.IngresoLineaId), ct))
             return ConflictoEdicion("COMPRA_COMPENSACION_BLOQUEADA", "Parte de esta recepción ya se usó. Consulta el vale en Kardex.");
+        if (origenesCompensados.Length > 0 && await db.Set<DescargoVenta>()
+            .AnyAsync(x => x.EmpresaId == empresa && origenesCompensados.Contains(x.IngresoLineaId), ct))
+            return ConflictoEdicion("COMPRA_COMPENSACION_BLOQUEADA", "Parte de esta recepción ya se usó en una venta. Consulta Kardex.");
 
         var compensar = new List<FilaFisicaEdicion>();
         foreach (var cambio in cambios)
@@ -168,6 +172,9 @@ public sealed partial class ComprasController
             var referenciaCambio = RecepcionCompra.TipoDocumento(documento.Tipo ?? "") != compra.Tipo ||
                 documento.NumeroDocumento?.Trim() != compra.NumeroControl || documento.FechaEmision != compra.FechaEmision ||
                 TextoCompra(documento.SeriePeriodo, "seriePeriodo", 60) != compra.SeriePeriodo;
+            if (pagadoCxP > 0 && (cambiosCxP || referenciaCambio))
+                return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA",
+                    "La compra tiene pagos aplicados. Revisa esas aplicaciones antes de cambiar el documento.", dependencia: "COMPRA_CON_PAGOS");
             if (referenciaCambio && await db.Set<AsignacionBajoPedido>().AnyAsync(a => a.EmpresaId == empresa &&
                 a.CompraId == compra.Id && a.Cantidad > 0, ct))
                 return ConflictoEdicion("COMPRA_EDICION_BLOQUEADA",

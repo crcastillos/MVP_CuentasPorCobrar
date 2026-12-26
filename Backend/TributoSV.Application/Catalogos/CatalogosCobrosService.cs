@@ -27,7 +27,8 @@ public sealed class CatalogosCobrosService(IAppDbContext db)
             .Where(x => incluirInactivos || x.Activo)
             .OrderBy(x => x.Nombre).ThenBy(x => x.Id)
             .Select(x => new BancoCobroDto(x.Id, x.Nombre, x.Activo,
-                incluirInactivos && db.CobrosDocumentos.Any(c => c.InstitucionBancariaId == x.Id)))
+                incluirInactivos && (db.CobrosDocumentos.Any(c => c.InstitucionBancariaId == x.Id) ||
+                    db.PagosProveedores.Any(p => p.InstitucionBancariaId == x.Id))))
             .ToListAsync(ct);
 
         return new(formas.Select(x =>
@@ -94,7 +95,7 @@ public sealed class CatalogosCobrosService(IAppDbContext db)
                 throw new ConflictException("Ya existe una institución con ese nombre.");
             throw;
         }
-        var enUso = id.HasValue && await db.CobrosDocumentos.AnyAsync(x => x.InstitucionBancariaId == id, ct);
+        var enUso = id.HasValue && await BancoEnUsoAsync(id.Value, ct);
         return new(banco.Id, banco.Nombre, banco.Activo, enUso);
     }
 
@@ -102,8 +103,8 @@ public sealed class CatalogosCobrosService(IAppDbContext db)
     {
         var banco = await db.InstitucionesBancarias.SingleOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new NotFoundException("La institución bancaria no existe.");
-        if (await db.CobrosDocumentos.AnyAsync(x => x.InstitucionBancariaId == id, ct))
-            throw new ConflictException("La institución está vinculada a un cobro. Puedes desactivarla.");
+        if (await BancoEnUsoAsync(id, ct))
+            throw new ConflictException("La institución está vinculada a un cobro o pago. Puedes desactivarla.");
         db.InstitucionesBancarias.Remove(banco);
         try
         {
@@ -111,9 +112,13 @@ public sealed class CatalogosCobrosService(IAppDbContext db)
         }
         catch (DbUpdateException) when (!ct.IsCancellationRequested)
         {
-            if (await db.CobrosDocumentos.AnyAsync(x => x.InstitucionBancariaId == id, ct))
-                throw new ConflictException("La institución está vinculada a un cobro. Puedes desactivarla.");
+            if (await BancoEnUsoAsync(id, ct))
+                throw new ConflictException("La institución está vinculada a un cobro o pago. Puedes desactivarla.");
             throw;
         }
     }
+
+    private async Task<bool> BancoEnUsoAsync(long id, CancellationToken ct) =>
+        await db.CobrosDocumentos.AnyAsync(c => c.InstitucionBancariaId == id, ct) ||
+        await db.PagosProveedores.AnyAsync(p => p.InstitucionBancariaId == id, ct);
 }

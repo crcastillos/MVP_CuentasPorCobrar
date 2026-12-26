@@ -39,12 +39,22 @@ public class DocumentosController : ControllerBase
     [RequestSizeLimit(MaxRequestBytes)]
     public async Task<ActionResult<DocumentoDetalleDto>> Create(
         [FromBody] CrearDocumentoRequest request,
+        [FromServices] TributoSV.Infrastructure.Persistence.AppDbContext db,
         CancellationToken ct)
     {
         await _crearValidator.ValidateOrThrowAsync(request);
 
         var usuarioId = _currentUser.UserId ?? throw new UnauthorizedAccessException("No autenticado.");
+        if (db.EmpresaCarteraId is not { } empresa)
+        {
+            var legado = await _documentService.IngestAsync(request, usuarioId, ct);
+            return Created($"/api/dte/{legado.Id}", legado);
+        }
+
+        await using var tx = await db.IniciarTransaccionAsync(ct);
+        await RecepcionCompra.BloquearAsync(db, $"facturacion:empresa:{empresa}", ct);
         var dto = await _documentService.IngestAsync(request, usuarioId, ct);
+        await tx.CommitAsync(ct);
 
         return Created($"/api/dte/{dto.Id}", dto);
     }

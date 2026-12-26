@@ -7,8 +7,8 @@ export interface DocumentListItem extends PaymentTermsFields {
   tipoDte: string
   version: number
   ambiente: string
-  numeroControl: string
-  codigoGeneracion: string
+  numeroControl: string | null
+  codigoGeneracion: string | null
   fechaEmision: string
   emisorNombre: string
   emisorNit: string | null
@@ -89,6 +89,9 @@ export function listDocuments(query: DocumentListQuery = {}, signal?: AbortSigna
 
 export function getDocumentJson(id: number, signal?: AbortSignal): Promise<unknown> {
   return apiFetch<unknown>(`/api/dte/${id}/json`, {}, signal)
+}
+export function getDocumentFiscalDetail(id: number, signal?: AbortSignal): Promise<{ selloRecibido: string | null }> {
+  return apiFetch<{ selloRecibido: string | null }>(`/api/dte/${id}`, {}, signal)
 }
 
 export interface ExistenciasDocumentos {

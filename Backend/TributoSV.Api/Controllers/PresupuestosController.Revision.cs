@@ -91,6 +91,12 @@ public sealed partial class PresupuestosController
     {
         var lineas = await db.LineasPresupuesto.AsNoTracking().Where(x => x.EmpresaId == origen.EmpresaId && x.PresupuestoId == origen.Id)
             .OrderBy(x => x.Posicion).ToListAsync(ct);
+        foreach (var productoId in lineas.Select(l => l.ProductoId).OfType<long>().Distinct().Order())
+        {
+            var producto = await db.BloquearProductoInventarioAsync(origen.EmpresaId, productoId, ct);
+            if (producto?.UnidadCodigo is null || lineas.Any(l => l.ProductoId == productoId && l.UnidadCodigo != producto.UnidadCodigo))
+                throw new ConflictException("Hay unidades por verificar. Revisa el presupuesto antes de crear una versión.");
+        }
         var copia = new Presupuesto
         {
             EmpresaId = origen.EmpresaId, GrupoVersion = origen.GrupoVersion, NumeroVersion = origen.NumeroVersion + 1,
@@ -98,7 +104,7 @@ public sealed partial class PresupuestosController
             Subtotal = origen.Subtotal, Iva = origen.Iva, CreadoPor = actor, ActualizadoPor = actor, CreadoEn = fecha, ActualizadoEn = fecha,
             ClaveCreacion = Guid.NewGuid(), HuellaCreacion = origen.HuellaCreacion, Revision = Guid.NewGuid(),
             Lineas = lineas.Select(l => new LineaPresupuesto { EmpresaId = l.EmpresaId, Posicion = l.Posicion,
-                ProductoId = l.ProductoId, Codigo = l.Codigo, Nombre = l.Nombre, TipoItemCodigo = l.TipoItemCodigo,
+                ProductoId = l.ProductoId, Codigo = l.Codigo, Nombre = l.Nombre, TipoItemCodigo = l.TipoItemCodigo, UnidadCodigo = l.UnidadCodigo,
                 Cantidad = l.Cantidad, PrecioUnitario = l.PrecioUnitario, Comentario = l.Comentario, Subtotal = l.Subtotal, Iva = l.Iva }).ToList()
         };
         db.Presupuestos.Add(copia);

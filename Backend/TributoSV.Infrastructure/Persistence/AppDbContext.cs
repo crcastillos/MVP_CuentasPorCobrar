@@ -64,6 +64,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
     public DbSet<OneTimeCode> OneTimeCodes { get; set; } = null!;
     public DbSet<SmtpSettings> SmtpSettings { get; set; } = null!;
+    public DbSet<PagoProveedor> PagosProveedores { get; set; } = null!;
 
     public long? EmpresaCarteraId { get; internal set; }
 
@@ -105,8 +106,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
     public IQueryable<LineaIngresoInventario> Existencias(long empresa) =>
         LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.Compensacion == null);
 
+    public IQueryable<LineaIngresoInventario> ConSaldoFisico(long empresa) =>
+        Existencias(empresa).Where(x => x.Cantidad > x.SalidasInternas.Sum(s => s.Cantidad) + x.DescargosVenta.Sum(s => s.Cantidad));
+
     public IQueryable<LineaIngresoInventario> ConSaldo(long empresa) =>
-        Existencias(empresa).Where(x => x.Cantidad > x.SalidasInternas.Sum(s => s.Cantidad));
+        ConSaldoFisico(empresa).Where(x => !x.PendienteDisposicion);
 
     public async Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct)
     {

@@ -297,8 +297,9 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private async Task<List<RetencionItemDto>> LineasAsync(Documento documento, CancellationToken ct)
     {
-        using var original = JsonDocument.Parse(documento.JsonOriginal);
-        original.RootElement.TryGetProperty("cuerpoDocumento", out var cuerpo);
+        using var original = documento.JsonOriginal is null ? null : JsonDocument.Parse(documento.JsonOriginal);
+        JsonElement cuerpo = default;
+        original?.RootElement.TryGetProperty("cuerpoDocumento", out cuerpo);
         var items = await _db.DocumentoItems.AsNoTracking().Where(i => i.DocumentoId == documento.Id)
             .OrderBy(i => i.Orden).ToListAsync(ct);
         return items.Select(item => ReglasFinancieras.Linea(documento.TipoDte, item,

@@ -7,6 +7,8 @@ description: "Diseña, revisa y ajusta interfaces de Cuentas por Cobrar (ERP INN
 
 ## Diseña según la tarea
 
+- Elige la solución más sencilla que cumpla el caso aprobado; incluye solo los campos, acciones y controles necesarios, sin hipótesis ni variantes por si acaso. Reutiliza componentes y preserva seguridad, integridad, accesibilidad y reglas aprobadas.
+
 - Aplica Design Thinking de forma proporcionada: identifica usuario y rol, tarea, contexto y decisión principal; revisa el recorrido existente y valida el resultado. Para una vista nueva o rediseño importante define brevemente jerarquía, móvil y componentes. Un ajuste puntual no necesita un plan aparte.
 - Usa datos o ejemplos representativos sin exponer información privada. En el acceso público solo muestra marca, inicio de sesión y recuperación: no muestres DTE, saldos, clientes ni ejemplos de cartera, aunque sean ficticios.
 - Da intención a tipografía, escala, alineación, espacio y contraste. Agrupa la información por tarea y orden de lectura; destaca lo necesario para decidir y evita monotonía, adornos y tarjetas idénticas sin jerarquía. Respeta movimiento reducido.

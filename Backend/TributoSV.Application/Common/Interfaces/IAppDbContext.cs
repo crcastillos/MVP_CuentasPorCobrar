@@ -37,6 +37,7 @@ public interface IAppDbContext
     DbSet<TipoDocumentoIdentificacion> TiposDocumentoIdentificacion { get; }
     DbSet<TipoEstablecimiento> TiposEstablecimiento { get; }
     DbSet<FormaPago> FormasPago { get; }
+    DbSet<PagoProveedor> PagosProveedores { get; }
     DbSet<ActividadEconomica> ActividadesEconomicas { get; }
     DbSet<CatalogoImportacion> CatalogoImportaciones { get; }
     DbSet<Pais> Paises { get; }
@@ -47,6 +48,7 @@ public interface IAppDbContext
     DbSet<Empresa> Empresas { get; }
     DbSet<Proveedor> Proveedores { get; }
     DbSet<Producto> Productos { get; }
+    DbSet<LineaPresupuesto> LineasPresupuesto { get; }
     DbSet<LineaIngresoInventario> LineasIngresoInventario { get; }
     DbSet<EstadoClienteAuditoria> AuditoriasEstadoCliente { get; }
 

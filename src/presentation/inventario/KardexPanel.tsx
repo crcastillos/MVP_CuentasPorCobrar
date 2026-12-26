@@ -131,15 +131,18 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
       filas={datos.movimientos.map(x => ({
         id: x.id, codigo: x.codigo, titulo: x.producto, datos: <>
           <p>{fecha(x.fechaRecepcion)} · {x.bodega} · {x.estante}</p>
-          <p>{x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'salida_interna' ? 'Salida' : 'Entrada'} <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
+          <p>{x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'salida_interna' || x.tipoMovimiento === 'descargo_venta' ? 'Salida' : 'Entrada'} <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
           <p>Costo unitario <strong>{formatMoney(x.costoUnitario)}</strong></p>
+          {x.tipoMovimiento === 'devolucion_cliente' && <p>Condición: {x.condicion === 'apta' ? 'Apta' : x.condicion === 'danada' ? 'Dañada' : 'Vencida'}</p>}
+          {x.disponible != null && <p>Disponible {x.disponible}</p>}
+          {x.pendienteDisposicion != null && <p>Pendiente de disposición {x.pendienteDisposicion}</p>}
           {x.lote && <p>Lote {x.lote}{x.caducidad && ' · Caducidad ' + fecha(x.caducidad)}</p>}
           {x.serie && <p>Serie {x.serie}</p>}
         </>,
-        estado: x.valeId || x.tipoMovimiento === 'compensacion'
-          ? <InsigniaEstado tono="atencion" icono={ArrowUpFromLine}>{x.valeId ? 'Salida por uso interno' : 'Salida por cambio de destino'}</InsigniaEstado>
+        estado: x.tipoMovimiento === 'devolucion_cliente' ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Devolución de cliente</InsigniaEstado> : x.valeId || x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'descargo_venta'
+          ? <InsigniaEstado tono="atencion" icono={ArrowUpFromLine}>{x.tipoMovimiento === 'descargo_venta' ? 'Salida por venta' : x.valeId ? 'Salida por uso interno' : 'Salida por cambio de destino'}</InsigniaEstado>
           : <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Ingreso</InsigniaEstado>,
-        acciones: x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId) }}>Ver vale {x.valeId}</Button>
+        acciones: x.devolucionId ? null : x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId ?? undefined) }}>Ver vale {x.valeId}</Button>
             : <Button size="sm" variant="secondary" onClick={() => { setVale(undefined); setIngreso(x.ingresoId) }}>Ver ingreso {x.ingresoId}</Button>,
       }))} />
     {vale !== undefined && <div className="space-y-2">

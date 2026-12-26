@@ -21,7 +21,7 @@ public sealed partial class CuentasPorCobrarService
     public async Task<ReporteRetencionesDto> ReporteRetencionesAsync(FiltrosReporteGeneral filtros, string usuario, CancellationToken ct)
     {
         var consulta = DocumentosDelPeriodo(filtros, usuario)
-            .Where(d => d.TipoDte == "01" || d.TipoDte == "03")
+            .Where(d => (d.TipoDte == "01" || d.TipoDte == "03") && d.JsonOriginal != null)
             .Select(d => new
             {
                 d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision, d.CodigoGeneracion, d.SelloRecibido,
@@ -38,7 +38,7 @@ public sealed partial class CuentasPorCobrarService
         await foreach (var d in consulta.AsAsyncEnumerable().WithCancellation(ct))
         {
             // El registro y NIT deben corresponder al receptor tal como figura en cada DTE.
-            using var original = JsonDocument.Parse(d.JsonOriginal);
+            using var original = JsonDocument.Parse(d.JsonOriginal!);
             var raiz = original.RootElement;
             var receptor = raiz.TryGetProperty("receptor", out var valor) ? valor : default;
             var identificacion = raiz.TryGetProperty("identificacion", out var identificacionDte) ? identificacionDte : default;
@@ -54,8 +54,8 @@ public sealed partial class CuentasPorCobrarService
                 && !CoincideDocumento(filtroIdentificacion, nit) && !CoincideDocumento(filtroIdentificacion, nrc)
                 && !CoincideDocumento(filtroIdentificacion, documentoCliente))
                 continue;
-            documentos.Add(new(d.Id, d.NumeroControl, d.TipoDte, d.FechaEmision,
-                codigoGeneracion, selloRecibido, cliente, nit, nrc, d.Moneda, d.Retencion));
+            documentos.Add(new(d.Id, d.NumeroControl!, d.TipoDte, d.FechaEmision,
+                codigoGeneracion!, selloRecibido, cliente, nit, nrc, d.Moneda, d.Retencion));
         }
 
         var totales = documentos.GroupBy(d => d.Moneda).Select(g => new TotalRetencionReporteDto(

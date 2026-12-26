@@ -6,7 +6,7 @@ export type AccionPresupuesto = 'enviar' | 'aprobar' | 'observar' | 'rechazar' |
 type VersionPresupuesto = { id: number; numeroVersion: number; estado: EstadoPresupuesto }
 export type BloqueComentario = { formato: 'texto' | 'vineta' | 'numero'; segmentos: { texto: string; negrita: boolean }[] }
 export type OpcionPresupuesto = { id: number; nombre: string; codigo?: string }
-export type ProductoPresupuesto = OpcionPresupuesto & { tipoItemCodigo: string; saldo: string | null }
+export type ProductoPresupuesto = OpcionPresupuesto & { tipoItemCodigo: string; saldo: string | null; unidadCodigo: string | null; unidadNombre: string | null }
 export type CapturaPresupuesto = {
   claveCreacion: string; revision?: string; tipo: TipoPresupuesto; clienteId: number; validoHasta: string | null
   comentarios: BloqueComentario[]
@@ -21,7 +21,7 @@ export type DetallePresupuesto = Omit<CapturaPresupuesto, 'clienteId' | 'lineas'
     historial: { id: number; accion: AccionPresupuesto | 'editar'; texto: string | null; fecha: string; actor: string | null; numeroVersion: number }[]
   }
   lineas: (CapturaPresupuesto['lineas'][number] & {
-    codigo: string | null; nombre: string | null; tipoItemCodigo: string | null; saldo: string | null
+    codigo: string | null; nombre: string | null; tipoItemCodigo: string | null; saldo: string | null; unidadCodigo: string | null; unidadNombre: string | null
     subtotal: string; iva: string; total: string
   })[]
 }
@@ -33,7 +33,7 @@ export type DocumentoPresupuesto = {
   cliente: { nombre: string; domicilio: string | null; correo: string | null; telefono: string | null }
   comentarios: BloqueComentario[]
   subtotal: string; iva: string | null; total: string; notaRedondeo: boolean
-  lineas: { codigo: string | null; nombre: string | null; comentario: string
+  lineas: { codigo: string | null; nombre: string | null; unidadCodigo: string | null; unidadNombre: string | null; comentario: string
     cantidad: string | null; precioUnitario: string | null; importe: string }[]
 }
 export const documentoPresupuesto = (id: number, signal: AbortSignal) =>

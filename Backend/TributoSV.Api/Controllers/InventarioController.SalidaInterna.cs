@@ -24,6 +24,8 @@ public sealed partial class InventarioController
             && x.Ingreso.FechaRecepcion <= hoy && (x.Caducidad == null || x.Caducidad >= hoy)
             && ((x.CompraLineaId != null && x.Ingreso.CompraId != null
                 && x.CompraLinea!.CompraId == x.Ingreso.CompraId && x.CompraLinea.Destino == LineaCompra.Inventario)
+                || (x.EsDevolucionCliente && x.DevolucionCliente != null &&
+                    x.DevolucionCliente.Devolucion.EmpresaId == empresa)
                 || db.Set<AsignacionConciliacion>().Any(a => a.Activa && a.IngresoLineaId == x.Id
                     && a.Conciliacion.EmpresaId == empresa && a.Conciliacion.IngresoId == x.IngresoId
                     && db.Set<LineaCompra>().Any(l => l.Id == a.CompraLineaId &&
@@ -40,7 +42,7 @@ public sealed partial class InventarioController
                 x.Id, x.IngresoId, x.ProductoId, x.Producto.Codigo, Producto = x.Producto.Nombre,
                 x.EstanteId, Estante = x.Estante.Codigo, Bodega = x.Estante.Bodega.Nombre,
                 x.Ingreso.FechaRecepcion, x.Control, x.Unidad, x.Lote, x.Caducidad, x.Serie, x.CostoUnitario,
-                Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad),
+                Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad) - x.DescargosVenta.Sum(l => l.Cantidad),
             }).ToListAsync(ct);
         return Ok(filas.Select(x => new {
             x.Id, x.IngresoId, x.ProductoId, x.Codigo, x.Producto, x.EstanteId, x.Estante, x.Bodega,
@@ -92,7 +94,7 @@ public sealed partial class InventarioController
         var ahora = DateTime.UtcNow;
         var hoy = FechaSalidaInterna(ahora);
         var saldos = await OrigenesSalidaInterna(empresa, hoy).Where(x => ids.Contains(x.Id))
-            .Select(x => new { x.Id, Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad), x.Serie })
+            .Select(x => new { x.Id, Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad) - x.DescargosVenta.Sum(l => l.Cantidad), x.Serie })
             .ToDictionaryAsync(x => x.Id, ct);
         foreach (var linea in lineas)
             if (!saldos.TryGetValue(linea.IngresoLineaId, out var saldo) || saldo.Disponible < linea.Cantidad

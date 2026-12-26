@@ -11,7 +11,7 @@ import { EmptyState } from '../ui/States'
 import './MainMenu.css'
 
 type VistaCompras = 'proveedores' | 'registroCompras' | 'cuentasPorPagar'
-type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna'
+type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones'
 
 interface DatosTarjeta {
   id: string
@@ -29,6 +29,13 @@ const modulos: Modulo[] = [
     titulo: 'Ventas',
     descripcion: 'Clientes y presupuestos.',
     Icono: iconos.ventas,
+    tone: 'teal',
+  },
+  {
+    id: 'facturacion',
+    titulo: 'Facturación',
+    descripcion: 'Factura presupuestos aprobados.',
+    Icono: iconos.facturacion,
     tone: 'teal',
   },
   {
@@ -83,6 +90,7 @@ function useFocoMenu(enfocar?: string) {
 
 const iconoTono: Record<string, string> = {
   ventas: 'bg-(--acento) text-white',
+  facturacion: 'bg-(--acento) text-white',
   cobros: 'bg-(--acento) text-white',
   compras: 'bg-(--acento) text-white',
   bodega: 'bg-(--acento) text-white',
@@ -132,19 +140,22 @@ function TarjetaPanel({ item, onSelect, metrica }: {
   item: ItemNavegacion; onSelect: (destino: Destino) => void; metrica?: Metrica
 }) {
   const modulo = [empresas, ...modulos, presupuestos].find(m => m.id === item.modulo)
-  const hijos = item.hijos ?? []
+  const titulo = item.id === 'bodega' ? 'Inventario' : item.titulo
+  const hijos = item.id === 'facturacion'
+    ? [{ id: 'por-facturar', titulo: 'Presupuestos por facturar', destino: item.destino }]
+    : item.hijos ?? []
   const Icono = item.Icono
   return (
     <div data-modulo-menu={item.id} className="min-w-0">
       <Card className="menu-tarjeta group h-full gap-0 bg-white border-menu-filete py-0 shadow-xs">
         <Button unstyled type="button" onClick={() => onSelect(item.destino)}
-          aria-label={`Abrir ${item.titulo}`}
+          aria-label={`Abrir ${titulo}`}
           className="flex w-full items-start gap-3 rounded-t-[1.75rem] p-5 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-menu-azul">
           <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${iconoTono[item.id] ?? iconoTono.configuraciones}`}>
             <Icono className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold leading-tight text-menu-tinta">{item.titulo}</span>
+            <span className="block text-base font-semibold leading-tight text-menu-tinta">{titulo}</span>
             {modulo?.descripcion ? <span className="mt-1 block text-sm leading-snug text-menu-gris">{modulo.descripcion}</span> : null}
           </span>
           <ChevronRight aria-hidden="true" className="menu-flecha mt-1 h-4 w-4 shrink-0 text-(--acento,var(--color-menu-azul))" />
@@ -156,7 +167,7 @@ function TarjetaPanel({ item, onSelect, metrica }: {
           </p>
         ) : null}
         {hijos.length > 0 ? (
-          <ul aria-label={`Accesos de ${item.titulo}`} className="flex flex-wrap gap-2 border-t border-menu-filete px-4 py-3">
+          <ul aria-label={`Accesos de ${titulo}`} className="flex flex-wrap gap-2 border-t border-menu-filete px-4 py-3">
             {hijos.map(hijo => (
               <li key={hijo.id}>
                 <Button type="button" variant="outline" size="sm" onClick={() => onSelect(hijo.destino)}
@@ -286,6 +297,8 @@ const catalogosBodega: (DatosTarjeta & { id: VistaBodega })[] = [
 ]
 
 const operacionesBodega: (DatosTarjeta & { id: VistaBodega })[] = [
+  { id: 'devoluciones', titulo: 'Devoluciones', descripcion: 'Registra y consulta devoluciones de clientes.', Icono: iconos.devoluciones, tone: 'sky' },
+  { id: 'despachos', titulo: 'Despachos', descripcion: 'Registra y consulta las entregas de ventas.', Icono: iconos.despachos, tone: 'sky' },
   { id: 'ingresos', titulo: 'Ingresos', descripcion: 'Registra la recepción física de productos.', Icono: iconos.ingresos, tone: 'sky' },
   { id: 'inventario', titulo: 'Existencias', descripcion: 'Consulta la cantidad disponible por producto y estante.', Icono: iconos.inventario, tone: 'sky' },
   { id: 'salidaInterna', titulo: 'Salida por uso interno', descripcion: 'Registra un vale para un equipo y una orden de trabajo.', Icono: iconos.salidaInterna, tone: 'sky' },

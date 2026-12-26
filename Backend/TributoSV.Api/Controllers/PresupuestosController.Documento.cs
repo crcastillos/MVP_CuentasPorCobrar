@@ -34,7 +34,7 @@ public sealed partial class PresupuestosController
                     .OrderByDescending(v => v.NumeroVersion).Select(v => (long?)v.Id).FirstOrDefault(),
                 Lineas = p.Lineas.OrderBy(l => l.Posicion).Select(l => new
                 {
-                    l.Codigo, l.Nombre, l.Cantidad, l.PrecioUnitario, l.Comentario, l.Subtotal, l.Iva
+                    l.Codigo, l.Nombre, l.UnidadCodigo, unidadNombre = l.Unidad == null ? null : l.Unidad.Nombre, l.Cantidad, l.PrecioUnitario, l.Comentario, l.Subtotal, l.Iva
                 }).ToList(),
             }).AsSingleQuery().SingleOrDefaultAsync(ct);
         if (p is null) return NotFound();
@@ -65,7 +65,7 @@ public sealed partial class PresupuestosController
                 && Redondear(cantidad * (precio * 1.13m)) != l.Subtotal + l.Iva),
             lineas = p.Lineas.Select(l => new
             {
-                l.Codigo, l.Nombre, l.Comentario,
+                l.Codigo, l.Nombre, l.Comentario, l.UnidadCodigo, l.unidadNombre,
                 cantidad = l.Cantidad?.ToString("0.########", CultureInfo.InvariantCulture),
                 precioUnitario = (l.PrecioUnitario * (conIva ? 1.13m : 1m))?.ToString("0.00########", CultureInfo.InvariantCulture),
                 importe = Dinero(l.Subtotal + (conIva ? l.Iva : 0m)),

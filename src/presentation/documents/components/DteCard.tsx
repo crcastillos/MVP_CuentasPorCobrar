@@ -27,6 +27,7 @@ export interface DteCardData {
   diasCredito?: number | null
   /** El documento ya existe en el servidor: no se ofrece la acción de guardar. */
   alreadyStored?: boolean
+  pendienteFiscal?: boolean
 }
 
 interface DteCardProps {
@@ -74,13 +75,13 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
     {onGuardarCliente ? <IconButton label="Guardar como cliente" onClick={onGuardarCliente} tone="teal" revealTone>
       <ResumenGeneralIcon className="size-4" />
     </IconButton> : null}
-    <IconButton label="Copiar identificador" title={copied ? 'Copiado' : 'Copiar identificador'}
+    {!item.pendienteFiscal && <IconButton label="Copiar identificador" title={copied ? 'Copiado' : 'Copiar identificador'}
           onClick={() => void copiar()} tone="sky" revealTone={registered}>
       {copied ? <CheckIcon className="size-4 text-teal" /> : <CopyIcon className="size-4" />}
-    </IconButton>
-    <IconButton label={`Eliminar ${item.identificador}`} onClick={onDelete} disabled={deleting} tone="danger" revealTone={registered}>
+    </IconButton>}
+    {!item.pendienteFiscal && <IconButton label={`Eliminar ${item.identificador}`} onClick={onDelete} disabled={deleting} tone="danger" revealTone={registered}>
       {deleting ? <SpinnerIcon className="size-4" /> : <TrashIcon className="size-4" />}
-    </IconButton>
+    </IconButton>}
   </>
 
   // Registrados: un foco por registro (cliente y saldo) y un solo estado; el resto es metadato atenuado.
@@ -92,6 +93,7 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
 
     const documento = <p className="truncate text-xs text-muted-foreground" title={item.identificador}>
       {item.tipoDte ? `DTE-${item.tipoDte}` : 'Archivo'}{item.version != null ? ` · v${item.version}` : ''}
+      {item.pendienteFiscal && <span className="ml-2 inline-block rounded bg-warning-soft px-2 py-1 font-sans font-medium text-warning">Datos fiscales pendientes</span>}
     </p>
     const identificador = <p className="break-all font-mono text-[11px] tabular-nums text-muted-foreground" title={item.identificador}>
       {item.identificador}

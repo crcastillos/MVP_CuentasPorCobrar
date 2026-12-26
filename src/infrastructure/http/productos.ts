@@ -10,6 +10,7 @@ export interface Producto {
   tipoItemNombre: string
   tipoItemActivo: boolean
   tipoControlInventario: TipoControl | null
+  unidadCodigo: string | null; unidadNombre: string | null; unidadActiva: boolean; unidadEditable: boolean
 }
 
 export interface Clasificacion {
@@ -24,7 +25,8 @@ export const comprobarCodigoProducto = (codigo: string, signal: AbortSignal) =>
   apiFetch<{ existe: boolean }>(ruta + '/codigo-existe?' + new URLSearchParams({ codigo }), {}, signal)
 export const clasificacionesProductos = (signal: AbortSignal) =>
   apiFetch<Clasificacion[]>(ruta + '/clasificaciones', {}, signal)
-export const guardarProducto = (datos: { codigo?: string; nombre: string; tipoItemCodigo: string; tipoControlInventario?: TipoControl | null }, id?: number) =>
+export const unidadesProductos = (signal: AbortSignal) => apiFetch<Clasificacion[]>(ruta + '/unidades', {}, signal)
+export const guardarProducto = (datos: { codigo?: string; nombre: string; tipoItemCodigo: string; unidadCodigo?: string; tipoControlInventario?: TipoControl | null }, id?: number) =>
   apiFetch<Producto>(id === undefined ? ruta : ruta + '/' + id, {
     method: id === undefined ? 'POST' : 'PUT',
     body: JSON.stringify(datos),

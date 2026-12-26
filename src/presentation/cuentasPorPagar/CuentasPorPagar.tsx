@@ -17,10 +17,13 @@ import { Money } from '../ui/Money'
 import { ErrorState, LoadingState } from '../ui/States'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { PagosProveedor } from './PagosProveedor'
 
 const estados: Record<EstadoCuentaPorPagar, { texto: string; tono: 'warn' | 'sky' | 'neutral' }> = {
   pago_por_comprobar: { texto: 'Pago por comprobar', tono: 'warn' },
   pendiente_confirmado: { texto: 'Pendiente confirmado', tono: 'sky' },
+  pago_parcial: { texto: 'Pago parcial', tono: 'warn' },
+  pagada: { texto: 'Pagada', tono: 'sky' },
   por_conciliar: { texto: 'Por conciliar', tono: 'warn' },
   sin_importe: { texto: 'Sin importe', tono: 'neutral' },
   excluida_pruebas: { texto: 'Documento de prueba', tono: 'neutral' },
@@ -37,7 +40,7 @@ const centavos = (valor: string) => {
 const saldoConfirmado = (cuenta: DetalleCuentaPorPagar | import('../../infrastructure/http/cuentasPorPagar').CuentaPorPagar) => {
   const total = centavos(cuenta.totalDocumentado)
   const saldo = cuenta.saldoConfirmado === null ? null : centavos(cuenta.saldoConfirmado)
-  return cuenta.estado === 'pendiente_confirmado' && total !== null && total > 0n && saldo === total ? cuenta.saldoConfirmado : null
+  return ['pendiente_confirmado', 'pago_parcial', 'pagada'].includes(cuenta.estado) && total !== null && saldo !== null && saldo >= 0n && saldo <= total ? cuenta.saldoConfirmado : null
 }
 const condicion = (codigo: string | null) => condiciones.find(c => c.id === codigo)?.text ?? 'No indicada'
 const filtrosIniciales = { buscar: '', estado: '', moneda: '', vencimientoDesde: '', vencimientoHasta: '' }
@@ -118,12 +121,14 @@ function DetalleCuenta({ id, volver }: { id: number; volver: () => void }) {
           {dato.puedeRevisar && <Button onClick={() => setEditor(true)}>Revisar situación</Button>}</div>
         <dl className="grid gap-3 sm:grid-cols-3">
           <div><dt className="text-xs text-slate">Total documentado</dt><dd className="text-lg font-semibold"><Money value={dato.totalDocumentado} moneda={dato.moneda} /></dd></div>
+          {dato.pagadoRegistrado != null && <div><dt className="text-xs text-slate">Pagos registrados</dt><dd className="text-lg font-semibold"><Money value={dato.pagadoRegistrado} moneda={dato.moneda} /></dd></div>}
           <div><dt className="text-xs text-slate">Saldo confirmado</dt><dd className="text-lg font-semibold">{saldo === null ? dato.estado === 'sin_importe' ? 'No aplica' : dato.estado === 'por_conciliar' ? 'Por conciliar' : 'Por comprobar' : <Money value={saldo} moneda={dato.moneda} />}</dd></div>
           <div><dt className="text-xs text-slate">Vencimiento</dt><dd>{dato.vencimiento ? fecha(dato.vencimiento) : 'No indicado'}</dd></div>
         </dl>
         <p className="text-sm">Condición documentada: <strong>{condicion(dato.condicionDocumentada)}</strong></p>
         {saldo === null && <p className="text-sm text-slate">El documento no confirma por sí solo que se haya pagado al proveedor.</p>}
       </Card>
+      <PagosProveedor cuenta={dato} actualizado={consulta.recargar} />
       <Card className="space-y-3 p-4 sm:p-5"><h2 className="font-semibold">Historial de situación financiera</h2>
         {dato.historial.length ? <ol aria-label="Historial de situación financiera" className="ml-1.5 space-y-4 border-l-2 border-line pl-4">
           {dato.historial.map(e => <li key={e.id} className="relative text-sm wrap-anywhere"><span aria-hidden="true" className="absolute top-1 -left-[23px] size-3 rounded-full border-2 border-white bg-sky-deep" />

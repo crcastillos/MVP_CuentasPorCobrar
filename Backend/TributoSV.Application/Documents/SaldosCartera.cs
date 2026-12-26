@@ -57,7 +57,7 @@ public static class SaldosCartera
     }
 
     public static IQueryable<FilaSaldo> Filas(IQueryable<Documento> documentos, IAppDbContext db) => documentos
-        .Where(d => (d.TipoDte == "01" || d.TipoDte == "03") && d.Estado == EstadoDocumento.Validado)
+        .Where(d => (d.TipoDte == "01" || d.TipoDte == "03") && (d.Estado == EstadoDocumento.Validado || d.Estado == EstadoDocumento.PendienteFiscal))
         .Select(d => new FilaSaldo
         {
             Id = d.Id,

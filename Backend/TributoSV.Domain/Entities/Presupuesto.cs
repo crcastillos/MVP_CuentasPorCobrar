@@ -62,6 +62,8 @@ public sealed class LineaPresupuesto
     public string? Codigo { get; set; }
     public string? Nombre { get; set; }
     public string? TipoItemCodigo { get; set; }
+    public string? UnidadCodigo { get; set; }
+    public UnidadMedida? Unidad { get; set; }
     public decimal? Cantidad { get; set; }
     public decimal? PrecioUnitario { get; set; }
     public string Comentario { get; set; } = "";

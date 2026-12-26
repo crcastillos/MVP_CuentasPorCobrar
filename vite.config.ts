@@ -6,6 +6,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  optimizeDeps: {
+    // Los selectores de las pantallas diferidas deben estar listos antes de navegar.
+    include: ['cmdk', '@radix-ui/react-popover', '@radix-ui/react-select'],
+  },
   build: {
     rolldownOptions: {
       output: {
