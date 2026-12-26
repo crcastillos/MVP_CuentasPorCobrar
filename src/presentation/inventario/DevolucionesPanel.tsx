@@ -13,6 +13,8 @@ import { Combobox } from '../ui/Combobox'
 import { DateInput } from '../ui/DateInput'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
+import { RespaldoFiscalDialog, RespaldoFiscalResumen } from './RespaldoFiscalDialog'
+import type { Respaldo } from '../../infrastructure/http/respaldoFiscal'
 
 const etiquetas = { apta: 'Disponible', pendiente_disposicion: 'Pendiente de disposición', mixta: 'Mixta' } as const
 const fecha = (s: string) => s.slice(0, 10).split('-').reverse().join('/')
@@ -26,6 +28,8 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
   const [condicion, setCondicion] = useState(''), [bodegaId, setBodega] = useState(''), [estanteId, setEstante] = useState('')
   const [vista, setVista] = useState<'lista' | 'ventas' | 'pendientes' | 'detalle' | 'captura'>(ventaInicial ? 'captura' : 'lista')
   const [id, setId] = useState(ventaInicial ?? 0), [mensaje, setMensaje] = useState('')
+  const [vincular, setVincular] = useState(false)
+  const [correccion, setCorreccion] = useState<Respaldo>()
   const leer = useCallback((s: AbortSignal) => listarDevoluciones(pagina, tamano, buscar, estado, desde, hasta, s), [pagina, tamano, buscar, estado, desde, hasta])
   const lista = useLecturaFinanciera(vista === 'lista' ? leer : null)
   const leerVentas = useCallback((s: AbortSignal) => listarVentasDevolucion(pagina, tamano, buscar, s), [pagina, tamano, buscar])
@@ -42,6 +46,13 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
       <PageHeader title={`Devolución ${detalle.data.id}`} description={`${detalle.data.referencia} · ${detalle.data.cliente} · ${fecha(detalle.data.fecha)}`} />
       {detalle.data.numeroControl && <p className="text-sm text-slate">Número de control del DTE original: {detalle.data.numeroControl}</p>}
       <Estado valor={detalle.data.estado} /><p>Propiedad: {detalle.data.referenciaPropiedad}</p><p>Registró {detalle.data.confirmadoPor}</p>
+      <section className="space-y-3"><h2 className="text-lg font-semibold">Respaldos fiscales</h2>
+        {(detalle.data.respaldos ?? []).map(r => <div key={r.id}><RespaldoFiscalResumen respaldo={r} />
+          {detalle.data?.puedeVincularRespaldo && r.tipo !== 'invalidacion' && <Button variant="secondary" size="sm" onClick={() => setCorreccion(r)}>Corregir asignación</Button>}</div>)}
+        {detalle.data.puedeVincularRespaldo && <Button onClick={() => setVincular(true)}>Vincular respaldo fiscal</Button>}
+      </section>
+      {vincular && <RespaldoFiscalDialog id={id} cerrar={() => setVincular(false)} guardado={() => { setVincular(false); setMensaje('Respaldo fiscal vinculado.'); detalle.recargar() }} />}
+      {correccion && <RespaldoFiscalDialog id={id} corregir={correccion} cerrar={() => setCorreccion(undefined)} guardado={() => { setCorreccion(undefined); setMensaje('Asignación corregida.'); detalle.recargar() }} />}
       {detalle.data.lineas.map(l => <div key={l.id} className="space-y-3 rounded-xl border border-line p-4">
         <h2 className="text-base font-semibold text-navy">{l.nombre}</h2><Estado valor={l.estado} />
         <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">

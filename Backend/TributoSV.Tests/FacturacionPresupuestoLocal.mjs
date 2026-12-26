@@ -523,6 +523,7 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
     SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'LOTE',5,0.12345678,'59','RETORNO-TEST','${hoy}'::date+15
     FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
   const pedido = presupuesto('01', 81, producto, retornoOrigen, 5)
+  pedido.fiscal.selloRecibido = 'S'.repeat(40)
   const factura = expect(await api(pedido.ruta, 'POST', { ...pedido.captura, modo: 'completo', datosFiscales: pedido.fiscal }), 201)
   const rutaEntrega = rutaDespacho(factura)
   let ficha = expect(await api(rutaEntrega), 200)
@@ -565,6 +566,197 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
   assert.deepEqual(expect(await api(`dte/${factura.documentoId}/json`),200),jsonAntes)
   assert.equal(sql("SELECT md5(coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.id)::text,'')) FROM asignaciones_bajo_pedido a"),asignacionesAntes)
   const guardadaApta = expect(await api(`${devoluciones}/${pruebaRepetida[0].data.id}`),200)
+  const respaldoRuta = `${devoluciones}/${guardadaApta.id}/respaldo-fiscal`
+  const esquemaRetorno = JSON.parse(readFileSync('Backend/TributoSV.Api/Proveedores/Esquemas/fe-eret-v1.json', 'utf8'))
+  function ejemploEsquema(s) {
+    if (Object.hasOwn(s, 'const')) return s.const
+    if (s.enum) return s.enum[0]
+    const tipo = Array.isArray(s.type) ? (s.type.includes('null') ? 'null' : s.type[0]) : s.type
+    if (tipo === 'null') return null
+    if (tipo === 'object') return Object.fromEntries((s.required ?? []).map(k => [k, ejemploEsquema(s.properties[k])]))
+    if (tipo === 'array') return Array.from({ length: s.minItems ?? 1 }, () => ejemploEsquema(s.items))
+    if (tipo === 'integer' || tipo === 'number') return Math.max(s.minimum ?? 0, (s.exclusiveMinimum ?? -1) + 1)
+    if (tipo === 'boolean') return true
+    return s.format === 'date' ? hoy : 'X'.repeat(Math.max(s.minLength ?? 0, 1))
+  }
+  const retornoFiscal = ejemploEsquema(esquemaRetorno)
+  const original = JSON.parse(sql(`SELECT json_original::text FROM documentos WHERE id=${factura.documentoId}`))
+  Object.assign(retornoFiscal.identificacion, { ambiente: original.identificacion.ambiente, codigoGeneracion: randomUUID().toUpperCase(),
+    fecEmi: hoy, horEmi: '10:11:12' })
+  retornoFiscal.documentoRelacionado = [{ tipoDocumento: '01', codigoGeneracion: original.identificacion.codigoGeneracion, fechaEmision: hoy }]
+  Object.assign(retornoFiscal.cuerpoDocumento[0], { codigoGeneracion: original.identificacion.codigoGeneracion,
+    codigo: original.cuerpoDocumento[0].codigo, descripcion: original.cuerpoDocumento[0].descripcion,
+    uniMedida: original.cuerpoDocumento[0].uniMedida, cantidad: 2 })
+  const fuenteSinEvidencia = { contenidoJson: JSON.stringify(retornoFiscal), documentoId: null, selloRecibido: null, verificacion: null }
+  const borradorRespaldo = expect(await api(respaldoRuta + '/previsualizar', 'POST', fuenteSinEvidencia), 200)
+  assert.equal(borradorRespaldo.estadoVerificacion, 'por_verificar')
+  assert.equal(borradorRespaldo.puedeConfirmar, false)
+  expect(await api(respaldoRuta + '/previsualizar', 'POST', fuenteSinEvidencia, 'compras-b'), 404)
+  expect(await api(respaldoRuta + '/previsualizar', 'POST', fuenteSinEvidencia, 'compras-revisor'), 403)
+  const evidenciaRespaldo = { ...fuenteSinEvidencia, selloRecibido: 'SELLO-RETORNO-SINTETICO',
+    verificacion: { tipo: 'consulta_manual', referencia: 'Consulta sintética de evento', fecha: hoy, resultado: 'recibido' } }
+  const revisionFiscal = expect(await api(respaldoRuta + '/previsualizar', 'POST', evidenciaRespaldo), 200)
+  assert.equal(revisionFiscal.puedeConfirmar, true)
+  const coberturaFiscal = [{ devolucionId: guardadaApta.id, lineaDevolucionId: guardadaApta.lineas[0].id,
+    numeroItemFiscal: retornoFiscal.cuerpoDocumento[0].numItem, cantidad: '1' }]
+  const confirmarFiscal = { ...evidenciaRespaldo, revision: revisionFiscal.revision, clave: randomUUID(), coberturas: coberturaFiscal }
+  const kardexAntesFiscal = expect(await api(`inventario/kardex?productoId=${producto}`), 200)
+  const confirmacionesFiscales = await Promise.all([api(respaldoRuta, 'POST', confirmarFiscal), api(respaldoRuta, 'POST', confirmarFiscal)])
+  assert.deepEqual(confirmacionesFiscales.map(x => x.status), [200, 200], JSON.stringify(confirmacionesFiscales))
+  assert.equal(confirmacionesFiscales[0].data.id, confirmacionesFiscales[1].data.id)
+  assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), kardexAntesFiscal)
+  assert.deepEqual(expect(await api(`dte/${factura.documentoId}/cobros/resumen`), 200), financieroAntes)
+  const resumenFiscal = expect(await api(`${devoluciones}/${guardadaApta.id}`), 200)
+  assert.equal(resumenFiscal.respaldos.length, 1)
+  assert.equal(resumenFiscal.respaldos[0].coberturas[0].cantidad, '1')
+  const consultarFiscal = expect(await api(`dte/${factura.documentoId}/respaldos-devolucion`), 200)
+  assert.equal(consultarFiscal.respaldos[0].id, confirmacionesFiscales[0].data.id)
+  const corregirRevision = expect(await api(respaldoRuta + '/previsualizar', 'POST', evidenciaRespaldo), 200)
+  const correccionFiscal = { revision: corregirRevision.revision, clave: randomUUID(), motivo: 'Ajuste sintético',
+    coberturas: [{ ...coberturaFiscal[0], cantidad: '2' }] }
+  expect(await api(respaldoRuta + '/' + confirmacionesFiscales[0].data.id, 'PUT', correccionFiscal), 200)
+  assert.equal(expect(await api(`${devoluciones}/${guardadaApta.id}`), 200).respaldos[0].coberturas[0].cantidad, '2')
+  expect(await api(respaldoRuta + '/' + confirmacionesFiscales[0].data.id, 'PUT', { ...correccionFiscal, clave: randomUUID(),
+    coberturas: [{ ...coberturaFiscal[0], cantidad: '3' }] }), 409)
+  const devDanadaId = carrera.find(x => x.status === 201).data.id
+  const devDanada = expect(await api(`${devoluciones}/${devDanadaId}`), 200)
+  const rutaDanada = `${devoluciones}/${devDanadaId}/respaldo-fiscal`
+  const fiscalCompetidor = structuredClone(retornoFiscal)
+  fiscalCompetidor.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+  fiscalCompetidor.cuerpoDocumento[0].cantidad = 3
+  const fuenteCompetidora = { ...evidenciaRespaldo, contenidoJson: JSON.stringify(fiscalCompetidor) }
+  const revisionCompetidora = expect(await api(rutaDanada + '/previsualizar', 'POST', fuenteCompetidora), 200)
+  const propuestaCompetidora = { ...fuenteCompetidora, revision: revisionCompetidora.revision,
+    coberturas: [{ devolucionId: devDanadaId, lineaDevolucionId: devDanada.lineas[0].id,
+      numeroItemFiscal: fiscalCompetidor.cuerpoDocumento[0].numItem, cantidad: '2' }] }
+  const competenciaFiscal = await Promise.all([
+    api(rutaDanada, 'POST', { ...propuestaCompetidora, clave: randomUUID() }),
+    api(rutaDanada, 'POST', { ...propuestaCompetidora, clave: randomUUID() }),
+  ])
+  assert.deepEqual(competenciaFiscal.map(x => x.status).sort(), [200, 409], JSON.stringify(competenciaFiscal))
+  const esquemaInvalidacion = JSON.parse(readFileSync('Backend/TributoSV.Api/Proveedores/Esquemas/invalidacion-schema-v3.json', 'utf8'))
+  const eventoInvalidacion = ejemploEsquema(esquemaInvalidacion)
+  Object.assign(eventoInvalidacion.identificacion, { ambiente: original.identificacion.ambiente,
+    codigoGeneracion: randomUUID().toUpperCase(), fecEmi: hoy, horEmi: '10:11:12' })
+  Object.assign(eventoInvalidacion.documento, { tipoDte: '01', codigoGeneracion: original.identificacion.codigoGeneracion,
+    numeroControl: original.identificacion.numeroControl, selloRecibido: pedido.fiscal.selloRecibido, fecEmi: hoy })
+  eventoInvalidacion.motivo.tipoAnulacion = 3
+  const evidenciaEvento = { documentoId: null, contenidoJson: JSON.stringify(eventoInvalidacion),
+    selloRecibido: 'SELLO-EVENTO-SINTETICO', verificacion: { tipo: 'constancia', referencia: 'Constancia sintética de invalidación',
+      fecha: hoy, resultado: 'recibido' } }
+  const revisionEvento = expect(await api(respaldoRuta + '/previsualizar', 'POST', evidenciaEvento), 200)
+  const eventoGuardado = expect(await api(respaldoRuta, 'POST', { ...evidenciaEvento, revision: revisionEvento.revision,
+    clave: randomUUID(), coberturas: [] }), 200)
+  assert.equal(eventoGuardado.tipo, 'invalidacion')
+  assert.equal(eventoGuardado.coberturas[0].lineaDevolucionId, null)
+  assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), kardexAntesFiscal)
+  assert.deepEqual(expect(await api(`dte/${factura.documentoId}/cobros/resumen`), 200), financieroAntes)
+  console.log('ERP-06-04: invalidación v3 documentada, sin cambios en CxC ni Kardex.')
+  const origenCcf = Number(sql(`INSERT INTO lineas_ingreso_inventario
+    (empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad,lote,caducidad)
+    SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'LOTE',2,0.12345678,'59','NOTA-CREDITO-TEST','${hoy}'::date+15
+    FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+  const pedidoCcf = presupuesto('03', 83, producto, origenCcf, 2)
+  const facturaCcf = expect(await api(pedidoCcf.ruta, 'POST', { ...pedidoCcf.captura, modo: 'completo',
+    datosFiscales: pedidoCcf.fiscal }), 201)
+  const entregaCcfRuta = rutaDespacho(facturaCcf)
+  const entregaCcf = expect(await api(entregaCcfRuta), 200)
+  const descargoCcf = entregaCcf.lineas[0].origenes[0].descargoId
+  const despachoCcf = expect(await api(entregaCcfRuta, 'POST', { clave: randomUUID(), revision: 0,
+    lineas: [{ descargoId: descargoCcf, cantidad: '2' }] }), 201)
+  const fichaCcf = expect(await api(`${devoluciones}/ventas/${entregaCcf.ventaId}`), 200)
+  const devCcfId = expect(await api(devoluciones, 'POST', { clave: randomUUID(), ventaId: entregaCcf.ventaId,
+    revision: fichaCcf.revision, propiedadAcreditada: true, tipoPropiedad: 'propia', referenciaPropiedad: 'Aceptación sintética',
+    lineas: [{ despachoId: despachoCcf.despachoId, descargoId: descargoCcf, cantidad: '1', condicion: 'apta',
+      estanteId, motivo: 'Devolución sintética' }] }), 201).id
+  const detalleCcf = expect(await api(`${devoluciones}/${devCcfId}`), 200)
+  const originalCcf = JSON.parse(sql(`SELECT json_original::text FROM documentos WHERE id=${facturaCcf.documentoId}`))
+  const esquemaNc = JSON.parse(readFileSync('Backend/TributoSV.Api/Proveedores/Esquemas/fe-nc-v4.json', 'utf8'))
+  const notaFiscal = ejemploEsquema(esquemaNc)
+  Object.assign(notaFiscal.identificacion, { ambiente: originalCcf.identificacion.ambiente,
+    codigoGeneracion: randomUUID().toUpperCase(), numeroControl: 'DTE-05-M001P001-000000000000083',
+    fecEmi: hoy, horEmi: '10:11:12', tipoMoneda: 'USD' })
+  for (const seccion of ['emisor', 'receptor'])
+    for (const campo of Object.keys(notaFiscal[seccion]))
+      if (Object.hasOwn(originalCcf[seccion], campo)) notaFiscal[seccion][campo] = originalCcf[seccion][campo]
+  notaFiscal.documentoRelacionado = [{ tipoDocumento: '03', tipoGeneracion: 2,
+    numeroDocumento: originalCcf.identificacion.codigoGeneracion, fechaEmision: hoy }]
+  Object.assign(notaFiscal.cuerpoDocumento[0], { numeroDocumento: originalCcf.identificacion.codigoGeneracion,
+    codigo: originalCcf.cuerpoDocumento[0].codigo, descripcion: 'Descripción alternativa legítima',
+    uniMedida: originalCcf.cuerpoDocumento[0].uniMedida, cantidad: 1 })
+  notaFiscal.resumen.totalLetras = 'CERO DOLARES'
+  const notaRegistrada = expect(await api('dte', 'POST', { documento: notaFiscal, condicionPago: 'CONTADO' }), 201)
+  const fuenteNc = { documentoId: notaRegistrada.id, contenidoJson: null, selloRecibido: 'SELLO-NC-SINTETICO',
+    verificacion: { tipo: 'constancia', referencia: 'Constancia sintética NC', fecha: hoy, resultado: 'recibido' } }
+  const rutaNc = `${devoluciones}/${devCcfId}/respaldo-fiscal`
+  const revisionNc = expect(await api(rutaNc + '/previsualizar', 'POST', fuenteNc), 200)
+  const saldoCcfAntes = expect(await api(`dte/${facturaCcf.documentoId}/cobros/resumen`), 200)
+  const kardexCcfAntes = expect(await api(`inventario/kardex?productoId=${producto}`), 200)
+  const resultadoNc = expect(await api(rutaNc, 'POST', { ...fuenteNc, revision: revisionNc.revision, clave: randomUUID(),
+    coberturas: [{ devolucionId: devCcfId, lineaDevolucionId: detalleCcf.lineas[0].id,
+      numeroItemFiscal: notaFiscal.cuerpoDocumento[0].numItem, cantidad: '1' }] }), 200)
+  assert.equal(resultadoNc.tipo, 'nota_credito')
+  assert.equal(resultadoNc.estadoNota, 'sin_aplicar')
+  assert.deepEqual(expect(await api(`dte/${facturaCcf.documentoId}/cobros/resumen`), 200), saldoCcfAntes)
+  assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), kardexCcfAntes)
+  console.log('ERP-06-04: NC v4 sobre CCF, evidencia y descripción alternativa, sin cambios en CxC ni Kardex.')
+  const ventasMultiples = []
+  for (const numero of [91, 92]) {
+    const origenMultiple = Number(sql(`INSERT INTO lineas_ingreso_inventario
+      (empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad,lote,caducidad)
+      SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'LOTE',2,0.12345678,'59','MULTIDTE-${numero}','${hoy}'::date+15
+      FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+    const pedidoMultiple = presupuesto('01', numero, producto, origenMultiple, 2)
+    const fiscalMultiple = expect(await api(pedidoMultiple.ruta, 'POST', { ...pedidoMultiple.captura, modo: 'completo',
+      datosFiscales: pedidoMultiple.fiscal }), 201)
+    const despachoRuta = rutaDespacho(fiscalMultiple)
+    const infoDespacho = expect(await api(despachoRuta), 200)
+    const descargoMultiple = infoDespacho.lineas[0].origenes[0].descargoId
+    const despacho = expect(await api(despachoRuta, 'POST', { clave: randomUUID(), revision: 0,
+      lineas: [{ descargoId: descargoMultiple, cantidad: '2' }] }), 201)
+    const infoDevolucion = expect(await api(`${devoluciones}/ventas/${infoDespacho.ventaId}`), 200)
+    const devolucionId = expect(await api(devoluciones, 'POST', { clave: randomUUID(), ventaId: infoDespacho.ventaId,
+      revision: infoDevolucion.revision, propiedadAcreditada: true, tipoPropiedad: 'propia', referenciaPropiedad: 'Aceptación sintética',
+      lineas: [{ despachoId: despacho.despachoId, descargoId: descargoMultiple, cantidad: '1', condicion: 'apta',
+        estanteId, motivo: 'Devolución sintética' }] }), 201).id
+    ventasMultiples.push({ fiscal: fiscalMultiple, despachoRuta, devolucion: expect(await api(`${devoluciones}/${devolucionId}`), 200),
+      dte: JSON.parse(sql(`SELECT json_original::text FROM documentos WHERE id=${fiscalMultiple.documentoId}`)) })
+  }
+  const multi = structuredClone(retornoFiscal)
+  multi.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+  multi.documentoRelacionado = ventasMultiples.map(v => ({ tipoDocumento: '01',
+    codigoGeneracion: v.dte.identificacion.codigoGeneracion, fechaEmision: hoy }))
+  multi.cuerpoDocumento = ventasMultiples.map((v, indice) => ({ ...structuredClone(retornoFiscal.cuerpoDocumento[0]),
+    numItem: indice + 1, codigoGeneracion: v.dte.identificacion.codigoGeneracion, cantidad: 1,
+    codigo: v.dte.cuerpoDocumento[0].codigo, uniMedida: v.dte.cuerpoDocumento[0].uniMedida }))
+  assert.equal(multi.cuerpoDocumento[0].codigo, multi.cuerpoDocumento[1].codigo)
+  const primeraMulti = ventasMultiples[0]
+  const rutaMulti = `${devoluciones}/${primeraMulti.devolucion.id}/respaldo-fiscal`
+  const capturaMulti = { ...evidenciaRespaldo, contenidoJson: JSON.stringify(multi) }
+  const revisionMulti = expect(await api(rutaMulti + '/previsualizar', 'POST', capturaMulti), 200)
+  const coberturasMulti = ventasMultiples.map((v, indice) => ({ devolucionId: v.devolucion.id,
+    lineaDevolucionId: v.devolucion.lineas[0].id, numeroItemFiscal: indice + 1, cantidad: '1' }))
+  const antesMulti = { kardex: expect(await api(`inventario/kardex?productoId=${producto}`), 200),
+    documentos: ventasMultiples.map(v => sql(`SELECT md5(json_original::text) FROM documentos WHERE id=${v.fiscal.documentoId}`)),
+    cobros: await Promise.all(ventasMultiples.map(async v => expect(await api(`dte/${v.fiscal.documentoId}/cobros/resumen`), 200))),
+    entregas: await Promise.all(ventasMultiples.map(async v => expect(await api(v.despachoRuta), 200))) }
+  const multiIntercambiado = coberturasMulti.map((x, indice) => ({ ...x, numeroItemFiscal: 2 - indice }))
+  expect(await api(rutaMulti, 'POST', { ...capturaMulti, revision: revisionMulti.revision,
+    clave: randomUUID(), coberturas: multiIntercambiado }), 400)
+  const confirmarMulti = { ...capturaMulti, revision: revisionMulti.revision, clave: randomUUID(), coberturas: coberturasMulti }
+  const resultadoMulti = expect(await api(rutaMulti, 'POST', confirmarMulti), 200)
+  assert.equal(resultadoMulti.coberturas.length, 2)
+  assert.equal(expect(await api(rutaMulti, 'POST', confirmarMulti), 200).id, resultadoMulti.id)
+  assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), antesMulti.kardex)
+  for (let indice = 0; indice < ventasMultiples.length; indice++) {
+    const v = ventasMultiples[indice]
+    assert.equal(sql(`SELECT md5(json_original::text) FROM documentos WHERE id=${v.fiscal.documentoId}`), antesMulti.documentos[indice])
+    assert.deepEqual(expect(await api(`dte/${v.fiscal.documentoId}/cobros/resumen`), 200), antesMulti.cobros[indice])
+    assert.deepEqual(expect(await api(v.despachoRuta), 200), antesMulti.entregas[indice])
+    assert.equal(expect(await api(`${devoluciones}/${v.devolucion.id}`), 200).respaldos[0].coberturas[0].cantidad, '1')
+  }
+  console.log('ERP-06-04: retorno multi-DTE y mismo SKU, referencias intercambiadas rechazadas, reintento y efectos intactos.')
+  console.log('ERP-06-04: evidencia, retorno parcial, idempotencia, corrección, límite físico, DTE y Kardex.')
   assert.throws(() => sql(`UPDATE lineas_ingreso_inventario SET pendiente_disposicion=true WHERE id=${origen}`))
   assert.equal(guardadaApta.lineas[0].cantidad,'2')
   assert.equal(guardadaApta.lineas[0].fechaDisponible,hoy)

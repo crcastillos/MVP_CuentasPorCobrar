@@ -1166,6 +1166,83 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("clientes", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.CoberturaFiscalDevolucion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean")
+                        .HasColumnName("activa");
+
+                    b.Property<decimal?>("Cantidad")
+                        .HasColumnType("numeric")
+                        .HasColumnName("cantidad");
+
+                    b.Property<long>("DevolucionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("devolucion_id");
+
+                    b.Property<long?>("DocumentoItemOriginalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_item_original_id");
+
+                    b.Property<long>("DocumentoOriginalId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_original_id");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<long?>("LineaDevolucionId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("linea_devolucion_id");
+
+                    b.Property<int?>("NumeroItemFiscal")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_item_fiscal");
+
+                    b.Property<long>("RespaldoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("respaldo_id");
+
+                    b.Property<long>("VentaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("venta_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_coberturas_fiscales_devolucion");
+
+                    b.HasIndex("DocumentoOriginalId", "DocumentoItemOriginalId")
+                        .HasDatabaseName("ix_coberturas_fiscales_devolucion_documento_original_id_docume");
+
+                    b.HasIndex("EmpresaId", "RespaldoId")
+                        .HasDatabaseName("ix_coberturas_fiscales_devolucion_empresa_id_respaldo_id");
+
+                    b.HasIndex("RespaldoId", "DevolucionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coberturas_fiscales_devolucion_respaldo_id_devolucion_id")
+                        .HasFilter("activa AND linea_devolucion_id IS NULL");
+
+                    b.HasIndex("EmpresaId", "VentaId", "DevolucionId", "LineaDevolucionId")
+                        .HasDatabaseName("ix_coberturas_fiscales_devolucion_empresa_id_venta_id_devoluci");
+
+                    b.HasIndex("RespaldoId", "DevolucionId", "LineaDevolucionId", "NumeroItemFiscal")
+                        .IsUnique()
+                        .HasDatabaseName("ix_coberturas_fiscales_devolucion_respaldo_id_devolucion_id_li")
+                        .HasFilter("activa AND linea_devolucion_id IS NOT NULL");
+
+                    b.ToTable("coberturas_fiscales_devolucion", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cobertura_fiscal_cantidad", "(linea_devolucion_id IS NULL AND documento_item_original_id IS NULL AND numero_item_fiscal IS NULL AND cantidad IS NULL)\nOR (linea_devolucion_id IS NOT NULL AND documento_item_original_id IS NOT NULL\n    AND numero_item_fiscal IS NOT NULL AND numero_item_fiscal > 0\n    AND cantidad IS NOT NULL AND cantidad > 0 AND cantidad < 100000000000000 AND scale(cantidad) <= 4)");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.CobroDocumento", b =>
                 {
                     b.Property<long>("Id")
@@ -2641,6 +2718,9 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_documento_items");
 
+                    b.HasAlternateKey("DocumentoId", "Id")
+                        .HasName("ak_documento_items_documento_id_id");
+
                     b.HasAlternateKey("Id", "DocumentoId")
                         .HasName("ak_documento_items_id_documento_id");
 
@@ -3518,6 +3598,82 @@ namespace TributoSV.Infrastructure.Migrations
                     b.ToTable("presupuesto_eventos", (string)null);
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.EventoRespaldoFiscalDevolucion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("accion");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("Antes")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("antes");
+
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clave");
+
+                    b.Property<string>("Despues")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("despues");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_utc");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("huella");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<long>("RespaldoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("respaldo_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_eventos_respaldo_fiscal_devolucion");
+
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_eventos_respaldo_fiscal_devolucion_actor_id");
+
+                    b.HasIndex("EmpresaId", "Clave")
+                        .IsUnique()
+                        .HasDatabaseName("ix_eventos_respaldo_fiscal_devolucion_empresa_id_clave");
+
+                    b.HasIndex("EmpresaId", "RespaldoId")
+                        .HasDatabaseName("ix_eventos_respaldo_fiscal_devolucion_empresa_id_respaldo_id");
+
+                    b.ToTable("eventos_respaldo_fiscal_devolucion", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_evento_respaldo_fiscal_accion", "accion IN ('confirmar', 'corregir') AND (accion <> 'corregir' OR (motivo IS NOT NULL AND length(btrim(motivo)) > 0))");
+                        });
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.FormaPago", b =>
                 {
                     b.Property<long>("Id")
@@ -3936,6 +4092,9 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_devolucion_cliente_lineas");
 
+                    b.HasAlternateKey("EmpresaId", "VentaId", "DevolucionId", "Id")
+                        .HasName("ak_devolucion_cliente_lineas_empresa_id_venta_id_devolucion_id");
+
                     b.HasIndex("IngresoLineaId")
                         .IsUnique()
                         .HasDatabaseName("ix_devolucion_cliente_lineas_ingreso_linea_id");
@@ -3947,9 +4106,6 @@ namespace TributoSV.Infrastructure.Migrations
                     b.HasIndex("DevolucionId", "DespachoId", "DescargoId")
                         .IsUnique()
                         .HasDatabaseName("ix_devolucion_cliente_lineas_devolucion_id_despacho_id_descarg");
-
-                    b.HasIndex("EmpresaId", "VentaId", "DevolucionId")
-                        .HasDatabaseName("ix_devolucion_cliente_lineas_empresa_id_venta_id_devolucion_id");
 
                     b.HasIndex("EmpresaId", "VentaId", "DespachoId", "DescargoId")
                         .HasDatabaseName("ix_devolucion_cliente_lineas_empresa_id_venta_id_despacho_id_d");
@@ -5043,6 +5199,112 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasFilter("empresa_id IS NOT NULL AND tipo_documento IS NOT NULL AND num_documento IS NOT NULL");
 
                     b.ToTable("receptores", (string)null);
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RespaldoFiscalDevolucion", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Ambiente")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("ambiente");
+
+                    b.Property<Guid>("CodigoGeneracion")
+                        .HasColumnType("uuid")
+                        .HasColumnName("codigo_generacion");
+
+                    b.Property<DateTime>("ConfirmadoEnUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmado_en_utc");
+
+                    b.Property<string>("ConfirmadoPor")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("confirmado_por");
+
+                    b.Property<string>("Contenido")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("contenido");
+
+                    b.Property<long?>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<long>("EmpresaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("empresa_id");
+
+                    b.Property<DateOnly>("Fecha")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha");
+
+                    b.Property<DateOnly>("FechaVerificacion")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_verificacion");
+
+                    b.Property<string>("NumeroControl")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("numero_control");
+
+                    b.Property<string>("ReferenciaVerificacion")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("referencia_verificacion");
+
+                    b.Property<string>("SelloRecibido")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("sello_recibido");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("TipoVerificacion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo_verificacion");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_respaldos_fiscales_devolucion");
+
+                    b.HasAlternateKey("EmpresaId", "Id")
+                        .HasName("ak_respaldos_fiscales_devolucion_empresa_id_id");
+
+                    b.HasIndex("ConfirmadoPor")
+                        .HasDatabaseName("ix_respaldos_fiscales_devolucion_confirmado_por");
+
+                    b.HasIndex("DocumentoId")
+                        .HasDatabaseName("ix_respaldos_fiscales_devolucion_documento_id");
+
+                    b.HasIndex("EmpresaId", "Ambiente", "CodigoGeneracion")
+                        .IsUnique()
+                        .HasDatabaseName("ix_respaldos_fiscales_devolucion_empresa_id_ambiente_codigo_ge");
+
+                    b.ToTable("respaldos_fiscales_devolucion", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_respaldo_fiscal_tipo", "tipo IN ('nota_credito', 'retorno', 'invalidacion')");
+
+                            t.HasCheckConstraint("ck_respaldo_fiscal_verificacion", "tipo_verificacion IN ('constancia', 'consulta_manual') AND length(btrim(referencia_verificacion)) > 0 AND length(btrim(sello_recibido)) > 0");
+                        });
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>
@@ -6543,6 +6805,48 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_clientes_municipios_departamento_municipio");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.CoberturaFiscalDevolucion", b =>
+                {
+                    b.HasOne("TributoSV.Domain.Entities.Documento", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoOriginalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coberturas_fiscales_devolucion_documentos_documento_origina");
+
+                    b.HasOne("TributoSV.Domain.Entities.DocumentoItem", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentoOriginalId", "DocumentoItemOriginalId")
+                        .HasPrincipalKey("DocumentoId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_coberturas_fiscales_devolucion_documento_items_documento_or");
+
+                    b.HasOne("TributoSV.Domain.Entities.RespaldoFiscalDevolucion", "Respaldo")
+                        .WithMany("Coberturas")
+                        .HasForeignKey("EmpresaId", "RespaldoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coberturas_fiscales_devolucion_respaldos_fiscales_devolucio");
+
+                    b.HasOne("TributoSV.Domain.Entities.DevolucionCliente", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "VentaId", "DevolucionId")
+                        .HasPrincipalKey("EmpresaId", "VentaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_coberturas_fiscales_devolucion_devoluciones_cliente_empresa");
+
+                    b.HasOne("TributoSV.Domain.Entities.LineaDevolucionCliente", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "VentaId", "DevolucionId", "LineaDevolucionId")
+                        .HasPrincipalKey("EmpresaId", "VentaId", "DevolucionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_coberturas_fiscales_devolucion_devolucion_cliente_lineas_em");
+
+                    b.Navigation("Respaldo");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.CobroDocumento", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Documento", null)
@@ -7045,6 +7349,24 @@ namespace TributoSV.Infrastructure.Migrations
                     b.Navigation("Presupuesto");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.EventoRespaldoFiscalDevolucion", b =>
+                {
+                    b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_eventos_respaldo_fiscal_devolucion_asp_net_users_actor_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.RespaldoFiscalDevolucion", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId", "RespaldoId")
+                        .HasPrincipalKey("EmpresaId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_eventos_respaldo_fiscal_devolucion_respaldos_fiscales_devol");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.IngresoInventario", b =>
                 {
                     b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
@@ -7449,6 +7771,31 @@ namespace TributoSV.Infrastructure.Migrations
                         .HasConstraintName("fk_receptores_empresas_empresa_id");
                 });
 
+            modelBuilder.Entity("TributoSV.Domain.Entities.RespaldoFiscalDevolucion", b =>
+                {
+                    b.HasOne("TributoSV.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmadoPor")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_respaldos_fiscales_devolucion_asp_net_users_confirmado_por");
+
+                    b.HasOne("TributoSV.Domain.Entities.Documento", "Documento")
+                        .WithMany()
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_respaldos_fiscales_devolucion_documentos_documento_id");
+
+                    b.HasOne("TributoSV.Domain.Entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_respaldos_fiscales_devolucion_empresas_empresa_id");
+
+                    b.Navigation("Documento");
+                });
+
             modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>
                 {
                     b.HasOne("TributoSV.Domain.Entities.Documento", null)
@@ -7684,6 +8031,11 @@ namespace TributoSV.Infrastructure.Migrations
             modelBuilder.Entity("TributoSV.Domain.Entities.Receptor", b =>
                 {
                     b.Navigation("Documentos");
+                });
+
+            modelBuilder.Entity("TributoSV.Domain.Entities.RespaldoFiscalDevolucion", b =>
+                {
+                    b.Navigation("Coberturas");
                 });
 
             modelBuilder.Entity("TributoSV.Domain.Entities.RetencionDocumento", b =>

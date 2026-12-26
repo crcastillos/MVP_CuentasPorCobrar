@@ -108,12 +108,32 @@ public sealed partial class InventarioController
                 }).ToArray(),
             }).SingleOrDefaultAsync(ct);
         if (devolucion is null) return NotFound();
+        var cuenta = await acceso.ConsultarAsync(ct);
+        var puedeVincularRespaldo = cuenta?.Empresa?.Id == empresa && cuenta.CarteraEmpresa;
+        var respaldos = await db.Set<RespaldoFiscalDevolucion>().AsNoTracking()
+            .Where(x => x.EmpresaId == empresa && x.Coberturas.Any(c => c.Activa && c.DevolucionId == id))
+            .OrderByDescending(x => x.Fecha).ThenByDescending(x => x.Id)
+            .Select(x => new
+            {
+                x.Id, x.Tipo, x.CodigoGeneracion, x.NumeroControl, x.Fecha,
+                coberturas = x.Coberturas.Where(c => c.Activa && c.DevolucionId == id)
+                    .OrderBy(c => c.Id).Select(c => new
+                    {
+                        c.DevolucionId, c.LineaDevolucionId, c.NumeroItemFiscal, c.Cantidad,
+                    }).ToArray(),
+            }).ToArrayAsync(ct);
         var nombre = await db.Users.Where(x => x.Id == devolucion.ConfirmadoPor).Select(x => x.NombreCompleto ?? x.UserName).SingleAsync(ct);
         var estado = devolucion.Lineas.All(x => x.Condicion == "apta") ? "apta" :
             devolucion.Lineas.All(x => x.Condicion != "apta") ? "pendiente_disposicion" : "mixta";
         return Ok(new { devolucion.Id, devolucion.VentaId, referencia = $"P-{devolucion.Referencia}", devolucion.NumeroControl,
             devolucion.Cliente, devolucion.Fecha, confirmadoEn = devolucion.ConfirmadoEnUtc, confirmadoPor = nombre ?? "Cuenta de empresa",
-            devolucion.ReferenciaPropiedad, estado, lineas = devolucion.Lineas.Select(x => new {
+            devolucion.ReferenciaPropiedad, estado, puedeVincularRespaldo,
+            respaldos = respaldos.Select(r => new
+            {
+                r.Id, r.Tipo, r.CodigoGeneracion, r.NumeroControl, r.Fecha, estado = "vinculado",
+                coberturas = r.coberturas.Select(c => new { c.DevolucionId, c.LineaDevolucionId,
+                    c.NumeroItemFiscal, cantidad = c.Cantidad is { } cantidad ? Abastecimiento.Exacta(cantidad) : null }),
+            }), lineas = devolucion.Lineas.Select(x => new {
                 x.Id, x.DespachoId, x.DescargoId, x.IngresoLineaId, x.Codigo, x.Nombre, x.Unidad,
                 cantidad = Abastecimiento.Exacta(x.Cantidad), x.Condicion, estado = x.Condicion == "apta" ? "apta" : "pendiente_disposicion",
                 x.Estante, x.Bodega, x.Serie, x.Lote, x.Caducidad, x.PaisCodigo,

@@ -828,6 +828,8 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
                   asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
               ) : null}
 
+              {carteraEmpresa && !selectedTarget && selectedId != null && <RespaldosDevolucion documentoId={selectedId} />}
+
               <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
                 ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
                 : undefined} />
@@ -995,3 +997,4 @@ function Tip({ icon, label }: { icon: ReactNode; label: string }) {
     </div>
   )
 }
+import { RespaldosDevolucion } from '../components/RespaldosDevolucion'

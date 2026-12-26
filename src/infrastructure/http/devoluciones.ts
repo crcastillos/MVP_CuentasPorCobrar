@@ -1,11 +1,12 @@
 import { apiFetch } from './client'
+import type { Respaldo } from './respaldoFiscal'
 type Estado = 'apta' | 'pendiente_disposicion' | 'mixta'
 type Condicion = 'apta' | 'danada' | 'vencida'
 export type VentaDevolucion = { ventaId: number; documentoId: number; referencia: string; numeroControl: string | null; cliente: string; fechaVenta: string; entregado: string; devuelto: string; disponible: string }
 export type OrigenDevolucion = { despachoId: number; descargoId: number; lineaId: number; codigo: string | null; nombre: string; unidad: string; entregada: string; devuelta: string; disponible: string; serie: string | null; lote: string | null; caducidad: string | null; paisCodigo: string | null; costoUnitario: string; fechaIngresoOriginal: string }
 export type VentaDetalle = Pick<VentaDevolucion, 'ventaId' | 'documentoId' | 'referencia' | 'numeroControl' | 'cliente'> & { revision: string; lineas: OrigenDevolucion[]; estantes: { id: number; codigo: string; nombre: string; bodega: string }[] }
 export type DevolucionResumen = { id: number; ventaId: number; referencia: string; numeroControl: string | null; cliente: string; fecha: string; confirmadoEn: string; confirmadoPor: string; estado: Estado; lineas: number }
-export type DevolucionDetalle = Omit<DevolucionResumen, 'lineas'> & { referenciaPropiedad: string; lineas: (Omit<OrigenDevolucion, 'entregada' | 'devuelta' | 'disponible' | 'lineaId'> & { id: number; ingresoLineaId: number; cantidad: string; condicion: Condicion; estado: Estado; estante: string; bodega: string; fechaDisponible: string | null; motivo: string })[] }
+export type DevolucionDetalle = Omit<DevolucionResumen, 'lineas'> & { puedeVincularRespaldo: boolean; respaldos: Respaldo[]; referenciaPropiedad: string; lineas: (Omit<OrigenDevolucion, 'entregada' | 'devuelta' | 'disponible' | 'lineaId'> & { id: number; ingresoLineaId: number; cantidad: string; condicion: Condicion; estado: Estado; estante: string; bodega: string; fechaDisponible: string | null; motivo: string })[] }
 export type Pendiente = { devolucionId: number; lineaId: number; ingresoLineaId: number; fecha: string; codigo: string | null; nombre: string; cantidad: string; unidad: string; condicion: Condicion; bodega: string; estante: string; serie: string | null; lote: string | null; caducidad: string | null; costoUnitario: string }
 export type CapturaDevolucion = { clave: string; ventaId: number; revision: string; propiedadAcreditada: true; tipoPropiedad: 'propia'; referenciaPropiedad: string; lineas: { despachoId: number; descargoId: number; cantidad: string; condicion: Condicion; estanteId: number; motivo: string }[] }
 type Pagina<T> = { items: T[]; total: number; pagina: number; tamano: number }

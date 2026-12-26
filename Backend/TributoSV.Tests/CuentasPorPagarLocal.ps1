@@ -98,6 +98,8 @@ WHERE b.huella_creacion IN ('EMITIDO-LEGADO','PENDIENTE-LEGADO');
     if ($Devoluciones) {
       dotnet ef database update 20261226054131_RegistrarDevolucionesCliente @ef
       if ($LASTEXITCODE) { throw 'Falló la migración de devoluciones.' }
+      dotnet ef database update 20261226210507_AjustarRestriccionesRespaldoFiscal @ef
+      if ($LASTEXITCODE) { throw 'Falló la migración de respaldos fiscales.' }
     }
   } else {
     dotnet ef database update 20261224073119_RegistrarObligacionesCompras @ef

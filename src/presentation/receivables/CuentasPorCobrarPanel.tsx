@@ -47,7 +47,7 @@ export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimient
   onCambio?: () => void
 }) {
   if (tipo === '05') {
-    return <Card className="p-4 sm:p-5"><AplicacionNota notaId={id} alCambiar={onCambio} /></Card>
+    return <div className="space-y-4"><Card className="p-4 sm:p-5"><AplicacionNota notaId={id} alCambiar={onCambio} /></Card><RespaldosDevolucion documentoId={id} /></div>
   }
   if (tipo !== '01' && tipo !== '03') return null
   return <VentaFinanciera id={id} cliente={cliente} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
@@ -137,6 +137,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
 
   return (
     <div className="space-y-4">
+    <RespaldosDevolucion documentoId={id} />
     <FichaResumen tono={paso.tono} titulo={cliente ?? 'Cuenta por cobrar'}
       etiquetaCifra={soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'} cifra={monto(info.saldo, moneda)}
       insignias={<>
@@ -436,3 +437,4 @@ function AplicacionNota({ notaId, alCambiar, moneda = 'USD' }: { notaId: number;
     {error || consulta.error ? <p role="alert" className="text-sm text-danger">{error ?? consulta.error}</p> : null}
   </div>
 }
+import { RespaldosDevolucion } from '../documents/components/RespaldosDevolucion'
