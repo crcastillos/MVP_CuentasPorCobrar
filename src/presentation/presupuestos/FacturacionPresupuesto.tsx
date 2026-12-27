@@ -1,5 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { ApiError } from '../../infrastructure/http/client'
+import { mensajeConflictoDte } from '../documents/conflictosDte'
+import { ConsultaConflictoDte } from '../documents/ConsultaConflictoDte'
 import { consultarFacturacion, registrarFacturacion, type DatosFiscales, type EstadoFacturacion } from '../../infrastructure/http/facturacion'
 import { useClaveOperacion, useLecturaFinanciera } from '../receivables/finanzasUi'
 import { Button } from '../ui/Button'
@@ -10,6 +12,7 @@ import { DateInput } from '../ui/DateInput'
 import { Money } from '../ui/Money'
 import { ErrorState } from '../ui/States'
 import { Input } from '@/presentation/shadcn/ui/input'
+import { AsignarOrigenesFacturacion, resumenAsignacion, tipoAsignacion } from './AsignarOrigenesFacturacion'
 import { DatosFiscalesDialog } from '../documents/components/DatosFiscalesDialog'
 import { mostrarUnidadesDistribucion, unidadesDistribucion } from '../compras/distribucion'
 
@@ -30,13 +33,16 @@ export function FacturacionPresupuesto({ id }: { id: number }) {
   </Card>
 }
 
-export function RegistrarDocumento({ estado: inicial, cerrar, guardado }: { estado: EstadoFacturacion; cerrar: () => void; guardado: (pendiente: boolean) => void }) {
+export function RegistrarDocumento({ estado: inicial, cerrar, guardado }: { estado: EstadoFacturacion; cerrar: () => void; guardado: (pendiente: boolean, documentoId: number) => void }) {
   const [estado, setEstado] = useState(inicial)
   const [fecha, setFecha] = useState(hoy), [hora, setHora] = useState(horaHoy), [condicion, setCondicion] = useState<'1' | '2'>('1'), [vencimiento, setVencimiento] = useState('')
   const [descargos, setDescargos] = useState<Record<string, string>>({})
+  const [selectorLinea, setSelectorLinea] = useState<number | null>(null)
+  const lineaSeleccionada = estado.lineas.find(l => l.lineaId === selectorLinea)
   const [fiscales, setFiscales] = useState<DatosFiscales>(), [dialogo, setDialogo] = useState(false), [modo, setModo] = useState<'pendiente' | 'completo'>('pendiente')
   const [revisando, setRevisando] = useState(false), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false), [incierto, setIncierto] = useState(false), [conflicto, setConflicto] = useState(false)
   const clave = useClaveOperacion()
+  const [consultaFiscal, setConsultaFiscal] = useState(false)
   function sugerir() {
     const resultado: Record<string, string> = {}
     const usados = new Map<number, bigint>()
@@ -97,17 +103,36 @@ export function RegistrarDocumento({ estado: inicial, cerrar, guardado }: { esta
     const captura = { revision: estado.revision, modo, fechaEmision: fecha, horaEmision: hora, condicionOperacion: condicion === '1' ? 1 as const : 2 as const, vencimiento: condicion === '2' ? vencimiento : null,
       descargos: estado.lineas.flatMap(l => l.origenes.flatMap(o => { const cantidad = descargos[`${l.lineaId}:${o.ingresoLineaId}`]; return cantidad ? [{ lineaId: l.lineaId, ingresoLineaId: o.ingresoLineaId, cantidad }] : [] })),
       datosFiscales: modo === 'completo' ? fiscales ?? null : null }
-    setOcupado(true); setError('')
-    try { const respuesta = await registrarFacturacion(estado.presupuestoId, { ...captura, clave: clave(captura) }); guardado(respuesta.estadoFiscal === 'pendiente') }
-    catch (e) { if (e instanceof ApiError && e.status === 409) { setConflicto(true); setError('El presupuesto, los datos fiscales o las existencias cambiaron. Conserva esta captura y revisa los datos actuales antes de continuar.') } else if (e instanceof ApiError && e.status < 500) { setRevisando(false); setError(e.message) } else { setIncierto(true); setError('No pudimos confirmar el registro. Vuelve a intentar con estos mismos datos.') } }
+    setOcupado(true); setError(''); setConsultaFiscal(false)
+    try { const respuesta = await registrarFacturacion(estado.presupuestoId, { ...captura, clave: clave(captura) }); guardado(respuesta.estadoFiscal === 'pendiente', respuesta.documentoId) }
+    catch (e) { if (e instanceof ApiError && e.status === 409) { const mensaje = mensajeConflictoDte(e); setConsultaFiscal(Boolean(mensaje)); setConflicto(true); setError(mensaje ?? 'El presupuesto, los datos fiscales o las existencias cambiaron. Conserva esta captura y revisa los datos actuales antes de continuar.') } else if (e instanceof ApiError && e.status < 500) { setRevisando(false); setError(mensajeConflictoDte(e) ?? e.message) } else { setIncierto(true); setError('No pudimos confirmar el registro. Vuelve a intentar con estos mismos datos.') } }
     finally { setOcupado(false) }
   }
-  return <><FormDialog open title="Generar documento" subtitle={`${estado.cliente} · DTE-${estado.tipoDte}`} onClose={cerrar} saving={ocupado} size="lg" footer={revisando ? <><Button type="button" variant="secondary" disabled={ocupado || incierto} onClick={() => setRevisando(false)}>Volver a editar</Button><Button type="button" disabled={ocupado || conflicto} onClick={() => void guardar()}>{incierto ? 'Volver a intentar' : 'Confirmar venta'}</Button></> : <><Button type="button" variant="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit" form="facturacion-form">Revisar venta</Button></>}>
+  return <><FormDialog open suspended={selectorLinea !== null} title="Generar documento" subtitle={`${estado.cliente} · DTE-${estado.tipoDte}`} onClose={cerrar} saving={ocupado} size="lg" footer={revisando ? <><Button type="button" variant="secondary" disabled={ocupado || incierto} onClick={() => setRevisando(false)}>Volver a editar</Button><Button type="button" disabled={ocupado || conflicto} onClick={() => void guardar()}>{incierto ? 'Volver a intentar' : 'Confirmar venta'}</Button></> : <><Button type="button" variant="secondary" onClick={cerrar}>Cancelar</Button><Button type="submit" form="facturacion-form">Revisar venta</Button></>}>
     {revisando ? <div className="space-y-2"><h3 className="font-semibold">Revisa la venta</h3><p>{estado.cliente} · DTE-{estado.tipoDte} · <Money value={estado.total} moneda="USD" /></p><p>{modo === 'pendiente' ? 'Datos fiscales pendientes. No podrás descargar ni imprimir el documento hasta completarlos.' : 'Datos fiscales proporcionados.'}</p><p>Al confirmar se registra la venta y el descargo de inventario correspondiente.</p></div> : <form id="facturacion-form" className="space-y-4" noValidate onSubmit={revisar}>
       <div className="grid gap-3 sm:grid-cols-2"><Field label="Fecha de emisión" htmlFor="factura-fecha" required><DateInput id="factura-fecha" value={fecha} onChange={e => setFecha(e.target.value)} /></Field><Field label="Hora de emisión" htmlFor="factura-hora" required><Input id="factura-hora" type="time" step="1" value={hora} onChange={e => setHora(e.target.value)} /></Field><Field label="Condición de operación" htmlFor="factura-condicion" required><select id="factura-condicion" className="w-full rounded-lg border border-line p-2" value={condicion} onChange={e => setCondicion(e.target.value as '1' | '2')}><option value="1">Contado</option><option value="2">Crédito</option></select></Field>{condicion === '2' && <Field label="Vencimiento" htmlFor="factura-vencimiento" required><DateInput id="factura-vencimiento" value={vencimiento} onChange={e => setVencimiento(e.target.value)} /></Field>}</div>
-      <fieldset className="space-y-3"><legend className="font-semibold">Unidades y existencias</legend><p className="text-sm text-slate">Solo puedes usar orígenes compatibles con la unidad del producto.</p><Button type="button" variant="secondary" size="sm" onClick={sugerir}>Sugerir existencias PEPS</Button>{estado.lineas.filter(l => l.cantidad !== null).map(l => <div key={l.lineaId} className="space-y-2 rounded-lg border border-line p-3"><p className="font-semibold">{l.nombre} · {l.cantidad}</p>{unidadesDistribucion(l.cantidadBajoPedido) !== 0n && <p className="text-sm text-slate">Bajo pedido: {l.cantidadBajoPedido}. Selecciona primero las unidades recibidas para este presupuesto.</p>}<p className="text-sm text-slate">Unidad: {l.unidadCodigo ? `(${l.unidadCodigo}) ${l.unidadNombre ?? ""}` : "Sin verificar"}</p>{l.requiereDescargo && (l.origenes.length ? l.origenes.map(o => <Field key={o.ingresoLineaId} label={`${o.bodega} · ${o.estante}${o.lote ? ` · Lote ${o.lote}` : ''}${o.serie ? ` · Serie ${o.serie}` : ''} · Unidad ${o.unidad ?? "sin verificar"} · Disponible ${o.disponible} · Bajo pedido ${o.disponibleBajoPedido}${o.caducidad ? ` · Vence ${o.caducidad}` : ''}`} htmlFor={`factura-origen-${l.lineaId}-${o.ingresoLineaId}`}><Input id={`factura-origen-${l.lineaId}-${o.ingresoLineaId}`} inputMode="decimal" disabled={Boolean((o.caducidad && o.caducidad < hoy()) || (o.unidad !== l.unidadCodigo))} value={descargos[`${l.lineaId}:${o.ingresoLineaId}`] ?? ''} onChange={e => setDescargos(x => ({ ...x, [`${l.lineaId}:${o.ingresoLineaId}`]: e.target.value }))} /></Field>) : <p className="text-sm text-danger">No hay existencias disponibles para esta línea.</p>)}</div>)}</fieldset>
+      <fieldset className="space-y-3">
+        <legend className="font-semibold">Unidades y existencias</legend>
+        <p className="text-sm text-slate">Asigna las existencias de cada línea antes de revisar la venta.</p>
+        <Button type="button" variant="secondary" size="sm" onClick={sugerir}>Sugerir existencias PEPS</Button>
+        {estado.lineas.filter(l => l.cantidad !== null).map(l => {
+          const resumen = resumenAsignacion(l, descargos)
+          return <div key={l.lineaId} className="space-y-2 rounded-lg border border-line p-3">
+            <p className="font-semibold">{l.nombre} · {l.cantidad}</p>
+            <p className="text-sm text-slate">Unidad: {l.unidadCodigo ? `(${l.unidadCodigo}) ${l.unidadNombre ?? ''}` : 'Sin verificar'}</p>
+            {l.requiereDescargo && <>
+              <p role="status" className="text-sm tabular-nums">Asignadas {mostrarUnidadesDistribucion(resumen.asignado)} de {mostrarUnidadesDistribucion(resumen.requerido)} · Faltan {mostrarUnidadesDistribucion(resumen.faltante)}</p>
+              {(unidadesDistribucion(l.cantidadBajoPedido) ?? 0n) > 0n && <p className="text-sm text-slate">Bajo pedido: {l.cantidadBajoPedido}</p>}
+              <Button type="button" variant="secondary" onClick={() => setSelectorLinea(l.lineaId)}>
+                {tipoAsignacion(l) === 'series' ? 'Asignar series' : tipoAsignacion(l) === 'lotes' ? 'Asignar lotes' : 'Asignar existencias'}
+              </Button>
+            </>}
+          </div>
+        })}
+      </fieldset>
       <fieldset className="space-y-2"><legend className="font-semibold">¿Ya tienes el código de generación, número de control y sello de recepción?</legend><label className="flex gap-2"><input type="radio" name="modo-fiscal" checked={modo === 'pendiente'} onChange={() => setModo('pendiente')} /> No, completarlos después</label><label className="flex gap-2"><input type="radio" name="modo-fiscal" checked={modo === 'completo'} onChange={() => { setModo('completo'); setDialogo(true) }} /> Sí, ingresarlos ahora</label>{modo === 'completo' && <Button type="button" variant="secondary" onClick={() => setDialogo(true)}>{fiscales ? 'Revisar datos fiscales' : 'Ingresar datos fiscales'}</Button>}</fieldset>
     </form>}{error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
   {conflicto && <Button type="button" variant="secondary" disabled={ocupado} onClick={async () => { setOcupado(true); try { const actual = await consultarFacturacion(estado.presupuestoId, AbortSignal.timeout(15000)); setEstado(actual); if (!actual.puedeFacturar) { setError(actual.motivo ?? 'Esta venta ya no se puede registrar.'); return } setConflicto(false); setRevisando(false); setError('Revisa las existencias y unidades actualizadas. Tu captura se conserva.') } catch { setError('No pudimos actualizar los datos. Intenta de nuevo.') } finally { setOcupado(false) } }}>Consultar datos actuales</Button>}
-  </FormDialog>{dialogo && <DatosFiscalesDialog inicial={fiscales ? { ...fiscales, selloRecepcion: fiscales.selloRecibido } : undefined} cerrar={() => setDialogo(false)} confirmar={d => { setFiscales({ codigoGeneracion: d.codigoGeneracion, numeroControl: d.numeroControl, selloRecibido: d.selloRecepcion }); setDialogo(false) }} />}</>
+  {consultaFiscal && <ConsultaConflictoDte />}
+  </FormDialog>{lineaSeleccionada && <AsignarOrigenesFacturacion key={lineaSeleccionada.lineaId} linea={lineaSeleccionada} valores={descargos} cancelar={() => setSelectorLinea(null)} aplicar={v => { setDescargos(v); setSelectorLinea(null); setError('') }} />}{dialogo && <DatosFiscalesDialog inicial={fiscales ? { ...fiscales, selloRecepcion: fiscales.selloRecibido } : undefined} cerrar={() => setDialogo(false)} confirmar={d => { setFiscales({ codigoGeneracion: d.codigoGeneracion, numeroControl: d.numeroControl, selloRecibido: d.selloRecepcion }); setDialogo(false) }} />}</>
 }

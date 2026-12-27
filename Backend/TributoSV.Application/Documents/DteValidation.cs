@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TributoSV.Application.Documents;
 
@@ -114,6 +115,8 @@ public static class DteValidation
                 hallazgos.Add("El resumen no contiene el monto en letras (\"resumen.totalLetras\").");
             if (!EsNumero(resumen, "totalPagar"))
                 hallazgos.Add("El resumen no contiene el total a pagar (\"resumen.totalPagar\").");
+            else if (!TotalPagarExacto(resumen.GetProperty("totalPagar").GetRawText()))
+                hallazgos.Add("El total a pagar debe ser no negativo y conservarse exactamente con hasta dos decimales en numeric(18,2).");
             if (!EsNumero(resumen, "montoTotalOperacion"))
                 hallazgos.Add("El resumen no contiene el monto total de la operación (\"resumen.montoTotalOperacion\").");
         }
@@ -123,6 +126,22 @@ public static class DteValidation
 
     public static bool PlantillaSoportada(string tipoDte, int version) =>
         PlantillasSoportadas.Contains($"{tipoDte}-{version}");
+
+    // Inspeccionar el literal evita que decimal o PostgreSQL redondeen antes de validar.
+    public static bool TotalPagarExacto(string literal)
+    {
+        var m = Regex.Match(literal, @"^(?<sign>-?)(?<whole>\d+)(?:\.(?<frac>\d+))?(?:[eE](?<exp>[+-]?\d+))?$");
+        if (!m.Success) return false;
+        var digits = (m.Groups["whole"].Value + m.Groups["frac"].Value).TrimStart('0');
+        if (digits.Length == 0) return true;
+        if (m.Groups["sign"].Value == "-") return false;
+        if (m.Groups["exp"].Success && !int.TryParse(m.Groups["exp"].Value, out _)) return false;
+        var exponent = m.Groups["exp"].Success ? int.Parse(m.Groups["exp"].Value, CultureInfo.InvariantCulture) : 0;
+        long scale = (long)m.Groups["frac"].Length - exponent;
+        var trailing = digits.Length - digits.TrimEnd('0').Length;
+        if (scale > 2 && scale - 2 > trailing) return false;
+        return (long)digits.Length - scale <= 16;
+    }
 
     // ---- helpers ----
     private static JsonElement? Prop(JsonElement o, string name) =>

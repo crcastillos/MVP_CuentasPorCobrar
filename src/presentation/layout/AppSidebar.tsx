@@ -69,7 +69,9 @@ export function AppSidebar({ acceso, vista, pestana, onNavigate }: {
               <SidebarGroupLabel id={`nav-${seccion.id}`}>{seccion.titulo}</SidebarGroupLabel>
               <SidebarMenu>
                 {seccion.items.map(item => {
-                  const activo = moduloActivo(item.modulo, item.hijos)
+                  const activo = vista === 'cuentasPorPagar'
+                    ? item.id === 'cuentasPorPagar'
+                    : moduloActivo(item.modulo, item.hijos)
                   const enHijo = Boolean(item.hijos?.some(({ destino }) => esActual(destino)))
                   if (contraido && item.hijos) {
                     // Sin espacio para el submenú: las vistas del módulo se abren a la derecha.

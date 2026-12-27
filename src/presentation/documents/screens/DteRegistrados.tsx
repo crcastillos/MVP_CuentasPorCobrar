@@ -31,6 +31,8 @@ import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
 import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
 import { CuentasPorCobrarPanel } from '../../receivables/CuentasPorCobrarPanel'
+import { mensajeConflictoDte } from '../conflictosDte'
+import { ApiError } from '../../../infrastructure/http/client'
 import { ClienteDialog } from '../../clientes/ClienteDialog'
 import { controlClassName } from '../../ui/controls'
 import { receptorDeVenta, ventasSinCliente, type ClienteVenta } from '../../../infrastructure/http/clientes'
@@ -122,6 +124,7 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
   const [entry, setEntry] = useState<DteFileEntry | null>(null)
   const [pendienteFiscal, setPendienteFiscal] = useState<DocumentListItem | null>(null)
   const [fiscalAbierto, setFiscalAbierto] = useState(false), [fiscalOcupado, setFiscalOcupado] = useState(false), [fiscalError, setFiscalError] = useState('')
+  const [consultaFiscal, setConsultaFiscal] = useState(false)
   const [fiscalMensaje, setFiscalMensaje] = useState('')
   const claveFiscal = useClaveOperacion()
   const [viewerOpen, setViewerOpen] = useState(false)
@@ -823,6 +826,7 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             <div className="space-y-4" inert={cargandoDetalle} aria-busy={cargandoDetalle}>
               {selectedTarget && entry.document ? (
                 <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
+                  puedeGestionarAnticipo={carteraEmpresa}
                   tipo={entry.document.identificacion.tipoDte} cliente={entry.document.receptor.nombre}
                   condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
                   asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
@@ -866,11 +870,11 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
         ) : null}
       </div>
 
-      {fiscalAbierto && pendienteFiscal && <DatosFiscalesDialog ocupado={fiscalOcupado} error={fiscalError} cerrar={() => setFiscalAbierto(false)} confirmar={async (datos: DatosFiscalesCaptura) => {
+      {fiscalAbierto && pendienteFiscal && <DatosFiscalesDialog ocupado={fiscalOcupado} error={fiscalError} consultar={consultaFiscal} cerrar={() => { setFiscalAbierto(false); setConsultaFiscal(false) }} confirmar={async (datos: DatosFiscalesCaptura) => {
         const captura = { revisionFiscal: 0, datosFiscales: { codigoGeneracion: datos.codigoGeneracion, numeroControl: datos.numeroControl, selloRecibido: datos.selloRecepcion } }
         setFiscalOcupado(true); setFiscalError('')
         try { await completarDatosFiscales(pendienteFiscal.id, { ...captura, clave: claveFiscal({ id: pendienteFiscal.id, ...captura }) }); setFiscalAbierto(false); setPendienteFiscal(null); setSelectedId(null); setVerListaMovil(true); setFiscalMensaje('Datos fiscales registrados.'); actualizar() }
-        catch (e) { setFiscalError(e instanceof Error ? e.message : 'No pudimos confirmar los datos. Vuelve a intentar con la misma captura.') }
+        catch (e) { setConsultaFiscal(e instanceof ApiError && e.status === 409); setFiscalError(mensajeConflictoDte(e) ?? (e instanceof Error ? e.message : 'No pudimos confirmar los datos. Vuelve a intentar con la misma captura.')) }
         finally { setFiscalOcupado(false) }
       }} />}
 

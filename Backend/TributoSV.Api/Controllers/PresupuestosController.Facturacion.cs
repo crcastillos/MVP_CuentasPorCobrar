@@ -134,6 +134,16 @@ public sealed partial class PresupuestosController
         var instancia = ValidarContenidoFiscal(fiscal, p.Tipo, pendiente);
         var texto = instancia.GetRawText();
         var documento = DteNormalizer.Normalizar(instancia, actor, pendiente ? null : texto, pendiente ? null : HuellaTextoFacturacion(texto));
+        if (pendiente)
+        {
+            var receptor = documento.Receptor.Nit ?? documento.Receptor.NumDocumento;
+            if (await db.Documentos.AnyAsync(d => d.EmpresaId == empresa && d.VentaPresupuesto == null
+                && d.TipoDte == documento.TipoDte && d.Ambiente == documento.Ambiente
+                && d.TotalPagar == documento.TotalPagar && d.Emisor.Nit == documento.Emisor.Nit
+                && d.FechaEmision == documento.FechaEmision && (receptor == null ||
+                    d.Receptor.Nit == receptor || d.Receptor.NumDocumento == receptor), ct))
+                throw ConflictoFacturacion("Puede existir un DTE importado para esta venta. Revisa DTE registrados antes de continuar.", "POSIBLE_DTE_EXISTENTE");
+        }
         documento.EmpresaId = empresa;
         documento.Estado = pendiente ? EstadoDocumento.PendienteFiscal : EstadoDocumento.Validado;
         documento.SelloRecibido = pendiente ? null : captura.DatosFiscales!.SelloRecibido!.Trim();

@@ -4,8 +4,8 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { conEdgeComprasLocal } from './CuentasPorPagarBrowser.local.mjs'
 
-const base = 'http://127.0.0.1:55647'
-const db = 'postgresql://postgres@127.0.0.1:55565/cxc_cxp_test?sslmode=disable'
+const base = process.env.ANTICIPO_CXC_PRUEBA === '1' ? 'http://127.0.0.1:55649' : 'http://127.0.0.1:55647'
+const db = process.env.ANTICIPO_CXC_PRUEBA === '1' ? 'postgresql://postgres@127.0.0.1:55567/cxc_cxp_test?sslmode=disable' : 'postgresql://postgres@127.0.0.1:55565/cxc_cxp_test?sslmode=disable'
 assert.equal(process.env.COMPRAS_PRUEBAS_API, base)
 assert.equal(process.env.COMPRAS_PRUEBAS_DB, db)
 const sql = input => execFileSync(process.env.COMPRAS_PRUEBAS_PSQL,
@@ -163,6 +163,15 @@ assert.equal(f.selloRecibido, undefined)
 assert.equal(expect(await api(documento), 200).selloRecibido, a.fiscal.selloRecibido)
 assert.equal(sql('SELECT count(*) FROM descargos_venta'), '1')
 expect(await api('dte', 'POST', { documento: f, condicionPago: 'CONTADO' }), 409)
+const varianteFiscal = structuredClone(f)
+varianteFiscal.identificacion.codigoGeneracion = ` ${f.identificacion.codigoGeneracion.toLowerCase()} `
+expect(await api('dte', 'POST', { documento: varianteFiscal, condicionPago: 'CONTADO' }), 409)
+const emisorAjeno = structuredClone(f)
+emisorAjeno.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+emisorAjeno.identificacion.numeroControl = 'DTE-01-M001P001-000000000000997'
+emisorAjeno.emisor.nit = '99999999999999'
+assert.equal(expect(await api('dte', 'POST', { documento: emisorAjeno, condicionPago: 'CONTADO' }), 400).campo, 'emisor')
+console.log('ERP-07-01: duplicado normalizado y emisor ajeno rechazados por API.')
 const b = presupuesto('03', 2)
 const ccf = expect(await api(b.ruta, 'POST', { ...b.captura, modo: 'completo', datosFiscales: b.fiscal }), 201)
 const c = expect(await api(`dte/${ccf.documentoId}/json`), 200)
@@ -173,7 +182,7 @@ assert.equal(c.identificacion.version, 4)
 assert.equal(c.resumen.tributos[0].valor, 1.3)
 assert.equal(sql(`SELECT count(*) FROM ventas_presupuesto WHERE empresa_id=${empresa}`), '2')
 assert.equal(sql('SELECT count(*) FROM descargos_venta'), '2')
-assert.equal(sql('SELECT count(*) FROM cobros_documentos'), '0')
+assert.equal(sql(`SELECT count(*) FROM cobros_documentos c JOIN documentos d ON d.id=c.documento_id WHERE d.empresa_id=${empresa}`), '0')
 const kardex = expect(await api(`inventario/kardex?productoId=${producto}`), 200)
 assert.equal(kardex.movimientos.filter(x => x.tipoMovimiento === 'descargo_venta').length, 2)
 assert.equal(Number(kardex.saldoCierre), 4)
@@ -254,7 +263,7 @@ const revisarBajoPedidoFacturado = async () => {
   assert.equal(anticipo.puedeEditar, false)
   assert.equal(anticipo.compraBajoPedidoHabilitada, false)
   assert.equal(sql(`SELECT revision FROM cuentas_por_pagar WHERE compra_id=${compraId}`), '0')
-  assert.equal(sql('SELECT count(*) FROM cobros_documentos'), '0')
+  assert.equal(sql(`SELECT count(*) FROM cobros_documentos c JOIN documentos d ON d.id=c.documento_id WHERE d.empresa_id=${empresa}`), '0')
 }
 if (process.env.CXP_PRUEBAS_NAVEGADOR !== '1') {
   const seleccion = bajoPedido.captura.descargos[0]
@@ -930,6 +939,236 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
 
 }
 
+
+// ERP-07-01: casos independientes después de las regresiones que cuentan cobros y descargos.
+const producto0701 = Number(sql(`INSERT INTO productos(empresa_id,codigo,nombre,tipo_item_codigo,tipo_control_inventario,unidad_codigo)
+  VALUES(${empresa},'ERP0701','Pieza identidad','1','LOTE','59') RETURNING id`))
+const origen0701 = Number(sql(`INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,lote,caducidad,unidad)
+  SELECT empresa_id,ingreso_id,${producto0701},bodega_id,estante_id,'LOTE',20,2,'ERP0701','${hoy}'::date+20,'59'
+  FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+const presupuestos0701 = [101,102,103,104,105,106,107,108,109,110].map(n => presupuesto('01', n, producto0701, origen0701))
+function cliente0701(p, numero) {
+  const identificacion = `70000000000${numero}`
+  const id = Number(sql(`INSERT INTO clientes(nombre,tipo_documento,numero_documento,identificacion_normalizada,nrc,nrc_normalizado,
+    actividad,departamento,municipio,distrito,complemento,telefono,correo,activo,creado_por,actualizado_por,created_at,updated_at,empresa_id)
+    SELECT 'Cliente ERP0701','36','${identificacion}','${identificacion}',NULL,NULL,actividad,departamento,municipio,distrito,
+    complemento,telefono,correo,true,'compras-a','compras-a',now(),now(),empresa_id FROM clientes WHERE id=${clienteId} RETURNING id`))
+  sql(`UPDATE presupuestos SET cliente_id=${id} WHERE id=${p.id}`)
+  return identificacion
+}
+function importacion0701(p, identificacion) {
+  const fiscal = structuredClone(f)
+  fiscal.identificacion.codigoGeneracion = p.fiscal.codigoGeneracion
+  fiscal.identificacion.numeroControl = p.fiscal.numeroControl
+  fiscal.receptor.numDocumento = identificacion
+  return { documento: fiscal, condicionPago: 'CONTADO' }
+}
+const [pa,pb,pc,pd,pe,pf,pg,ph,pi,pj] = presupuestos0701
+const [ia,ib,ic,id0701] = [pa,pb,pc,pd].map((p,i) => cliente0701(p, 101+i))
+sql(`UPDATE presupuestos SET cliente_id=(SELECT cliente_id FROM presupuestos WHERE id=${pb.id}) WHERE id=${pe.id}`)
+const pendiente0701 = expect(await api(pa.ruta,'POST',pa.captura),201)
+const snapshot0701 = sql(`SELECT (SELECT count(*) FROM documentos WHERE empresa_id=${empresa}) || '|' ||
+  (SELECT count(*) FROM descargos_venta WHERE empresa_id=${empresa})`)
+const kardex0701 = expect(await api(`inventario/kardex?productoId=${producto0701}`),200)
+assert.equal(expect(await api('dte','POST',importacion0701(pa,ia)),409).codigo,'POSIBLE_VENTA_PENDIENTE')
+assert.equal(sql(`SELECT (SELECT count(*) FROM documentos WHERE empresa_id=${empresa}) || '|' ||
+  (SELECT count(*) FROM descargos_venta WHERE empresa_id=${empresa})`),snapshot0701)
+assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto0701}`),200),kardex0701)
+expect(await api(`dte/${pendiente0701.documentoId}/cobros/resumen`,'GET',undefined,'compras-b'),404)
+const resumen0701 = expect(await api(`dte/${pendiente0701.documentoId}/cobros/resumen`),200)
+const cobro0701 = expect(await api(`dte/${pendiente0701.documentoId}/cobros`,'POST',{
+  revision: resumen0701.revision, clave: randomUUID(), formaPagoId, importe: 2,
+  fecha: new Date().toISOString(), zonaHoraria: 'UTC' }),200)
+const antes0701 = cobro0701.resumen
+assert.equal(antes0701.saldo, 9.3)
+const cierre0701 = {clave: randomUUID(), revisionFiscal: 0, datosFiscales: pa.fiscal}
+const completa0701 = expect(await api(`dte/${pendiente0701.documentoId}/datos-fiscales`,'PUT',cierre0701),200)
+assert.equal(completa0701.documentoId, pendiente0701.documentoId)
+assert.deepEqual(expect(await api(`dte/${pendiente0701.documentoId}/datos-fiscales`,'PUT',cierre0701),200),completa0701)
+assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto0701}`),200),kardex0701)
+const despues0701 = expect(await api(`dte/${pendiente0701.documentoId}/cobros/resumen`),200)
+assert.equal(despues0701.saldo, antes0701.saldo)
+assert.equal(despues0701.totalCobrado, 2)
+assert.equal(expect(await api('dte','POST',importacion0701(pb,ib)),201).estado,'Validado')
+assert.equal(expect(await api(pb.ruta,'POST',pb.captura),409).codigo,'POSIBLE_DTE_EXISTENTE')
+const ayer = sql("SELECT ((now() AT TIME ZONE 'America/El_Salvador')::date - 1)::text")
+expect(await api(pe.ruta,'POST',{...pe.captura,fechaEmision: ayer}),201)
+for (const [p,identidad,invertir] of [[pc,ic,false],[pd,id0701,true]]) {
+  const solicitudes = [() => api(p.ruta,'POST',p.captura),() => api('dte','POST',importacion0701(p,identidad))]
+  if (invertir) solicitudes.reverse()
+  const resultados0701 = await Promise.all(solicitudes.map(s => s()))
+  assert.deepEqual(resultados0701.map(r => r.status).sort(),[201,409],JSON.stringify(resultados0701))
+}
+console.log('ERP-07-01: ambos órdenes, carreras, operación distinta y abono preservado al completar.')
+
+if (process.env.ANTICIPO_CXC_PRUEBA === '1') {
+  const doc = Number(sql(`SELECT documento_id FROM ventas_presupuesto WHERE presupuesto_id=${bajoPedido.id}`))
+  const resumen = () => api(`dte/${doc}/cobros/resumen`)
+  const inicial = expect(await resumen(),200)
+  assert.equal(inicial.anticipo.estado,'disponible')
+  const solicitud = { clave: randomUUID(), revision: inicial.revision, anticipoId: inicial.anticipo.id,
+    revisionAnticipo: inicial.anticipo.revision }
+  expect(await api(`dte/${doc}/cobros/anticipo`,'POST',solicitud,'compras-b'),404)
+  expect(await api(`dte/${doc}/cobros/anticipo`,'POST',solicitud,'compras-revisor'),403)
+  const respuestas = await Promise.all([api(`dte/${doc}/cobros/anticipo`,'POST',solicitud),api(`dte/${doc}/cobros/anticipo`,'POST',solicitud)])
+  assert.deepEqual(respuestas.map(r => r.status),[200,200],JSON.stringify(respuestas))
+  const aplicado = expect(await resumen(),200)
+  assert.equal(aplicado.saldo,inicial.saldo-2)
+  assert.equal(aplicado.anticipo.estado,'aplicado')
+  const cobroId = aplicado.anticipo.cobroId
+  const retiro = {clave: randomUUID(),revision: aplicado.revision,anticipoId: inicial.anticipo.id,motivo:'Corrección sintética'}
+  expect(await api(`dte/${doc}/cobros/anticipo/retiro`,'POST',retiro),200)
+  const retirado = expect(await resumen(),200)
+  assert.equal(retirado.saldo,inicial.saldo)
+  const reactivar = {...solicitud,clave:randomUUID(),revision:retirado.revision}
+  expect(await api(`dte/${doc}/cobros/anticipo`,'POST',reactivar),200)
+  const final = expect(await resumen(),200)
+  assert.equal(final.anticipo.cobroId,cobroId)
+  assert.equal(final.saldo,aplicado.saldo)
+  assert.equal(sql(`SELECT count(*) FROM cobros_documentos WHERE anticipo_id=${inicial.anticipo.id}`),'1')
+  cliente0701(pf,106)
+  sql(`INSERT INTO presupuesto_eventos(empresa_id,presupuesto_id,clave,accion,actor_id,fecha)
+    VALUES (${empresa},${pf.id},gen_random_uuid(),'aprobar','compras-revisor',now())`)
+  expect(await api(`presupuestos/${pf.id}/anticipo`,'POST',{
+    clave:randomUUID(),fechaPago:hoy,importe:'2.00',formaPagoId,referencia:'HISTORICO-ERP0702' }),201)
+  const historica = expect(await api(pf.ruta,'POST',pf.captura),201)
+  const ruta = `dte/${historica.documentoId}/cobros`
+  const consulta = () => api(`${ruta}/resumen`)
+  const h0 = expect(await consulta(),200)
+  const registrado = expect(await api(ruta,'POST',{clave:randomUUID(),revision:h0.revision,formaPagoId,
+    importe:2,fecha:new Date().toISOString(),zonaHoraria:'UTC',referencia:'HISTORICO-ERP0702'}),200)
+  const h1 = expect(await consulta(),200)
+  assert.equal(h1.anticipo.estado,'por_conciliar')
+  const aplicarH = {clave:randomUUID(),revision:h1.revision,anticipoId:h1.anticipo.id,revisionAnticipo:h1.anticipo.revision}
+  assert.equal(expect(await api(`${ruta}/anticipo`,'POST',aplicarH),409).codigo,'ANTICIPO_POR_CONCILIAR')
+  const vinculo = {...aplicarH,clave:randomUUID(),cobroId:registrado.cobroId,evidencia:'Constancia sintética de pago',motivo:'Conciliación documentada'}
+  expect(await api(`${ruta}/anticipo/vinculo-historico`,'POST',{...vinculo,evidencia:' '}),400)
+  const cobroAntes = sql(`SELECT id || '|' || importe || '|' || fecha_utc FROM cobros_documentos WHERE id=${registrado.cobroId}`)
+  const vinculos = await Promise.all([api(`${ruta}/anticipo/vinculo-historico`,'POST',vinculo),api(`${ruta}/anticipo/vinculo-historico`,'POST',vinculo)])
+  assert.deepEqual(vinculos.map(r=>r.status),[200,200],JSON.stringify(vinculos))
+  assert.equal(sql(`SELECT id || '|' || importe || '|' || fecha_utc FROM cobros_documentos WHERE id=${registrado.cobroId}`),cobroAntes)
+  assert.equal(sql(`SELECT count(*) FROM cobros_documentos WHERE anticipo_id=${h1.anticipo.id}`),'1')
+  const h2 = expect(await consulta(),200)
+  assert.equal(h2.saldo,h1.saldo)
+  assert.equal(h2.anticipo.cobroId,registrado.cobroId)
+  expect(await api(`${ruta}/anticipo/correccion-vinculo`,'POST',{
+    clave:randomUUID(),revision:h2.revision,anticipoId:h2.anticipo.id,motivo:'Vínculo incorrecto' }),200)
+  const h3 = expect(await consulta(),200)
+  assert.equal(h3.saldo,h1.saldo)
+  assert.equal(h3.anticipo.estado,'por_conciliar')
+  assert.equal(expect(await api(`${ruta}/anticipo`,'POST',{...aplicarH,clave:randomUUID(),revision:h3.revision,justificacion:'Pago distinto'}),409).codigo,'ANTICIPO_POR_CONCILIAR')
+  const editar = {clave:randomUUID(),revision:h3.revision,formaPagoId,importe:'1.50',fecha:new Date().toISOString(),zonaHoraria:'UTC',referencia:'HISTORICO-ERP0702'}
+  expect(await api(`${ruta}/${registrado.cobroId}`,'PUT',editar),400)
+  expect(await api(`${ruta}/${registrado.cobroId}`,'PUT',{...editar,motivo:'Corregir monto',importe:'1.001'}),400)
+  expect(await api(`${ruta}/${registrado.cobroId}`,'PUT',{...editar,motivo:'Corregir monto'}),200)
+  assert.equal(expect(await consulta(),200).saldo,h1.saldo+0.5)
+  cliente0701(pg,107)
+  sql(`UPDATE presupuestos SET subtotal=88.50,iva=11.50 WHERE id=${pg.id};
+    UPDATE presupuesto_lineas SET subtotal=44.25,iva=5.75,precio_unitario=44.25 WHERE id=${pg.lineaId};`)
+  const segundaLinea = Number(sql(`INSERT INTO presupuesto_lineas(empresa_id,presupuesto_id,posicion,producto_id,codigo,nombre,tipo_item_codigo,
+    cantidad,precio_unitario,comentario,subtotal,iva,unidad_codigo) VALUES(${empresa},${pg.id},3,${producto0701},'ERP0701','Pieza','1',
+    1,44.25,'',44.25,5.75,'59') RETURNING id`))
+  sql(`INSERT INTO presupuesto_eventos(empresa_id,presupuesto_id,clave,accion,actor_id,fecha)
+    VALUES (${empresa},${pg.id},gen_random_uuid(),'aprobar','compras-revisor',now())`)
+  expect(await api(`presupuestos/${pg.id}/anticipo`,'POST',{clave:randomUUID(),fechaPago:hoy,
+    importe:'25.20',formaPagoId,referencia:'ERP0702-CIEN'}),201)
+  const ventaCien = expect(await api(pg.ruta,'POST',{...pg.captura,descargos:[...pg.captura.descargos,
+    {lineaId:segundaLinea,ingresoLineaId:origen0701,cantidad:'1'}]}),201)
+  const rutaCien = `dte/${ventaCien.documentoId}/cobros`
+  let saldoCien = expect(await api(`${rutaCien}/resumen`),200)
+  assert.equal(saldoCien.saldo,100)
+  assert.equal(expect(await api(`${rutaCien}/anticipo`,'POST',{clave:randomUUID(),revision:saldoCien.revision,
+    anticipoId:inicial.anticipo.id,revisionAnticipo:inicial.anticipo.revision}),409).codigo,'ANTICIPO_NO_ELEGIBLE')
+  expect(await api(rutaCien,'POST',{clave:randomUUID(),revision:saldoCien.revision,formaPagoId,
+    importe:'1.00000000000000000000000000001',fecha:new Date().toISOString(),zonaHoraria:'UTC'}),400)
+  assert.equal(expect(await api(`${rutaCien}/resumen`),200).saldo,100)
+  expect(await api(`${rutaCien}/anticipo`,'POST',{clave:randomUUID(),revision:saldoCien.revision,
+    anticipoId:saldoCien.anticipo.id,revisionAnticipo:saldoCien.anticipo.revision}),200)
+  saldoCien = expect(await api(`${rutaCien}/resumen`),200)
+  assert.equal(saldoCien.saldo,74.8)
+  const kardexAntesFiscal = expect(await api(`inventario/kardex?productoId=${producto0701}`),200)
+  assert.equal(expect(await api(`dte/${ventaCien.documentoId}/datos-fiscales`,'PUT',{
+    clave:randomUUID(),revisionFiscal:0,datosFiscales:pg.fiscal }),200).documentoId,ventaCien.documentoId)
+  assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto0701}`),200),kardexAntesFiscal)
+  const rutaEntregaCien = rutaDespacho(ventaCien)
+  const estadoEntregaCien = expect(await api(rutaEntregaCien),200)
+  expect(await api(rutaEntregaCien,'POST',{clave:randomUUID(),revision:estadoEntregaCien.revision,
+    lineas:[{descargoId:estadoEntregaCien.lineas[0].origenes[0].descargoId,cantidad:'1'}]}),201)
+  assert.equal(expect(await api(`${rutaCien}/resumen`),200).saldo,74.8)
+  assert.equal(sql(`SELECT count(*) FROM cobros_documentos WHERE anticipo_id=${saldoCien.anticipo.id}`),'1')
+  for (const [importe,esperado] of [[24.8,50],[50,0]]) {
+    expect(await api(rutaCien,'POST',{clave:randomUUID(),revision:saldoCien.revision,formaPagoId,importe,
+      fecha:new Date().toISOString(),zonaHoraria:'UTC'}),200)
+    saldoCien = expect(await api(`${rutaCien}/resumen`),200)
+    assert.equal(saldoCien.saldo,esperado)
+  }
+  assert.equal(expect(await api(rutaCien,'POST',{clave:randomUUID(),revision:saldoCien.revision,formaPagoId,
+    importe:1,fecha:new Date().toISOString(),zonaHoraria:'UTC'}),409).codigo,'SALDO_INSUFICIENTE')
+  console.log('ERP-07-02: saldo 100 → 74.80 → 50 → 0.')
+  cliente0701(ph,108)
+  sql(`INSERT INTO presupuesto_eventos(empresa_id,presupuesto_id,clave,accion,actor_id,fecha)
+    VALUES (${empresa},${ph.id},gen_random_uuid(),'aprobar','compras-revisor',now())`)
+  expect(await api(`presupuestos/${ph.id}/anticipo`,'POST',{clave:randomUUID(),fechaPago:hoy,
+    importe:'2.00',formaPagoId,referencia:'ERP0702-CARRERA'}),201)
+  const ventaCarrera = expect(await api(ph.ruta,'POST',ph.captura),201)
+  const rutaCarrera = `dte/${ventaCarrera.documentoId}/cobros`
+  const revisionCarrera = expect(await api(`${rutaCarrera}/resumen`),200)
+  const versionAjena = Number(sql(`INSERT INTO presupuestos
+    SELECT (jsonb_populate_record(NULL::presupuestos,to_jsonb(p) || jsonb_build_object(
+      'id',nextval(pg_get_serial_sequence('presupuestos','id')),'numero_version',2,
+      'clave_creacion',gen_random_uuid(),'revision',gen_random_uuid(),'numero_comercial',NULL))).*
+    FROM presupuestos p WHERE id=${ph.id} RETURNING id`))
+  sql(`UPDATE anticipos_presupuesto SET presupuesto_id=${versionAjena} WHERE id=${revisionCarrera.anticipo.id}`)
+  assert.equal(expect(await api(`${rutaCarrera}/anticipo`,'POST',{clave:randomUUID(),revision:revisionCarrera.revision,
+    anticipoId:revisionCarrera.anticipo.id,revisionAnticipo:revisionCarrera.anticipo.revision}),409).codigo,'ANTICIPO_NO_ELEGIBLE')
+  sql(`UPDATE anticipos_presupuesto SET presupuesto_id=${ph.id} WHERE id=${revisionCarrera.anticipo.id}`)
+  const carreraSaldo = await Promise.all([
+    api(`${rutaCarrera}/anticipo`,'POST',{clave:randomUUID(),revision:revisionCarrera.revision,
+      anticipoId:revisionCarrera.anticipo.id,revisionAnticipo:revisionCarrera.anticipo.revision}),
+    api(rutaCarrera,'POST',{clave:randomUUID(),revision:revisionCarrera.revision,formaPagoId,
+      importe:10,fecha:new Date().toISOString(),zonaHoraria:'UTC'})
+  ])
+  assert.deepEqual(carreraSaldo.map(r => r.status).sort(),[200,409],JSON.stringify(carreraSaldo))
+  assert(expect(await api(`${rutaCarrera}/resumen`),200).saldo >= 0)
+  console.log('ERP-07-02: anticipo y abono compiten sin saldo negativo.')
+  cliente0701(pi,109); cliente0701(pj,110)
+  sql(`INSERT INTO formas_pago(codigo,nombre,activo,created_at,updated_at) VALUES ('05','Transferencia',true,now(),now())
+      ON CONFLICT(codigo) DO UPDATE SET activo=true;
+    INSERT INTO instituciones_bancarias(nombre,nombre_normalizado,activo,created_at,updated_at,creado_por,actualizado_por)
+      VALUES ('Banco ERP0702','BANCO ERP0702',true,now(),now(),'compras-a','compras-a');
+    INSERT INTO presupuesto_eventos(empresa_id,presupuesto_id,clave,accion,actor_id,fecha)
+      VALUES (${empresa},${pi.id},gen_random_uuid(),'aprobar','compras-revisor',now()),
+             (${empresa},${pj.id},gen_random_uuid(),'aprobar','compras-revisor',now())`)
+  const formaTransferencia = Number(sql("SELECT id FROM formas_pago WHERE codigo='05'"))
+  const banco = Number(sql("SELECT id FROM instituciones_bancarias WHERE nombre_normalizado='BANCO ERP0702'"))
+  const bancaria = () => ({clave:randomUUID(),fechaPago:hoy,importe:'2.00',formaPagoId:formaTransferencia,
+    institucionBancariaId:banco,cuentaOrigen:'CUENTA-SINTETICA',referencia:'REFERENCIA-COMPARTIDA-0702'})
+  expect(await api(`presupuestos/${pi.id}/anticipo`,'POST',bancaria()),201)
+  const segundaBancaria = bancaria()
+  const aviso = expect(await api(`presupuestos/${pj.id}/anticipo`,'POST',segundaBancaria),409)
+  assert.equal(aviso.codigo,'ANTICIPO_REFERENCIA_COMPARTIDA')
+  expect(await api(`presupuestos/${pj.id}/anticipo`,'POST',{...segundaBancaria,
+    comprobanteReferenciaCompartida:aviso.referenciaCompartida.comprobante,
+    comentarioReferenciaCompartida:'Pagos distintos documentados'}),201)
+  for (const oferta of [pi,pj]) {
+    const ventaBanco = expect(await api(oferta.ruta,'POST',oferta.captura),201)
+    const rutaBanco = `dte/${ventaBanco.documentoId}/cobros`
+    const saldoBanco = expect(await api(`${rutaBanco}/resumen`),200)
+    expect(await api(`${rutaBanco}/anticipo`,'POST',{clave:randomUUID(),revision:saldoBanco.revision,
+      anticipoId:saldoBanco.anticipo.id,revisionAnticipo:saldoBanco.anticipo.revision}),200)
+    const aplicadoBanco = expect(await api(`${rutaBanco}/resumen`),200)
+    const otroPago = {clave:randomUUID(),revision:aplicadoBanco.revision,formaPagoId:formaTransferencia,
+      institucionBancariaId:banco,cuentaOrigen:'CUENTA-SINTETICA',referencia:'REFERENCIA-COMPARTIDA-0702',
+      importe:2,fecha:new Date().toISOString(),zonaHoraria:'UTC'}
+    assert.equal(expect(await api(rutaBanco,'POST',otroPago),409).codigo,'ANTICIPO_POR_CONCILIAR')
+    expect(await api(rutaBanco,'POST',{...otroPago,justificacion:'Pago distinto con comprobante'}),200)
+    assert.equal(sql(`SELECT count(*) FROM auditoria_financiera WHERE documento_id=${ventaBanco.documentoId}
+      AND operacion='crearCobro' AND despues_json::text LIKE '%Pago distinto con comprobante%'`),'1')
+    assert.equal(Math.round(expect(await api(`${rutaBanco}/resumen`),200).saldo*100),Math.round(saldoBanco.saldo*100)-400)
+  }
+  console.log('ERP-07-02: referencia bancaria compartida, pagos distintos con justificación auditada.')
+  console.log('ERP-07-02: aplicar concurrente, permisos, retiro y reactivación de la misma identidad.')
+}
 
 if (process.env.CXP_PRUEBAS_NAVEGADOR === '1') {
   const carpeta = 'node_modules/.cache/evidencia-erp-06-03'

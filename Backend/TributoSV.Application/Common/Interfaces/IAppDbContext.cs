@@ -25,6 +25,8 @@ public interface IAppDbContext
     DbSet<RetencionDocumentoItem> RetencionDocumentoItems { get; }
     DbSet<AplicacionNotaCredito> AplicacionesNotasCredito { get; }
     DbSet<AuditoriaFinanciera> AuditoriasFinancieras { get; }
+    DbSet<TEntity> Set<TEntity>() where TEntity : class;
+    DbSet<Presupuesto> Presupuestos { get; }
 
     DbSet<Departamento> Departamentos { get; }
     DbSet<Municipio> Municipios { get; }
@@ -55,6 +57,7 @@ public interface IAppDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted);
     Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct);
+    Task BloquearGrupoPresupuestoAsync(long empresaId, Guid grupo, CancellationToken ct);
     Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct);
     Task<bool> BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct);
     Task<List<string>> CodigosDesdeJsonOriginalAsync(string rutaJson, CancellationToken ct);

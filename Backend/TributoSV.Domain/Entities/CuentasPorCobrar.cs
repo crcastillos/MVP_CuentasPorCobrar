@@ -4,6 +4,7 @@ public sealed class CobroDocumento
 {
     public long Id { get; set; }
     public long DocumentoId { get; set; }
+    public long? AnticipoId { get; set; }
     public long FormaPagoId { get; set; }
     public FormaPago FormaPago { get; set; } = null!;
     public long? InstitucionBancariaId { get; set; }

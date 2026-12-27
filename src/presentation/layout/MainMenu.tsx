@@ -53,6 +53,13 @@ const modulos: Modulo[] = [
     tone: 'sky',
   },
   {
+    id: 'cuentasPorPagar',
+    titulo: 'Cuentas por pagar',
+    descripcion: 'Consulta obligaciones y registra pagos a proveedores.',
+    Icono: iconos.cuentasPorPagar,
+    tone: 'teal',
+  },
+  {
     id: 'bodega',
     titulo: 'Bodega',
     descripcion: 'Productos, ubicaciones e inventario.',
@@ -93,6 +100,7 @@ const iconoTono: Record<string, string> = {
   facturacion: 'bg-(--acento) text-white',
   cobros: 'bg-(--acento) text-white',
   compras: 'bg-(--acento) text-white',
+  cuentasPorPagar: 'bg-(--acento) text-white',
   bodega: 'bg-(--acento) text-white',
   presupuestos: 'bg-menu-azul/10 text-menu-azul',
   empresas: 'bg-menu-azul text-white',
@@ -103,7 +111,6 @@ const iconoTono: Record<string, string> = {
 function accesosRapidos(acceso: AccesoCuenta): { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino }[] {
   const lista: { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino; ok: boolean }[] = [
     { id: 'leer', titulo: 'Leer DTE', Icono: ScanLine, destino: { vista: 'cobros', pestana: 'leer' }, ok: puedeVerModulo('cobros', acceso) },
-    { id: 'registrados', titulo: 'DTE registrados', Icono: iconos.cobros, destino: { vista: 'cobros', pestana: 'registrados' }, ok: puedeVerModulo('cobros', acceso) },
     { id: 'presupuestos', titulo: 'Presupuestos', Icono: iconos.presupuestos, destino: { vista: 'presupuestos' }, ok: puedeVerModulo('presupuestos', acceso) },
     { id: 'registroCompras', titulo: 'Registro de compras', Icono: iconos.registroCompras, destino: { vista: 'registroCompras' }, ok: puedeVerModulo('compras', acceso) },
   ]
@@ -142,7 +149,10 @@ function TarjetaPanel({ item, onSelect, metrica }: {
   const modulo = [empresas, ...modulos, presupuestos].find(m => m.id === item.modulo)
   const titulo = item.id === 'bodega' ? 'Inventario' : item.titulo
   const hijos = item.id === 'facturacion'
-    ? [{ id: 'por-facturar', titulo: 'Presupuestos por facturar', destino: item.destino }]
+    ? [
+      { id: 'por-facturar', titulo: 'Presupuestos por facturar', destino: item.destino },
+      { id: 'dte-registrados', titulo: 'Consultar DTE registrados', destino: { vista: 'cobros' as const, pestana: 'registrados' as const } },
+    ]
     : item.hijos ?? []
   const Icono = item.Icono
   return (
@@ -307,7 +317,7 @@ const operacionesBodega: (DatosTarjeta & { id: VistaBodega })[] = [
 
 export function MenuBodega({ onSelect, enfocar }: { onSelect: (vista: VistaBodega) => void; enfocar?: string }) {
   return (
-    <MenuGrupo titulo="Bodega" enfocar={enfocar}>
+    <MenuGrupo titulo="Inventario" enfocar={enfocar}>
       <section aria-labelledby="catalogos-bodega" className="space-y-3">
         <h2 id="catalogos-bodega" className="text-base font-semibold text-navy">Productos y ubicaciones</h2>
         <div className={cuadricula}>

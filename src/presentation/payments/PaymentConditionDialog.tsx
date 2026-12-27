@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { PaymentTermsInput } from '../../application/payments/paymentTermsTypes'
 import type { PaymentCondition, PaymentModality } from '../../domain/payments/paymentTypes'
 import {
@@ -41,6 +41,7 @@ export function PaymentConditionDialog({
   fechaEmision,
   saving,
   serverError,
+  consultaConflicto,
   onCancel,
   onConfirm,
 }: {
@@ -53,6 +54,7 @@ export function PaymentConditionDialog({
   fechaEmision: string
   saving: boolean
   serverError: string | null
+  consultaConflicto?: ReactNode
   onCancel: () => void
   onConfirm: (terms: PaymentTermsInput) => void
 }) {
@@ -308,6 +310,7 @@ export function PaymentConditionDialog({
           >
             <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
             <p>{serverError}</p>
+            {consultaConflicto}
           </div>
         ) : null}
       </div>

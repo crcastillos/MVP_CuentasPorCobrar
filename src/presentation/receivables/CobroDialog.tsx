@@ -17,6 +17,7 @@ import { SelectInput } from '../ui/SelectInput'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { DateTimeInput } from '../ui/DateTimeInput'
+import { ApiError } from '../../infrastructure/http/client'
 
 function fechaInicial(cobro?: Cobro) {
   const ahora = new Date()
@@ -46,6 +47,9 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
   const [referencia, setReferencia] = useState(cobro?.referencia ?? '')
   const [otro, setOtro] = useState(cobro?.otroMedio ?? '')
   const [comentario, setComentario] = useState(cobro?.comentario ?? '')
+  const [motivo, setMotivo] = useState('')
+  const [posibleAnticipo, setPosibleAnticipo] = useState(false)
+  const [justificacion, setJustificacion] = useState('')
   const [aplicarRetencion, setAplicarRetencion] = useState(false)
   const [seleccion, setSeleccion] = useState(seleccionVacia)
   const [saving, setSaving] = useState(false)
@@ -86,6 +90,18 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
     e.preventDefault()
     if (saving) return
     setError(null)
+    if (!/^\d+(?:\.\d{1,2})?$/.test(importe) || Number(importe) <= 0) {
+      setError('Ingresa un importe positivo con hasta dos decimales.')
+      return
+    }
+    if (cobro && !motivo.trim()) {
+      setError('Indica el motivo del cambio.')
+      return
+    }
+    if (posibleAnticipo && !justificacion.trim()) {
+      setError('Explica por qué este cobro es distinto del anticipo aplicado.')
+      return
+    }
     const desfaseValido = opcionesDesfase.length === 1 ? opcionesDesfase[0] : desfase
     if (desfaseValido === undefined || !opcionesDesfase.includes(desfaseValido)) {
       setError('La hora no es válida para la zona de la venta. Selecciona una hora y su desfase UTC.')
@@ -121,6 +137,8 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
         cobro ? 'Guardar cambios' : 'Registrar cobro')) return
 
       const data: GuardarCobro = {
+        ...(cobro ? { motivo: motivo.trim() } : {}),
+        ...(posibleAnticipo ? { justificacion: justificacion.trim() } : {}),
         formaPagoId: formaId, institucionBancariaId: banco || null, cuentaOrigen: cuentaOrigen.trim() || null,
         importe: importeNumero, fecha: `${fecha}${indicarDesfase(desfaseValido)}`, zonaHoraria: inicial.zona,
         referencia: referencia.trim() || null, otroMedio: otro.trim() || null, comentario: comentario.trim() || null,
@@ -130,6 +148,11 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
       const resultado = await guardarCobro(documentoId, cobro?.id, revision, clave({ revision, data }), data)
       alGuardar(resultado)
     } catch (causa) {
+      if (causa instanceof ApiError && causa.codigo === 'ANTICIPO_POR_CONCILIAR') {
+        setPosibleAnticipo(true)
+        setError('Este cobro podría repetir un anticipo aplicado. Revisa los movimientos antes de continuar.')
+        return
+      }
       if (esConflicto(causa)) actualizar()
       setError(mensajeError(causa))
     } finally {
@@ -178,7 +201,7 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
             </SelectInput>
           </Field>
           <Field label={`Importe (${moneda})`} htmlFor="cobro-importe" required>
-            <Input id="cobro-importe" className={controlFinanciero} type="number" step="0.01" min="0.01"
+            <Input id="cobro-importe" className={controlFinanciero} type="text"
               inputMode="decimal" required value={importe} onChange={(e) => setImporte(e.target.value)} />
           </Field>
           {forma && forma.banco !== 'noAplica' ? (
@@ -227,6 +250,16 @@ export function CobroDialog({ resumen, cliente, cobro, cerrar, alGuardar, actual
           <Textarea id="cobro-comentario" className={controlFinanciero} rows={2} maxLength={500}
             value={comentario} onChange={(e) => setComentario(e.target.value)} />
         </Field>
+        {cobro && <Field label="Motivo del cambio" htmlFor="cobro-motivo" required>
+          <Textarea id="cobro-motivo" rows={4} maxLength={150} required value={motivo} onChange={e => setMotivo(e.target.value)}
+            aria-describedby="cobro-motivo-restante" />
+          <p id="cobro-motivo-restante" className="text-xs text-slate">{150 - motivo.length}/150</p>
+        </Field>}
+        {posibleAnticipo && <Field label="Por qué es un pago distinto" htmlFor="cobro-justificacion" required>
+          <Textarea id="cobro-justificacion" rows={4} maxLength={150} required value={justificacion}
+            onChange={e => setJustificacion(e.target.value)} aria-describedby="cobro-justificacion-restante" />
+          <p id="cobro-justificacion-restante" className="text-xs text-slate">{150 - justificacion.length}/150</p>
+        </Field>}
         {error || catalogos.error ? <ErrorState message={error ?? catalogos.error ?? ''} /> : null}
       </form>
     </FormDialog>

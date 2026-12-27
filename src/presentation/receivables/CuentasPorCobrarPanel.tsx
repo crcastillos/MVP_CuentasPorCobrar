@@ -18,6 +18,8 @@ import { Field } from '../ui/Field'
 import { AlertIcon, CashIcon, EditIcon } from '../ui/Icons'
 import { FormDialog } from '../ui/FormDialog'
 import { CobroDialog } from './CobroDialog'
+import { AnticipoCuentaDialog, type ModoAnticipo } from './AnticipoCuentaDialog'
+import { Money } from '../ui/Money'
 import { RetencionCampos } from './RetencionCampos'
 import {
   centavos, confirmarCambio, confirmarConMotivo, controlFinanciero, esConflicto, importeSeleccionado,
@@ -36,7 +38,7 @@ const operaciones: Record<string, string> = {
   restaurarModuloDeVentas: 'Documento restaurado al módulo de ventas',
 }
 
-export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta = false, onCambio }: {
+export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta = false, puedeGestionarAnticipo = false, onCambio }: {
   id: number
   cliente?: string
   tipo: string
@@ -44,6 +46,7 @@ export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimient
   vencimiento?: string | null
   asignar?: () => void
   soloConsulta?: boolean
+  puedeGestionarAnticipo?: boolean
   onCambio?: () => void
 }) {
   if (tipo === '05') {
@@ -51,15 +54,15 @@ export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimient
   }
   if (tipo !== '01' && tipo !== '03') return null
   return <VentaFinanciera id={id} cliente={cliente} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
-    asignar={asignar} soloConsulta={soloConsulta} onCambio={onCambio} />
+    asignar={asignar} soloConsulta={soloConsulta} puedeGestionarAnticipo={puedeGestionarAnticipo} onCambio={onCambio} />
 }
 
 type Tab = 'cobros' | 'notas' | 'auditoria'
 type ModoRetencion = 'registrar' | 'gestionar'
 
-function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta, onCambio }: {
+function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta, puedeGestionarAnticipo, onCambio }: {
   id: number; cliente?: string; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
-  soloConsulta: boolean; onCambio?: () => void
+  soloConsulta: boolean; puedeGestionarAnticipo: boolean; onCambio?: () => void
 }) {
   const leerResumen = useCallback((signal: AbortSignal) => resumenFinanciero(id, signal), [id])
   const resumen = useLecturaFinanciera(leerResumen, `${condicion ?? ''}:${vencimiento ?? ''}`)
@@ -75,7 +78,11 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
   const cobros = useLecturaFinanciera(tab === 'cobros' ? leerCobros : null)
   const notas = useLecturaFinanciera(tab === 'notas' ? leerNotas : null)
   const auditoria = useLecturaFinanciera(tab === 'auditoria' ? leerAuditoria : null)
+  const leerVinculo = useCallback((signal: AbortSignal) =>
+    listarAuditoria(id, 1, 100, signal, { buscar: '', estado: 'vincularAnticipoHistorico' }), [id])
+  const vinculos = useLecturaFinanciera(resumen.data?.anticipo?.estado === 'aplicado' ? leerVinculo : null)
   const [editor, setEditor] = useState<Cobro | 'nuevo' | null>(null)
+  const [modoAnticipo, setModoAnticipo] = useState<ModoAnticipo | null>(null)
   const [modoRetencion, setModoRetencion] = useState<ModoRetencion | null>(null)
   const [notaAbierta, setNotaAbierta] = useState<number | null>(null)
   const [anulando, setAnulando] = useState(false)
@@ -97,6 +104,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
 
   function guardado(resultado: ResultadoFinanciero) {
     setEditor(null)
+    setModoAnticipo(null)
     setModoRetencion(null)
     recargar()
     onCambio?.()
@@ -134,6 +142,12 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
   const paso = pasoCobro({ saldo: info.saldo, condicionPago: info.condicionPago,
     fechaVencimiento: info.fechaVencimiento, vencido: info.vencido })
   const gestionaRetencion = !soloConsulta && (info.tieneRetencion || info.saldo > 0)
+  const anticipo = info.anticipo
+  const estadoAnticipo = anticipo?.estado.replace(/[_\s-]/g, '').toLowerCase()
+  const vinculoHistorico = Boolean(anticipo?.cobroId && vinculos.data?.items.some(evento => {
+    const despues = evento.despues as { cobro?: { id?: number }; Cobro?: { id?: number } } | null
+    return (despues?.cobro?.id ?? despues?.Cobro?.id) === anticipo.cobroId
+  }))
 
   return (
     <div className="space-y-4">
@@ -159,6 +173,23 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
       </>}>
       <p className="font-semibold">{paso.texto}</p>
     </FichaResumen>
+    {anticipo && <Card className="space-y-3 p-4">
+      <h3 className="font-semibold text-navy">Anticipo del cliente</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={estadoAnticipo === 'porconciliar' ? 'warn' : estadoAnticipo === 'aplicado' ? 'success' : 'sky'}>
+          {estadoAnticipo === 'porconciliar' ? 'Por conciliar' : estadoAnticipo === 'aplicado' ? 'Aplicado' : estadoAnticipo === 'saldoinsuficiente' ? 'Saldo insuficiente' : 'Disponible'}
+        </Badge>
+        <strong><Money value={anticipo.importe} moneda={moneda} /></strong>
+      </div>
+      <p className="text-sm text-slate">{anticipo.fechaPago.split('-').reverse().join('/')} · Referencia {anticipo.referencia}</p>
+      {!soloConsulta && puedeGestionarAnticipo && <div className="flex flex-wrap gap-2">
+        {(estadoAnticipo === 'disponible' || estadoAnticipo === 'saldoinsuficiente') && <Button variant="secondary" disabled={estadoAnticipo !== 'disponible'} onClick={() => setModoAnticipo('aplicar')}>Aplicar anticipo</Button>}
+        {estadoAnticipo === 'aplicado' && vinculos.data && <Button variant="secondary" onClick={() => setModoAnticipo(vinculoHistorico ? 'corregir' : 'retirar')}>{vinculoHistorico ? 'Corregir vínculo' : 'Retirar aplicación'}</Button>}
+        {estadoAnticipo === 'porconciliar' && !anticipo.cobroId && <Button variant="secondary" onClick={() => setModoAnticipo('aplicar')}>Revisar anticipo</Button>}
+        {estadoAnticipo === 'saldoinsuficiente' && <p className="text-sm text-warning">El saldo disponible es menor que el anticipo.</p>}
+        {estadoAnticipo === 'porconciliar' && <p className="text-sm text-warning">{anticipo.motivo ?? 'Revisa el origen o vínculo del anticipo.'}</p>}
+      </div>}
+    </Card>}
     <Card className="space-y-3 p-3.5 sm:p-4">
       <h3 className="font-display text-[14px] font-semibold text-navy">Movimientos de la cuenta</h3>
       {soloConsulta ? (
@@ -208,9 +239,10 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
           vacio={<EmptyState title={buscar || estado ? 'No encontramos cobros con esos filtros.' : 'Todavía no hay cobros registrados.'} />}
           filas={cobros.data.items.map(cobro => ({
             id: cobro.id, codigo: cobro.id, titulo: monto(cobro.importe, moneda) + ' · ' + cobro.formaNombre,
-            estado: <Badge tone={cobro.anuladoEn ? 'neutral' : 'success'}>{cobro.anuladoEn ? 'Anulado' : 'Vigente'}</Badge>,
+            estado: <div className="flex flex-wrap gap-1"><Badge tone={cobro.anuladoEn ? 'neutral' : 'success'}>{cobro.anuladoEn ? 'Anulado' : 'Vigente'}</Badge>
+              {cobro.anticipoId != null && <Badge tone="sky">Anticipo aplicado</Badge>}</div>,
             datos: <>
-              <p>{horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
+              <p>{cobro.fechaPagoAnticipo ? cobro.fechaPagoAnticipo.split('-').reverse().join('/') : horaCapturada(cobro.fechaUtc, cobro.desfaseMinutos)}
                 {cobro.institucionBancaria && ' · ' + cobro.institucionBancaria}
                 {cobro.cuentaOrigen && ' · Cuenta origen ' + cobro.cuentaOrigen}
                 {cobro.referencia && ' · Referencia ' + cobro.referencia}
@@ -218,7 +250,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
               {cobro.comentario && <p>{cobro.comentario}</p>}
               {cobro.anuladoEn && <p className="text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p>}
             </>,
-            acciones: soloConsulta || cobro.anuladoEn ? undefined : <>
+            acciones: soloConsulta || cobro.anuladoEn || cobro.anticipoId != null ? undefined : <>
               <Button size="sm" variant="secondary" icon={EditIcon} onClick={() => setEditor(cobro)}>Editar cobro</Button>
               <Button size="sm" variant="danger" icon={AlertIcon} disabled={anulando} onClick={() => void anular(cobro, info)}>Anular cobro</Button>
             </>,
@@ -256,6 +288,8 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
       </> : <Lectura mensaje={auditoria.error} reintentar={auditoria.recargar} />)}
       {editor ? <CobroDialog resumen={info} cliente={cliente} cobro={editor === 'nuevo' ? undefined : editor}
         cerrar={() => setEditor(null)} alGuardar={guardado} actualizar={recargar} /> : null}
+      {modoAnticipo && anticipo && <AnticipoCuentaDialog info={info} modo={modoAnticipo}
+        cerrar={() => setModoAnticipo(null)} actualizar={recargar} guardado={guardado} />}
       {modoRetencion ? <RetencionDialog resumen={info} cliente={cliente} modo={modoRetencion} cerrar={() => setModoRetencion(null)}
         alGuardar={guardado} actualizar={recargar} /> : null}
       {notaAbierta !== null ? (

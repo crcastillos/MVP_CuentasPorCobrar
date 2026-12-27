@@ -27,6 +27,8 @@ internal sealed class CuentasPorCobrarConfiguration :
         b.Property(x => x.Comentario).HasMaxLength(500);
         b.Property(x => x.MotivoAnulacion).HasMaxLength(500);
         b.HasOne<Documento>().WithMany().HasForeignKey(x => x.DocumentoId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<AnticipoPresupuesto>().WithMany().HasForeignKey(x => x.AnticipoId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.AnticipoId).IsUnique().HasFilter("anticipo_id IS NOT NULL");
         b.HasOne(x => x.FormaPago).WithMany().HasForeignKey(x => x.FormaPagoId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.InstitucionBancaria).WithMany().HasForeignKey(x => x.InstitucionBancariaId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.DocumentoId, x.FechaUtc, x.Id }).IsDescending(false, true, true);

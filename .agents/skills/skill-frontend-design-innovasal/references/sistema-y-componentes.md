@@ -1,0 +1,9 @@
+# Sistema visual y componentes
+
+Detalle de la skill [skill-frontend-design-innovasal](../SKILL.md).
+
+- El sistema visual aprobado manda. Usa «Diseño Visual de Presupuesto» de Stitch como referencia de jerarquía y espaciado, no como permiso para añadir funciones ni rediseñar otros módulos. Si necesitas consultar Stitch, usa el MCP disponible, no el navegador.
+- Reutiliza los tokens de `src/presentation/styles/index.css`: Inter, azul marino `#0B2241`, teal `#007078`, fondo casi blanco `#F7F9FB`, superficie `#FFFFFF` y borde `#E2E8F0`. Donde aplique este sistema, tarjetas de 16 px y controles de 8 px.
+- Antes de crear variantes, reutiliza `PageHeader`, `Card`, `Button`, `Field`, `DialogShell`, `ActionCard`, `Tabs`, `Money` y `ListadoRegistros` de `src/presentation/ui`, y los primitivos shadcn existentes cuando corresponda. Para diálogos usa `DialogShell`, sin duplicar overlay, cabecera, cierre ni pie. Conserva Tiptap donde ya se requiera edición de texto enriquecido; no inventes un editor.
+- En selectores de catálogo nuevos o intervenidos, verifica el componente compartido vigente: `Combobox.tsx` ofrece búsqueda compatible con el comportamiento requerido de Select2 mediante shadcn. No dupliques selectores, no sustituyas un selector buscable aprobado por uno nativo ni agregues dependencias sin una necesidad comprobada. Cuando haya código, muestra `(código) Nombre` en resultados y selección, permite buscar por ambos y conserva el identificador original, incluidos sus ceros. Comprueba teclado, etiqueta, foco, resultados y recortes en móvil, escritorio y diálogos.
+- En listados conserva búsqueda, filtros y paginación. Usa tabla en ancho medio o amplio y una tarjeta de una columna por registro en ancho estrecho; ofrece atajos en móvil según módulo y rol. En historial conserva filtros de fechas, búsqueda sobre los registros cargados, limpiar filtros y actualizar.

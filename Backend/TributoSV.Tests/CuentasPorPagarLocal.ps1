@@ -1,25 +1,27 @@
 # Desde la raíz. Compilar antes la API con la configuración AnticipoLocal.
-param([string] $Postgres = 'C:/Program Files/PostgreSQL/17/bin', [switch] $Navegador, [switch] $SoloCierre, [switch] $BajoPedido, [switch] $ListadoIngresos, [switch] $PagosProveedor, [switch] $Facturacion, [switch] $Devoluciones, [string] $ConfiguracionFacturacion = 'Debug')
+param([string] $Postgres = 'C:/Program Files/PostgreSQL/17/bin', [switch] $Navegador, [switch] $SoloCierre, [switch] $BajoPedido, [switch] $ListadoIngresos, [switch] $PagosProveedor, [switch] $Facturacion, [switch] $Devoluciones, [switch] $AnticipoCxC, [string] $ConfiguracionFacturacion = 'Debug')
 $ErrorActionPreference = 'Stop'
+$puertoPg = if ($AnticipoCxC) { 55567 } else { 55565 }
+$puertoApi = if ($AnticipoCxC) { 55649 } else { 55647 }
 $cluster = Join-Path (Get-Location) ('node_modules/.cache/cxp-pg-' + [guid]::NewGuid().ToString('N'))
 $api = $null
 $iniciado = $false
-if (Get-NetTCPConnection -State Listen -LocalPort 55565,55647 -ErrorAction SilentlyContinue) {
+if (Get-NetTCPConnection -State Listen -LocalPort $puertoPg,$puertoApi -ErrorAction SilentlyContinue) {
   throw 'Los puertos de la prueba están ocupados.'
 }
 try {
   & "$Postgres/initdb.exe" -D $cluster --username=postgres --auth=trust --locale=C --encoding=UTF8 | Out-Null
   if ($LASTEXITCODE) { throw 'No se creó PostgreSQL desechable.' }
-  & "$Postgres/pg_ctl.exe" -D $cluster -l (Join-Path $cluster 'postgres.log') -o '-h 127.0.0.1 -p 55565' -w start
+  & "$Postgres/pg_ctl.exe" -D $cluster -l (Join-Path $cluster 'postgres.log') -o "-h 127.0.0.1 -p $puertoPg" -w start
   if ($LASTEXITCODE) { throw 'No inició PostgreSQL desechable.' }
   $iniciado = $true
-  & "$Postgres/createdb.exe" -h 127.0.0.1 -p 55565 -U postgres cxc_cxp_test
+  & "$Postgres/createdb.exe" -h 127.0.0.1 -p $puertoPg -U postgres cxc_cxp_test
   if ($LASTEXITCODE) { throw 'No se creó la base desechable.' }
   $env:COMPRAS_PRUEBAS_PSQL = "$Postgres/psql.exe"
-  $env:COMPRAS_PRUEBAS_DB = 'postgresql://postgres@127.0.0.1:55565/cxc_cxp_test?sslmode=disable'
+  $env:COMPRAS_PRUEBAS_DB = "postgresql://postgres@127.0.0.1:$puertoPg/cxc_cxp_test?sslmode=disable"
   $destino = & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -qAt -v ON_ERROR_STOP=1 -c "SELECT host(inet_server_addr()) || '|' || current_database();"
   if ($LASTEXITCODE -or $destino -ne '127.0.0.1|cxc_cxp_test') { throw 'Destino inesperado.' }
-  $env:ConnectionStrings__DefaultConnection = 'Host=127.0.0.1;Port=55565;Database=cxc_cxp_test;Username=postgres;SSL Mode=Disable;Timeout=5'
+  $env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=$puertoPg;Database=cxc_cxp_test;Username=postgres;SSL Mode=Disable;Timeout=5"
   $env:DOTNET_ENVIRONMENT = $env:ASPNETCORE_ENVIRONMENT = 'Production'
   $env:Inicio__EjecutarMantenimiento = 'false'
   $env:Smtp__Host = '127.0.0.1'
@@ -27,7 +29,8 @@ try {
   $env:Jwt__Secret = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(64))
   $env:Jwt__Issuer = $env:Jwt__Audience = 'compras-api-local'
   $env:COMPRAS_PRUEBAS_JWT = $env:Jwt__Secret
-  $env:COMPRAS_PRUEBAS_API = 'http://127.0.0.1:55647'
+  $env:COMPRAS_PRUEBAS_API = "http://127.0.0.1:$puertoApi"
+  $env:ANTICIPO_CXC_PRUEBA = if ($AnticipoCxC) { '1' } else { '0' }
   $env:CXP_PRUEBAS_NAVEGADOR = if ($Navegador) { '1' } else { '0' }
   $env:DEVOLUCIONES_PRUEBA = if ($Devoluciones) { '1' } else { '0' }
   $ef = @('--no-build', '--configuration', $(if ($Facturacion) { $ConfiguracionFacturacion } else { 'AnticipoLocal' }), '--project', 'Backend/TributoSV.Infrastructure', '--startup-project', 'Backend/TributoSV.Api')
@@ -100,6 +103,37 @@ WHERE b.huella_creacion IN ('EMITIDO-LEGADO','PENDIENTE-LEGADO');
       if ($LASTEXITCODE) { throw 'Falló la migración de devoluciones.' }
       dotnet ef database update 20261226210507_AjustarRestriccionesRespaldoFiscal @ef
       if ($LASTEXITCODE) { throw 'Falló la migración de respaldos fiscales.' }
+    }
+    @'
+INSERT INTO documentos
+SELECT (jsonb_populate_record(NULL::documentos, to_jsonb(d) || jsonb_build_object(
+  'id', nextval(pg_get_serial_sequence('documentos','id')),
+  'codigo_generacion', lower(d.codigo_generacion), 'total_letras', 'COLISION-ERP0701'))).*
+FROM documentos d WHERE d.total_letras='EMITIDO-LEGADO';
+'@ | & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -v ON_ERROR_STOP=1 -q
+    if ($LASTEXITCODE) { throw 'Falló preparar la colisión histórica sintética.' }
+    dotnet ef database update 20261227200000_IdentidadFiscalNormalizada @ef
+    if (!$LASTEXITCODE) { throw 'La migración aceptó una colisión histórica normalizada.' }
+    & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -v ON_ERROR_STOP=1 -q -c "DELETE FROM documentos WHERE total_letras='COLISION-ERP0701'"
+    if ($LASTEXITCODE) { throw 'Falló retirar la colisión sintética.' }
+    dotnet ef database update 20261227200000_IdentidadFiscalNormalizada @ef
+    if ($LASTEXITCODE) { throw 'Falló la migración de identidad fiscal.' }
+    if ($AnticipoCxC) {
+      @'
+INSERT INTO formas_pago(codigo,nombre,activo,created_at,updated_at)
+VALUES ('01','Efectivo',true,now(),now()) ON CONFLICT(codigo) DO NOTHING;
+INSERT INTO cobros_documentos(documento_id,forma_pago_id,importe,fecha_utc,desfase_minutos,zona_horaria,referencia,
+  created_at,updated_at,creado_por,actualizado_por)
+SELECT d.id,f.id,1.25,'2026-12-24 12:34:56+00',0,'UTC','HISTORICO-ANTES-0702',now(),now(),'compras-b','compras-b'
+FROM documentos d CROSS JOIN formas_pago f WHERE d.total_letras='EMITIDO-LEGADO' AND f.codigo='01';
+'@ | & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -v ON_ERROR_STOP=1 -q
+      if ($LASTEXITCODE) { throw 'Falló preparar el abono histórico sintético.' }
+      $idAbonoHistorico = & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -qAt -v ON_ERROR_STOP=1 -c "SELECT id FROM cobros_documentos WHERE referencia='HISTORICO-ANTES-0702'"
+      if ($LASTEXITCODE -or $idAbonoHistorico -notmatch '^\d+$') { throw 'No se identificó el abono sintético.' }
+      dotnet ef database update 20261227210000_VincularAnticipoCobro @ef
+      if ($LASTEXITCODE) { throw 'Falló la migración del anticipo de CxC.' }
+      $historico = & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM cobros_documentos c JOIN documentos d ON d.id=c.documento_id WHERE c.id=$idAbonoHistorico AND d.total_letras='EMITIDO-LEGADO' AND c.referencia='HISTORICO-ANTES-0702' AND c.importe=1.25 AND c.fecha_utc='2026-12-24 12:34:56+00' AND c.anticipo_id IS NULL"
+      if ($LASTEXITCODE -or $historico -ne '1') { throw 'La migración alteró el abono histórico sintético.' }
     }
   } else {
     dotnet ef database update 20261224073119_RegistrarObligacionesCompras @ef

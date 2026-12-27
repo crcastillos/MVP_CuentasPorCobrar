@@ -120,6 +120,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         return (await consulta.ToListAsync(ct)).Count != 0;
     }
 
+    public Task BloquearGrupoPresupuestoAsync(long empresaId, Guid grupo, CancellationToken ct)
+        => Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({$"presupuesto-version:{empresaId}:{grupo}"}, 0))", ct);
+
     public async Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct)
     {
         await Database.ExecuteSqlInterpolatedAsync(

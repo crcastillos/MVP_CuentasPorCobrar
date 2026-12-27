@@ -8,6 +8,7 @@ export interface Pagina<T> {
 }
 
 export interface ResumenFinanciero {
+  anticipo?: AnticipoCuenta | null
   documentoId: number
   revision: number
   totalPagar: number
@@ -26,7 +27,29 @@ export interface ResumenFinanciero {
   tieneRetencion: boolean
 }
 
+export interface AnticipoCuenta {
+  id: number
+  revision: string
+  estado: string
+  importe: string
+  fechaPago: string
+  referencia: string
+  motivo: string | null
+  cobroId: number | null
+}
+
+export const aplicarAnticipo = (id: number, datos: { clave: string; revision: number; anticipoId: number; revisionAnticipo: string; justificacion: string | null }) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/anticipo`, 'POST', datos)
+export const retirarAnticipo = (id: number, datos: { clave: string; revision: number; anticipoId: number; motivo: string }) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/anticipo/retiro`, 'POST', datos)
+export const vincularAnticipo = (id: number, datos: { clave: string; revision: number; anticipoId: number; revisionAnticipo: string; cobroId: number; evidencia: string; motivo: string }) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/anticipo/vinculo-historico`, 'POST', datos)
+export const corregirVinculoAnticipo = (id: number, datos: { clave: string; revision: number; anticipoId: number; motivo: string }) =>
+  enviar<ResultadoFinanciero>(`${raiz(id)}/cobros/anticipo/correccion-vinculo`, 'POST', datos)
+
 export interface Cobro {
+  anticipoId?: number | null
+  fechaPagoAnticipo?: string | null
   id: number
   formaPagoId: number
   formaCodigo: string
@@ -126,6 +149,8 @@ export interface Auditoria {
 export interface ResultadoFinanciero { resumen: ResumenFinanciero; cobroId: number | null; repetido: boolean }
 
 export interface GuardarCobro {
+  motivo?: string
+  justificacion?: string
   formaPagoId: number
   institucionBancariaId: number | null
   cuentaOrigen: string | null

@@ -41,7 +41,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         var estado = ReglasFinancieras.EstadoSaldo(saldo, fila.Cobros);
         return new(fila.Id, fila.RevisionFinanciera, fila.TotalPagar, fila.TipoMoneda ?? "USD",
             fila.Cobros, fila.Retenido, fila.Notas, saldo, fila.ReteRenta ?? 0, fila.Ultimo?.FechaUtc,
-            fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion);
+            fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion,
+            await ResumenAnticipoAsync(id, saldo, ct));
     }
 
     public async Task<PagedResult<CobroDto>> CobrosAsync(long id, string usuario, int page, int size, CancellationToken ct, string? buscar = null, string? estado = null)
@@ -60,6 +61,9 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         var filas = await query.OrderByDescending(c => c.FechaUtc).ThenByDescending(c => c.Id)
             .Skip((page - 1) * size).Take(size)
             .Include(c => c.FormaPago).Include(c => c.InstitucionBancaria).ToListAsync(ct);
+        var anticiposIds = filas.Where(c => c.AnticipoId.HasValue).Select(c => c.AnticipoId!.Value).ToArray();
+        var fechasAnticipo = await _db.Set<AnticipoPresupuesto>().AsNoTracking().Where(a => anticiposIds.Contains(a.Id))
+            .ToDictionaryAsync(a => a.Id, a => a.FechaPago, ct);
         var items = filas.Select(c =>
         {
             var regla = FormasCobro.Oficiales[c.FormaPago.Codigo];
@@ -67,7 +71,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
                 c.InstitucionBancariaId, c.InstitucionBancaria?.Nombre, c.CuentaOrigen, c.Importe, c.FechaUtc,
                 c.DesfaseMinutos, c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario,
                 c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion, c.FormaPago.Activo,
-                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio, regla.CuentaOrigenObligatoria);
+                regla.Banco, regla.ReferenciaObligatoria, regla.OtroMedioObligatorio, regla.CuentaOrigenObligatoria,
+                c.AnticipoId, c.AnticipoId is { } anticipoId ? fechasAnticipo.GetValueOrDefault(anticipoId) : null);
         }).ToList();
         return new(items, total, page, size);
     }
@@ -116,10 +121,18 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
             var cobro = cobroId.HasValue ? await CobroVigenteAsync(id, cobroId.Value, ct)
                 : new CobroDocumento { DocumentoId = id, CreatedAt = DateTime.UtcNow, CreadoPor = usuario };
+            if (cobro.AnticipoId.HasValue)
+                throw new ConflictException("El anticipo aplicado debe corregirse desde su flujo de conciliación.", "COBRO_ORIGEN_ANTICIPO");
             var antes = cobroId.HasValue ? DatosCobro(cobro) : null;
             var disponible = (await ResumenAsync(id, usuario, ct)).Saldo + cobro.Importe;
             var fecha = ReglasFinancieras.FechaEfectiva(request.Fecha, request.ZonaHoraria);
             var referencia = Texto(request.Referencia, 150, "referencia");
+            var motivoEdicion = cobroId.HasValue
+                ? Texto(request.Motivo, 150, "motivo") ?? throw new ValidationException("Escribe el motivo de la corrección.") : null;
+            var justificacionDuplicado = Texto(request.Justificacion, 150, "justificación");
+            if (await _db.CobrosDocumentos.AnyAsync(c => c.DocumentoId == id && c.AnticipoId != null && c.AnuladoEn == null &&
+                (c.Importe == request.Importe || (referencia != null && c.Referencia == referencia)), ct) && justificacionDuplicado is null)
+                throw new ConflictException("Este cobro podría repetir un anticipo aplicado. Revisa y justifica si es otro pago.", "ANTICIPO_POR_CONCILIAR");
             var otro = Texto(request.OtroMedio, 150, "medio de pago");
             var cuentaOrigen = Texto(request.CuentaOrigen, 150, "cuenta de origen");
             var comentario = Texto(request.Comentario, 500, "comentario");
@@ -179,8 +192,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             cobro.UpdatedAt = DateTime.UtcNow;
             cobro.ActualizadoPor = usuario;
             if (!cobroId.HasValue) _db.CobrosDocumentos.Add(cobro);
-            return new Cambio(antes, () => new { Cobro = DatosCobro(cobro), Retencion = datosRetencion },
-                justificacion, cobro);
+            return new Cambio(antes, () => new { Cobro = DatosCobro(cobro), Retencion = datosRetencion, JustificacionDuplicado = justificacionDuplicado },
+                motivoEdicion ?? justificacion, cobro);
         }, ct);
 
     public Task<ResultadoFinancieroDto> AnularCobroAsync(long id, long cobroId, string usuario,
@@ -189,6 +202,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         {
             var motivo = Motivo(request.Motivo);
             var cobro = await CobroVigenteAsync(id, cobroId, ct);
+            if (cobro.AnticipoId.HasValue)
+                throw new ConflictException("Usa el retiro de la aplicación del anticipo.", "COBRO_ORIGEN_ANTICIPO");
             var antes = DatosCobro(cobro);
             cobro.AnuladoEn = DateTime.UtcNow;
             cobro.AnuladoPor = usuario;
@@ -233,11 +248,20 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
         }, ct);
 
     private async Task<ResultadoFinancieroDto> RegistrarAsync(long id, string usuario, long revision, Guid clave,
-        string operacion, object request, Func<Documento, Task<Cambio>> aplicar, CancellationToken ct, long? notaId = null)
+        string operacion, object request, Func<Documento, Task<Cambio>> aplicar, CancellationToken ct, long? notaId = null,
+        bool bloquearGrupo = false)
     {
         if (clave == Guid.Empty || revision < 0) throw new ValidationException("Actualiza el saldo e identifica la operación.");
         var huella = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { operacion, request }, Json)));
         await using var transaction = await _db.IniciarTransaccionAsync(ct);
+        if (bloquearGrupo)
+        {
+            var empresa = _db.EmpresaCarteraId ?? throw new NotFoundException("Venta no encontrada.");
+            var venta = await _db.Set<VentaPresupuesto>().AsNoTracking()
+                .SingleOrDefaultAsync(v => v.EmpresaId == empresa && v.DocumentoId == id, ct)
+                ?? throw new NotFoundException("Venta no encontrada.");
+            await _db.BloquearGrupoPresupuestoAsync(empresa, venta.GrupoVersion, ct);
+        }
         foreach (var documentoId in new[] { id, notaId ?? id }.Distinct().Order())
             if (!await _db.BloquearDocumentoAsync(documentoId, usuario, ct))
                 throw new NotFoundException("Documento no encontrado.");
@@ -354,7 +378,7 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private static object DatosCobro(CobroDocumento c) => new
     {
-        c.Id, c.FormaPagoId, c.InstitucionBancariaId, c.CuentaOrigen, c.Importe, c.FechaUtc, c.DesfaseMinutos,
+        c.Id, c.AnticipoId, c.FormaPagoId, c.InstitucionBancariaId, c.CuentaOrigen, c.Importe, c.FechaUtc, c.DesfaseMinutos,
         c.ZonaHoraria, c.Referencia, c.OtroMedio, c.Comentario, c.AnuladoEn, c.AnuladoPor, c.MotivoAnulacion,
     };
 

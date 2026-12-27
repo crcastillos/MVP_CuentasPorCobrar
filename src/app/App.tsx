@@ -110,7 +110,8 @@ function AppShell({ email }: { email: string }) {
   /** Navegación única para la barra lateral, las migas de pan y las tarjetas del menú. */
   const navegar = (destino: Destino) => {
     if (destino.vista !== 'inicio') {
-      const modulo = acceso?.soloRevisionPresupuestos ? destino.vista : (grupoPadre[destino.vista] ?? destino.vista)
+      const modulo = acceso?.soloRevisionPresupuestos || destino.vista === 'cuentasPorPagar'
+        ? destino.vista : (grupoPadre[destino.vista] ?? destino.vista)
       setModuloAnterior(modulo as VistaModulo)
     }
     setAccesoAnterior(grupoPadre[vistaActual] === destino.vista ? vistaActual : undefined)
@@ -176,7 +177,7 @@ function AppShell({ email }: { email: string }) {
                   {vistaActual === 'configuraciones' && <ConfiguracionesCobros />}
                   {vistaActual === 'clientes' && <ClientesPanel carteraEmpresa={acceso.carteraEmpresa} />}
                   {vistaActual === 'presupuestos' && <PresupuestosPanel soloRevision={acceso.soloRevisionPresupuestos} />}
-                  {vistaActual === 'facturacion' && <FacturacionPanel />}
+                  {vistaActual === 'facturacion' && <FacturacionPanel carteraEmpresa={Boolean(acceso.empresa && acceso.carteraEmpresa)} />}
                   {vistaActual === 'empresas' && <EmpresasPanel />}
                   {vistaActual === 'proveedores' && <ProveedoresPanel />}
                   {(vistaActual === 'registroCompras' || recepcionCompra !== undefined) &&

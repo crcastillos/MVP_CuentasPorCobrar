@@ -5,6 +5,9 @@ using TributoSV.Api.Extensions;
 using TributoSV.Application.Common.Interfaces;
 using TributoSV.Infrastructure.Identity;
 using TributoSV.Application.Documents;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using TributoSV.Domain.Exceptions;
 
 namespace TributoSV.Api.Controllers;
 
@@ -47,16 +50,24 @@ public class DocumentosController : ControllerBase
         var usuarioId = _currentUser.UserId ?? throw new UnauthorizedAccessException("No autenticado.");
         if (db.EmpresaCarteraId is not { } empresa)
         {
-            var legado = await _documentService.IngestAsync(request, usuarioId, ct);
+            var legado = await IngestarSinDuplicados(request, usuarioId, ct);
             return Created($"/api/dte/{legado.Id}", legado);
         }
 
         await using var tx = await db.IniciarTransaccionAsync(ct);
         await RecepcionCompra.BloquearAsync(db, $"facturacion:empresa:{empresa}", ct);
-        var dto = await _documentService.IngestAsync(request, usuarioId, ct);
+        var dto = await IngestarSinDuplicados(request, usuarioId, ct);
         await tx.CommitAsync(ct);
 
         return Created($"/api/dte/{dto.Id}", dto);
+    }
+
+    private async Task<DocumentoDetalleDto> IngestarSinDuplicados(CrearDocumentoRequest request, string usuarioId, CancellationToken ct)
+    {
+        try { return await _documentService.IngestAsync(request, usuarioId, ct); }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+            && pg.ConstraintName is "ux_documentos_codigo_normalizado_empresa" or "ux_documentos_codigo_normalizado_legado")
+        { throw new DuplicateDteException("Este código de generación ya está registrado. Consulta el documento existente."); }
     }
 
     [HttpGet]

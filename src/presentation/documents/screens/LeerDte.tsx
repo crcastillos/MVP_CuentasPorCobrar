@@ -17,6 +17,9 @@ import { formatIsoDateLong, PAYMENT_CONDITION_LABELS } from '../../payments/paym
 import { getTemplate } from '../../../application/documents/registry'
 import { nombreArchivoPdf } from '../../../infrastructure/pdf/pdfFiles'
 import { uploadDocument } from '../../../infrastructure/http/dte'
+import { ApiError } from '../../../infrastructure/http/client'
+import { mensajeConflictoDte } from '../conflictosDte'
+import { ConsultaConflictoDte } from '../ConsultaConflictoDte'
 import { ClienteDesdeVenta } from '../../clientes/ClienteDesdeVenta'
 import type { PaymentTermsInput } from '../../../application/payments/paymentTermsTypes'
 import type { DteFileEntry } from '../../../domain/documents/dte'
@@ -39,6 +42,7 @@ export function LeerDte() {
   const [saveTarget, setSaveTarget] = useState<DteFileEntry | null>(null)
   const [saving, setSaving] = useState(false)
   const [dialogError, setDialogError] = useState<string | null>(null)
+  const [conflictoConsulta, setConflictoConsulta] = useState(false)
   const [saveResult, setSaveResult] = useState<{
     kind: 'success' | 'duplicate' | 'cancelled'
     message: string
@@ -54,6 +58,7 @@ export function LeerDte() {
       if (!entry?.document) return
       setSaveTarget(entry)
       setDialogError(null)
+      setConflictoConsulta(false)
       setSaveResult(null)
       setDuplicateName(null)
     },
@@ -67,6 +72,7 @@ export function LeerDte() {
 
       setSaving(true)
       setDialogError(null)
+      setConflictoConsulta(false)
       try {
         const saved = await uploadDocument(target.raw, terms)
         workspace.removeEntry(target.fileName)
@@ -81,6 +87,13 @@ export function LeerDte() {
           message: `«${target.fileName}» se guardó con condición de pago ${condicion}${vencimiento}.`,
         })
       } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          setConflictoConsulta(true)
+          setDialogError(mensajeConflictoDte(err) ?? 'El documento ya está registrado. Revisa Cuentas por cobrar → DTE registrados. Tu archivo sigue en la lista.')
+          return
+        }
+        const mensaje = mensajeConflictoDte(err)
+        if (mensaje) { setDialogError(mensaje); return }
         const { message, duplicado } = clasificarErrorGuardado(err)
         if (duplicado) {
           setSaveTarget(null)
@@ -292,6 +305,7 @@ export function LeerDte() {
           fechaEmision={saveTarget.document?.identificacion.fecEmi ?? ''}
           saving={saving}
           serverError={dialogError}
+          consultaConflicto={conflictoConsulta ? <ConsultaConflictoDte /> : undefined}
           onCancel={cancelarGuardado}
           onConfirm={(terms) => void confirmarGuardado(terms)}
         />

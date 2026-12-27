@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button'
 import { Field } from '../../ui/Field'
 import { FormDialog } from '../../ui/FormDialog'
 import { Input } from '@/presentation/shadcn/ui/input'
+import { ConsultaConflictoDte } from '../ConsultaConflictoDte'
 
 export interface DatosFiscalesCaptura {
   codigoGeneracion: string
@@ -11,8 +12,8 @@ export interface DatosFiscalesCaptura {
 }
 
 /** Solo captura y revisa valores proporcionados por el usuario; la API valida su formato y unicidad. */
-export function DatosFiscalesDialog({ inicial, ocupado, error, cerrar, confirmar }: {
-  inicial?: DatosFiscalesCaptura; ocupado?: boolean; error?: string
+export function DatosFiscalesDialog({ inicial, ocupado, error, consultar, cerrar, confirmar }: {
+  inicial?: DatosFiscalesCaptura; ocupado?: boolean; error?: string; consultar?: boolean
   cerrar: () => void; confirmar: (datos: DatosFiscalesCaptura) => void
 }) {
   const [datos, setDatos] = useState<DatosFiscalesCaptura>(inicial ?? { codigoGeneracion: '', numeroControl: '', selloRecepcion: '' })
@@ -39,6 +40,7 @@ export function DatosFiscalesDialog({ inicial, ocupado, error, cerrar, confirmar
       {campo('numeroControl', 'Número de control')}
       {campo('selloRecepcion', 'Sello de recepción')}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {consultar && <ConsultaConflictoDte />}
     </form>
   </FormDialog>
 }

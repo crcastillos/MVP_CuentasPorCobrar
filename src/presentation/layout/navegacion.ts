@@ -1,13 +1,13 @@
 import {
   Boxes, ClipboardCheck, ClipboardList, FileText, HandCoins, ListChecks, type LucideIcon, Package, PackageMinus, PackagePlus,
-  Receipt, Rows3, Settings, ShieldCheck, ShoppingCart, Truck, Undo2, Users, Warehouse, ArrowRightLeft,
+  Receipt, Rows3, Settings, ShieldCheck, ShoppingCart, Truck, Undo2, Users, Wallet, Warehouse, ArrowRightLeft,
 } from 'lucide-react'
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 
 export type Vista = 'inicio' | 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
   | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones'
 export type PestanaCobros = 'leer' | 'registrados' | 'reportes'
-export type VistaModulo = 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos'
+export type VistaModulo = 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos' | 'cuentasPorPagar'
 
 /** Un icono por significado en toda la aplicación (lucide, trazo de 2 px). */
 export const iconos = {
@@ -19,7 +19,7 @@ export const iconos = {
   compras: ShoppingCart,
   proveedores: Truck,
   registroCompras: FileText,
-  cuentasPorPagar: HandCoins,
+  cuentasPorPagar: Wallet,
   ordenesCompra: ClipboardCheck,
   bodega: Warehouse,
   productos: Package,
@@ -46,7 +46,7 @@ export const titulosVista: Record<Exclude<Vista, 'inicio'>, string> = {
   proveedores: 'Proveedores',
   registroCompras: 'Registro de compras',
   cuentasPorPagar: 'Cuentas por pagar',
-  bodega: 'Bodega',
+  bodega: 'Inventario',
   productos: 'Productos',
   bodegas: 'Bodegas y estantes',
   ingresos: 'Ingresos',
@@ -108,6 +108,7 @@ export function puedeVerModulo(id: VistaModulo, acceso: AccesoCuenta): boolean {
     case 'bodega': return Boolean(acceso.empresa)
     case 'presupuestos':
     case 'facturacion': return Boolean(acceso.empresa && acceso.carteraEmpresa)
+    case 'cuentasPorPagar': return Boolean(acceso.empresa && acceso.carteraEmpresa)
     default: return acceso.legado || acceso.carteraEmpresa
   }
 }
@@ -145,6 +146,10 @@ export function seccionesNavegacion(acceso: AccesoCuenta): SeccionNavegacion[] {
       id: 'compras', titulo: titulosVista.compras, Icono: iconos.compras, modulo: 'compras', destino: { vista: 'compras' },
       hijos: [hijo('proveedores'), hijo('registroCompras'), ...(acceso.carteraEmpresa ? [hijo('cuentasPorPagar')] : [])],
     })
+  }
+  if (puedeVerModulo('cuentasPorPagar', acceso)) {
+    operacion.push({ id: 'cuentasPorPagar', titulo: titulosVista.cuentasPorPagar, Icono: iconos.cuentasPorPagar,
+      modulo: 'cuentasPorPagar', destino: { vista: 'cuentasPorPagar' } })
   }
   if (puedeVerModulo('bodega', acceso)) {
     operacion.push({

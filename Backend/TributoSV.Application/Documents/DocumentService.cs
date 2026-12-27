@@ -60,30 +60,39 @@ public class DocumentService : IDocumentService
             throw Validacion("dte", $"El documento es un DTE tipo {tipoDte}, pero no existe una plantilla de representación gráfica disponible para ese tipo.");
         }
 
-        var codigoGeneracion = identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty;
+        var codigoGeneracion = (identificacion.GetProperty("codigoGeneracion").GetString() ?? string.Empty).Trim().ToUpperInvariant();
         var documento = DteNormalizer.Normalizar(request.Documento, usuarioId, rawJson, hash);
+        documento.CodigoGeneracion = codigoGeneracion;
 
         var duplicado = await _db.Documentos
             .AnyAsync(d => d.EmpresaId == _db.EmpresaCarteraId &&
-                (d.CodigoGeneracion == codigoGeneracion || d.HashSha256 == hash), cancellationToken);
+                (d.CodigoGeneracion != null && d.CodigoGeneracion.Trim().ToUpper() == codigoGeneracion || d.HashSha256 == hash), cancellationToken);
         if (_db.EmpresaCarteraId is { } empresa)
         {
+            if (tipoDte is "01" or "03")
+            {
+                var perfil = await _db.Empresas.AsNoTracking().SingleAsync(e => e.Id == empresa, cancellationToken);
+                var esperado = perfil.IdentificadorFiscal == "DUI" ? perfil.DuiNormalizado : perfil.NitNormalizado;
+                var recibido = documento.Emisor.Nit?.Replace("-", "").Trim();
+                if (string.IsNullOrWhiteSpace(esperado) || recibido != esperado)
+                    throw Validacion("emisor", "El identificador fiscal del emisor no corresponde al perfil de la empresa.");
+            }
             // Antes de que se conozca el código fiscal, una coincidencia posible se revisa sobre la venta existente.
             var receptor = documento.Receptor.Nit ?? documento.Receptor.NumDocumento;
             var emisor = documento.Emisor.Nit;
             var control = documento.NumeroControl?.ToUpperInvariant();
             var codigo = codigoGeneracion.ToUpperInvariant();
             var anio = documento.FechaEmision.Year;
-            if (await _db.Documentos.AnyAsync(d => d.EmpresaId == empresa && d.VentaPresupuesto != null &&
-                (d.CodigoGeneracion!.ToUpper() == codigo ||
-                 (d.Ambiente == documento.Ambiente && d.FechaEmision.Year == anio && d.NumeroControl!.ToUpper() == control)),
+            if (await _db.Documentos.AnyAsync(d => d.EmpresaId == empresa &&
+                (d.CodigoGeneracion != null && d.CodigoGeneracion.Trim().ToUpper() == codigo ||
+                 (d.Emisor.Nit == emisor && d.Ambiente == documento.Ambiente && d.FechaEmision.Year == anio && d.NumeroControl != null && d.NumeroControl.Trim().ToUpper() == control)),
                 cancellationToken))
-                throw new DuplicateDteException("Estos datos fiscales ya están registrados en una venta. Consulta su detalle.");
+                throw new DuplicateDteException("Estos datos fiscales ya están registrados. Consulta el documento existente.");
             if (await _db.Documentos.AnyAsync(d => d.EmpresaId == empresa
                 && d.Estado == EstadoDocumento.PendienteFiscal && d.TipoDte == tipoDte
                 && d.Ambiente == documento.Ambiente && d.TotalPagar == documento.TotalPagar
-                && d.Emisor.Nit == emisor
-                && (receptor == null ? d.FechaEmision == documento.FechaEmision :
+                && d.Emisor.Nit == emisor && d.FechaEmision == documento.FechaEmision
+                && (receptor == null ||
                     d.Receptor.Nit == receptor || d.Receptor.NumDocumento == receptor), cancellationToken))
                 throw new ConflictException("Puede corresponder a una venta pendiente. Revisa Facturación antes de importar.",
                     "POSIBLE_VENTA_PENDIENTE");
@@ -250,7 +259,7 @@ public class DocumentService : IDocumentService
     {
         var codigos = codigosGeneracion
             .Where(codigo => !string.IsNullOrWhiteSpace(codigo))
-            .Select(codigo => codigo.Trim())
+            .Select(codigo => codigo.Trim().ToUpperInvariant())
             .Distinct(StringComparer.Ordinal)
             .Take(500)
             .ToList();
@@ -259,7 +268,7 @@ public class DocumentService : IDocumentService
 
         return await _db.DocumentosDeCartera(usuarioId)
             .AsNoTracking()
-            .Where(documento => documento.CodigoGeneracion != null && codigos.Contains(documento.CodigoGeneracion))
+            .Where(documento => documento.CodigoGeneracion != null && codigos.Contains(documento.CodigoGeneracion.Trim().ToUpper()))
             .Select(documento => documento.CodigoGeneracion!)
             .ToListAsync(cancellationToken);
     }

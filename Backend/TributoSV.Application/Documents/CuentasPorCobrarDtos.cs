@@ -1,17 +1,27 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace TributoSV.Application.Documents;
 
 public sealed record ResumenFinancieroDto(long DocumentoId, long Revision, decimal TotalPagar, string Moneda,
     decimal TotalCobrado, decimal TotalRetenido, decimal TotalNotas, decimal Saldo,
     decimal RetencionFiscal, DateTime? UltimoPagoUtc, short? UltimoPagoDesfase,
-    string? CondicionPago, DateOnly? FechaVencimiento, string Estado, bool Vencido, bool TieneRetencion);
+    string? CondicionPago, DateOnly? FechaVencimiento, string Estado, bool Vencido, bool TieneRetencion,
+    AnticipoResumenDto? Anticipo = null);
+
+public sealed record AnticipoResumenDto(long Id, Guid Revision, string Estado, string Importe, DateOnly FechaPago,
+    string Referencia, string? Motivo, long? CobroId);
+public sealed record AplicarAnticipoRequest(Guid Clave, long Revision, long AnticipoId, Guid RevisionAnticipo, string? Justificacion);
+public sealed record RetirarAnticipoRequest(Guid Clave, long Revision, long AnticipoId, string Motivo);
+public sealed record VincularAnticipoHistoricoRequest(Guid Clave, long Revision, long AnticipoId, Guid RevisionAnticipo,
+    long CobroId, string Evidencia, string Motivo);
 
 public sealed record CobroDto(long Id, long FormaPagoId, string FormaCodigo, string FormaNombre,
     long? InstitucionBancariaId, string? InstitucionBancaria, string? CuentaOrigen, decimal Importe, DateTime FechaUtc,
     short DesfaseMinutos, string ZonaHoraria, string? Referencia, string? OtroMedio, string? Comentario,
     DateTime? AnuladoEn, string? AnuladoPor, string? MotivoAnulacion, bool FormaActiva,
-    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio, bool CuentaOrigenObligatoria);
+    string Banco, bool ReferenciaObligatoria, bool OtroMedioObligatorio, bool CuentaOrigenObligatoria,
+    long? AnticipoId = null, DateOnly? FechaPagoAnticipo = null);
 
 public sealed record RetencionItemDto(long Id, int Numero, string Descripcion, decimal Cantidad,
     decimal VentaGravada, decimal? Base, decimal Tasa, decimal? Importe, string? MotivoNoElegible);
@@ -33,7 +43,7 @@ public sealed record RetencionSeleccion(IReadOnlyList<long> ItemIds, bool Revisi
 public sealed record PrevisualizarRetencionRequest(IReadOnlyList<long> ItemIds);
 public sealed record MutacionRetencionRequest(long Revision, Guid Clave, RetencionSeleccion Seleccion, string? Motivo = null);
 public sealed record GuardarCobroRequest(long Revision, Guid Clave, long FormaPagoId, long? InstitucionBancariaId,
-    string? CuentaOrigen, decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio,
-    string? Comentario, RetencionSeleccion? Retencion = null);
+    string? CuentaOrigen, [property: JsonConverter(typeof(ImporteCobroConverter))] decimal Importe, string Fecha, string ZonaHoraria, string? Referencia, string? OtroMedio,
+    string? Comentario, RetencionSeleccion? Retencion = null, string? Motivo = null, string? Justificacion = null);
 public sealed record AnularCobroRequest(long Revision, Guid Clave, string Motivo);
 public sealed record MutacionNotaRequest(long Revision, Guid Clave, string Accion, string? Motivo);

@@ -25,6 +25,22 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
     public Task<ResultadoFinancieroDto> CrearCobro(long id, GuardarCobroRequest request, CancellationToken ct)
         => service.GuardarCobroAsync(id, null, UsuarioId, request, ct);
 
+    [HttpPost("cobros/anticipo")]
+    public Task<ResultadoFinancieroDto> AplicarAnticipo(long id, AplicarAnticipoRequest request, CancellationToken ct)
+        => service.AplicarAnticipoAsync(id, UsuarioId, request, ct);
+
+    [HttpPost("cobros/anticipo/retiro")]
+    public Task<ResultadoFinancieroDto> RetirarAnticipo(long id, RetirarAnticipoRequest request, CancellationToken ct)
+        => service.RetirarAnticipoAsync(id, UsuarioId, request, false, ct);
+
+    [HttpPost("cobros/anticipo/vinculo-historico")]
+    public Task<ResultadoFinancieroDto> VincularAnticipoHistorico(long id, VincularAnticipoHistoricoRequest request, CancellationToken ct)
+        => service.VincularAnticipoHistoricoAsync(id, UsuarioId, request, ct);
+
+    [HttpPost("cobros/anticipo/correccion-vinculo")]
+    public Task<ResultadoFinancieroDto> CorregirVinculoAnticipo(long id, RetirarAnticipoRequest request, CancellationToken ct)
+        => service.RetirarAnticipoAsync(id, UsuarioId, request, true, ct);
+
     [HttpPut("cobros/{cobroId:long}")]
     public Task<ResultadoFinancieroDto> EditarCobro(long id, long cobroId, GuardarCobroRequest request, CancellationToken ct)
         => service.GuardarCobroAsync(id, cobroId, UsuarioId, request, ct);
