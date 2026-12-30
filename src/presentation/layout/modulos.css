@@ -105,10 +105,16 @@ body:has([data-color-modulo]) :is([role='dialog'], [role='alertdialog'], [data-r
 
 [data-color-modulo] [data-slot='table-header']:not([data-sin-color] *) { background: var(--accent); }
 [data-color-modulo] [data-slot='table-body'] [data-slot='table-row']:not([data-sin-color] *):hover { background: var(--modulo-fila); }
-[data-color-modulo] [data-slot='button'][data-variant='outline']:hover:enabled {
-  border-color: var(--primary);
-  background: var(--accent);
-  color: var(--accent-foreground);
+/* El hover del botón secundario sigue neutro: el color del módulo es de la primaria y de la selección (jerarquia-de-acciones.md). */
+[data-color-modulo] [data-slot='button'][data-variant='outline']:not([data-sin-color] *) {
+  border-color: #6b7280;
+  background: #fff;
+  color: var(--foreground);
+}
+[data-color-modulo] [data-slot='button'][data-variant='outline']:hover:enabled:not([data-sin-color] *) {
+  border-color: #374151;
+  background: #f1f2f6;
+  color: var(--foreground);
 }
 [data-color-modulo] [data-slot='button'][aria-current='page'] {
   border-color: var(--primary);

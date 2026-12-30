@@ -1,3 +1,5 @@
+import { AjustesRetorno } from './AjustesRetorno'
+import { EntregaContextual } from '../inventario/EntregaContextual'
 import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { horaCapturada } from '../../domain/payments/fechaCobro'
 import {
@@ -38,7 +40,7 @@ const operaciones: Record<string, string> = {
   restaurarModuloDeVentas: 'Documento restaurado al módulo de ventas',
 }
 
-export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta = false, puedeGestionarAnticipo = false, onCambio }: {
+export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta = false, puedeGestionarAnticipo = false, puedeVerEntrega = false, onCambio }: {
   id: number
   cliente?: string
   tipo: string
@@ -47,6 +49,7 @@ export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimient
   asignar?: () => void
   soloConsulta?: boolean
   puedeGestionarAnticipo?: boolean
+  puedeVerEntrega?: boolean
   onCambio?: () => void
 }) {
   if (tipo === '05') {
@@ -54,15 +57,15 @@ export function CuentasPorCobrarPanel({ id, cliente, tipo, condicion, vencimient
   }
   if (tipo !== '01' && tipo !== '03') return null
   return <VentaFinanciera id={id} cliente={cliente} tipo={tipo} condicion={condicion} vencimiento={vencimiento}
-    asignar={asignar} soloConsulta={soloConsulta} puedeGestionarAnticipo={puedeGestionarAnticipo} onCambio={onCambio} />
+    asignar={asignar} soloConsulta={soloConsulta} puedeGestionarAnticipo={puedeGestionarAnticipo} puedeVerEntrega={puedeVerEntrega} onCambio={onCambio} />
 }
 
 type Tab = 'cobros' | 'notas' | 'auditoria'
 type ModoRetencion = 'registrar' | 'gestionar'
 
-function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta, puedeGestionarAnticipo, onCambio }: {
+function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, soloConsulta, puedeGestionarAnticipo, puedeVerEntrega, onCambio }: {
   id: number; cliente?: string; tipo: string; condicion?: string | null; vencimiento?: string | null; asignar?: () => void
-  soloConsulta: boolean; puedeGestionarAnticipo: boolean; onCambio?: () => void
+  soloConsulta: boolean; puedeGestionarAnticipo: boolean; puedeVerEntrega: boolean; onCambio?: () => void
 }) {
   const leerResumen = useCallback((signal: AbortSignal) => resumenFinanciero(id, signal), [id])
   const resumen = useLecturaFinanciera(leerResumen, `${condicion ?? ''}:${vencimiento ?? ''}`)
@@ -141,7 +144,8 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
 
   const paso = pasoCobro({ saldo: info.saldo, condicionPago: info.condicionPago,
     fechaVencimiento: info.fechaVencimiento, vencido: info.vencido })
-  const gestionaRetencion = !soloConsulta && (info.tieneRetencion || info.saldo > 0)
+  const consultaInvalida = Boolean(info.dteInvalidado)
+  const gestionaRetencion = !soloConsulta && !consultaInvalida && (info.tieneRetencion || info.saldo > 0)
   const anticipo = info.anticipo
   const estadoAnticipo = anticipo?.estado.replace(/[_\s-]/g, '').toLowerCase()
   const vinculoHistorico = Boolean(anticipo?.cobroId && vinculos.data?.items.some(evento => {
@@ -151,8 +155,14 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
 
   return (
     <div className="space-y-4">
-    <RespaldosDevolucion documentoId={id} />
-    <FichaResumen tono={paso.tono} titulo={cliente ?? 'Cuenta por cobrar'}
+    {puedeVerEntrega && info.ventaId != null && <EntregaContextual ventaId={info.ventaId} />}
+    <RespaldosDevolucion documentoId={id} permitirInvalidar={puedeGestionarAnticipo && !soloConsulta && !consultaInvalida} alInvalidar={recargar} />
+    {consultaInvalida && <div role="status" className="rounded-lg bg-warning-soft p-3 text-sm text-warning">
+      DTE invalidado. El saldo histórico se conserva para consulta y queda fuera de la cartera operativa.
+      {info.saldoPorConciliar != null && <p className="mt-1 tabular-nums">Saldo por conciliar {moneda} {info.saldoPorConciliar}</p>}
+    </div>}
+    <AjustesRetorno documentoId={id} revision={info.revision} moneda={moneda} permitido={!soloConsulta && !consultaInvalida} actualizado={recargar} />
+          <FichaResumen tono={paso.tono} titulo={cliente ?? 'Cuenta por cobrar'}
       etiquetaCifra={soloConsulta ? 'Saldo a la fecha' : 'Saldo pendiente'} cifra={monto(info.saldo, moneda)}
       insignias={<>
         <InsigniaCobro tono={info.estado === 'LIQUIDADO' ? 'correcto' : info.estado === 'PARCIAL' ? 'proceso' : 'neutro'} texto={estados[info.estado]} />
@@ -160,7 +170,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
         <span className="text-xs tabular-nums text-slate">Total del DTE {monto(info.totalPagar, moneda)}</span>
       </>}
       etiquetaAcciones="Acciones de la cuenta"
-      acciones={soloConsulta || (info.condicionPago !== null && info.saldo <= 0 && !gestionaRetencion) ? undefined : <>
+      acciones={soloConsulta || consultaInvalida || (info.condicionPago !== null && info.saldo <= 0 && !gestionaRetencion) ? undefined : <>
         {info.condicionPago === null
           ? <Button size="md" className="col-span-2" onClick={asignar}>Asignar condición</Button>
           : <Button size="md" className="col-span-2" icon={CashIcon} disabled={info.saldo <= 0} onClick={() => setEditor('nuevo')}>Registrar cobro</Button>}
@@ -171,6 +181,9 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
           </Button>
         ) : null}
       </>}>
+      {info.totalAjustes != null && <p className="text-sm tabular-nums">Ajustes aplicados · {moneda} {info.totalAjustes}</p>}
+      {info.ajustesPorConciliar != null && <p className="text-sm text-warning">Ajustes por conciliar · {moneda} {info.ajustesPorConciliar}</p>}
+      {info.excedentePorConciliar != null && <p className="text-sm text-warning">Excedente por conciliar · {moneda} {info.excedentePorConciliar}</p>}
       <p className="font-semibold">{paso.texto}</p>
     </FichaResumen>
     {anticipo && <Card className="space-y-3 p-4">
@@ -182,7 +195,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
         <strong><Money value={anticipo.importe} moneda={moneda} /></strong>
       </div>
       <p className="text-sm text-slate">{anticipo.fechaPago.split('-').reverse().join('/')} · Referencia {anticipo.referencia}</p>
-      {!soloConsulta && puedeGestionarAnticipo && <div className="flex flex-wrap gap-2">
+      {!soloConsulta && !consultaInvalida && puedeGestionarAnticipo && <div className="flex flex-wrap gap-2">
         {(estadoAnticipo === 'disponible' || estadoAnticipo === 'saldoinsuficiente') && <Button variant="secondary" disabled={estadoAnticipo !== 'disponible'} onClick={() => setModoAnticipo('aplicar')}>Aplicar anticipo</Button>}
         {estadoAnticipo === 'aplicado' && vinculos.data && <Button variant="secondary" onClick={() => setModoAnticipo(vinculoHistorico ? 'corregir' : 'retirar')}>{vinculoHistorico ? 'Corregir vínculo' : 'Retirar aplicación'}</Button>}
         {estadoAnticipo === 'porconciliar' && !anticipo.cobroId && <Button variant="secondary" onClick={() => setModoAnticipo('aplicar')}>Revisar anticipo</Button>}
@@ -191,7 +204,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
       </div>}
     </Card>}
     <Card className="space-y-3 p-3.5 sm:p-4">
-      <h3 className="font-display text-[14px] font-semibold text-navy">Movimientos de la cuenta</h3>
+      <h3 className="font-display text-base font-semibold text-navy">Movimientos de la cuenta</h3>
       {soloConsulta ? (
         <dl className="grid grid-cols-2 gap-3 border-y border-line py-2.5 text-xs sm:grid-cols-4">
           <Dato titulo="Total abonado" valor={monto(info.totalCobrado, moneda)} />
@@ -212,12 +225,12 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
           </dl>
         </Plegable>
       )}
-      <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" variant={tab === 'cobros' ? 'selected' : 'ghost'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Movimientos de la cuenta">
+        <Button size="sm" variant={tab === 'cobros' ? 'selected' : 'secondary'} aria-pressed={tab === 'cobros'} onClick={() => seleccionar('cobros')}>
           {soloConsulta ? 'Abonos y pagos' : 'Cobros'}
         </Button>
-        {tipo === '03' ? <Button size="sm" variant={tab === 'notas' ? 'selected' : 'ghost'} aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
-        <Button size="sm" variant={tab === 'auditoria' ? 'selected' : 'ghost'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
+        {tipo === '03' ? <Button size="sm" variant={tab === 'notas' ? 'selected' : 'secondary'} aria-pressed={tab === 'notas'} onClick={() => seleccionar('notas')}>Notas de crédito</Button> : null}
+        <Button size="sm" variant={tab === 'auditoria' ? 'selected' : 'secondary'} aria-pressed={tab === 'auditoria'} onClick={() => seleccionar('auditoria')}>Auditoría</Button>
       </div>
       {resumen.error ? <Lectura mensaje={resumen.error} reintentar={resumen.recargar} /> : null}
       {tab && <BarraListado buscar={buscar} alBuscar={valor => { setBuscar(valor); setPage(1) }}
@@ -250,7 +263,7 @@ function VentaFinanciera({ id, cliente, tipo, condicion, vencimiento, asignar, s
               {cobro.comentario && <p>{cobro.comentario}</p>}
               {cobro.anuladoEn && <p className="text-danger">Anulado el {new Date(cobro.anuladoEn).toLocaleString()} · {cobro.anuladoPor} · {cobro.motivoAnulacion}</p>}
             </>,
-            acciones: soloConsulta || cobro.anuladoEn || cobro.anticipoId != null ? undefined : <>
+            acciones: soloConsulta || consultaInvalida || cobro.anuladoEn || cobro.anticipoId != null ? undefined : <>
               <Button size="sm" variant="secondary" icon={EditIcon} onClick={() => setEditor(cobro)}>Editar cobro</Button>
               <Button size="sm" variant="danger" icon={AlertIcon} disabled={anulando} onClick={() => void anular(cobro, info)}>Anular cobro</Button>
             </>,

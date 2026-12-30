@@ -26,6 +26,7 @@ Las reglas de negocio, datos y seguridad viven en las [Reglas del ERP](../../../
 | Si trabajas en… | Lee |
 | --- | --- |
 | Tokens, componentes, selectores, listados | [sistema-y-componentes.md](references/sistema-y-componentes.md) |
+| Botones, jerarquía de acciones, color con significado | [jerarquia-de-acciones.md](references/jerarquia-de-acciones.md) |
 | Texto, formularios, importes, errores, auditoría | [texto-formularios.md](references/texto-formularios.md) |
 | Cabecera de documento, Carta, impresión | [documentos.md](references/documentos.md) |
 | Usabilidad, semántica, rutas del dato | [semantica-y-navegacion.md](references/semantica-y-navegacion.md) |

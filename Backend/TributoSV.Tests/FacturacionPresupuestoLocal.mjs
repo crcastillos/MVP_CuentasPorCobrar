@@ -107,6 +107,7 @@ assert([200,409].includes(editar.status))
 assert.equal(expect(await api(`productos/${carrera.id}`), 200).unidadEditable, false)
 console.log('API/BD: catálogo, legado 59 y discrepancia, aislamiento, borrador retirado y carrera.')
 const a = presupuesto('01', 1)
+a.fiscal.selloRecibido = 'A'.repeat(40)
 const rutaIndice = 'presupuestos/facturacion'
 const indice = async (query = '') => expect(await api(rutaIndice + query), 200)
 expect(await api(rutaIndice, 'GET', undefined, 'compras-revisor'), 403)
@@ -140,6 +141,15 @@ assert.equal(venta.estadoFiscal, 'pendiente')
 assert.equal((await indice()).total, 0, 'Venta pendiente fuera del índice')
 const documento = `dte/${venta.documentoId}`
 assert.equal(expect(await api(documento), 200).estado, 'PendienteFiscal')
+const ventaVinculadaId = Number(sql(`SELECT id FROM ventas_presupuesto WHERE documento_id=${venta.documentoId} AND empresa_id=${empresa}`))
+assert.equal(expect(await api(documento), 200).ventaId, ventaVinculadaId)
+if (process.env.ERP0703_RESUMEN === '1') assert.equal(expect(await api(documento + '/cobros/resumen'), 200).ventaId, ventaVinculadaId)
+assert.equal(expect(await api('dte?soloVentas=true&estadoCobro=PENDIENTE'), 200).items.find(x => x.id === venta.documentoId).ventaId, ventaVinculadaId)
+expect(await api(documento, 'GET', undefined, 'compras-b'), 404)
+const clientePendiente = expect(await api(`clientes/ventas/${venta.documentoId}`), 200)
+assert.equal(clientePendiente.datos.numeroDocumento, '00000000000011')
+expect(await api('clientes/ventas/sin-cliente', 'POST', { ids: [venta.documentoId] }), 200)
+assert.equal(expect(await api(`reportes/ventas/${venta.documentoId}`), 200).numeroControl, null)
 const rutaDespacho = resultado => 'inventario/despachos/' + sql(`SELECT id FROM ventas_presupuesto WHERE documento_id=${resultado.documentoId}`)
 const despachoPendiente = expect(await api(rutaDespacho(venta)), 200)
 assert.equal(despachoPendiente.estadoFiscal, 'pendiente')
@@ -649,17 +659,76 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
     codigoGeneracion: randomUUID().toUpperCase(), fecEmi: hoy, horEmi: '10:11:12' })
   Object.assign(eventoInvalidacion.documento, { tipoDte: '01', codigoGeneracion: original.identificacion.codigoGeneracion,
     numeroControl: original.identificacion.numeroControl, selloRecibido: pedido.fiscal.selloRecibido, fecEmi: hoy })
+  eventoInvalidacion.emisor.nit = original.emisor.nit
   eventoInvalidacion.motivo.tipoAnulacion = 3
   const evidenciaEvento = { documentoId: null, contenidoJson: JSON.stringify(eventoInvalidacion),
     selloRecibido: 'SELLO-EVENTO-SINTETICO', verificacion: { tipo: 'constancia', referencia: 'Constancia sintética de invalidación',
       fecha: hoy, resultado: 'recibido' } }
+  const eventoSinDevolucion = structuredClone(eventoInvalidacion)
+  eventoSinDevolucion.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+  Object.assign(eventoSinDevolucion.documento, { tipoDte:'01', codigoGeneracion:f.identificacion.codigoGeneracion,
+    numeroControl:f.identificacion.numeroControl, selloRecibido:a.fiscal.selloRecibido, fecEmi:hoy })
+  eventoSinDevolucion.emisor.nit = f.emisor.nit
+  const rutaInvalidacion = `dte/${venta.documentoId}/invalidacion`
+  const capturaSinEvidencia = {contenidoJson:JSON.stringify(eventoSinDevolucion),selloRecibido:null,verificacion:null}
+  const revisionSinEvidencia = expect(await api(`${rutaInvalidacion}/previsualizar`,'POST',capturaSinEvidencia),200)
+  assert.equal(revisionSinEvidencia.puedeConfirmar,false)
+  expect(await api(rutaInvalidacion,'POST',{...capturaSinEvidencia,revision:revisionSinEvidencia.revision,clave:randomUUID()}),400)
+  expect(await api(`${rutaInvalidacion}/previsualizar`,'POST',capturaSinEvidencia,'compras-b'),404)
+  expect(await api(`${rutaInvalidacion}/previsualizar`,'POST',capturaSinEvidencia,'compras-revisor'),403)
+  const capturaSinDevolucion = {...capturaSinEvidencia,selloRecibido:'SELLO-EVENTO-0703',verificacion:evidenciaEvento.verificacion}
+  const previsualizada = expect(await api(`${rutaInvalidacion}/previsualizar`,'POST',capturaSinDevolucion),200)
+  assert.equal(previsualizada.puedeConfirmar,true)
+  const saldoOriginal = expect(await api(`dte/${venta.documentoId}/cobros/resumen`),200)
+  const confirmacion = {...capturaSinDevolucion,revision:previsualizada.revision,clave:randomUUID()}
+  const carreraInvalidacion = await Promise.all([
+    api(rutaInvalidacion,'POST',confirmacion),
+    api(`dte/${venta.documentoId}/cobros`,'POST',{clave:randomUUID(),revision:saldoOriginal.revision,
+      formaPagoId,importe:1,fecha:new Date().toISOString(),zonaHoraria:'UTC'})
+  ])
+  const primerEvento = expect(carreraInvalidacion[0],200)
+  assert([200,409].includes(carreraInvalidacion[1].status),JSON.stringify(carreraInvalidacion))
+  if (carreraInvalidacion[1].status === 409) assert.equal(carreraInvalidacion[1].data.codigo,'DTE_INVALIDADO')
+  console.log(`ERP-07-03: carrera invalidación/cobro: invalidación ${carreraInvalidacion[0].status}, cobro ${carreraInvalidacion[1].status}.`)
+  const documentoAjeno = Number(sql(`SELECT id FROM documentos WHERE empresa_id<>${empresa} ORDER BY id LIMIT 1`))
+  assert.throws(() => sql(`UPDATE invalidaciones_documentos SET documento_id=${documentoAjeno} WHERE respaldo_id=${primerEvento.respaldoId}`), /fk_invalidacion_documento_empresa/)
+  assert.deepEqual(expect(await api(rutaInvalidacion,'POST',confirmacion),200),primerEvento)
+  assert.equal(expect(await api(`dte/${venta.documentoId}/cobros/resumen`),200).saldoPorConciliar,
+    saldoOriginal.saldo - (carreraInvalidacion[1].status === 200 ? 1 : 0))
+  assert.equal(expect(await api(`dte/${venta.documentoId}/respaldos-devolucion`),200).invalidacion.respaldoId,primerEvento.respaldoId)
+  const resumenInvalidado = expect(await api(`dte?soloVentas=true&incluirResumen=true&numeroControl=${encodeURIComponent(f.identificacion.numeroControl)}`),200)
+  assert.equal(resumenInvalidado.total,1)
+  assert.equal(resumenInvalidado.resumen.totales.length,0)
+  const reporteInvalidado = expect(await api(`reportes/cuentas-por-cobrar?desde=${hoy}&hasta=${hoy}&ambiente=01&estado=TODOS&numeroControl=${encodeURIComponent(f.identificacion.numeroControl)}`),200)
+  assert.equal(reporteInvalidado.documentos.length,0)
+  assert.equal(expect(await api(rutaDespacho(venta)),200).dteInvalidado,true)
+  const rutaHistoricaReintegro = `${rutaDespacho(venta)}/reintegros`
+  const revisionHistorica = expect(await api(rutaHistoricaReintegro),200)
+  assert.equal(revisionHistorica.lineas[0].cantidadReintegrable,null)
+  assert.equal(expect(await api(rutaHistoricaReintegro,'POST',{clave:randomUUID(),revision:revisionHistorica.revision,
+    verificacionFisica:true,motivo:'Revisión sintética',referenciaVerificacion:'Conteo',lineas:[{
+      descargoId:revisionHistorica.lineas[0].descargoId,cantidad:'1',estanteId,condicion:'apta'}]}),409).codigo,'REINTEGRO_NO_PERMITIDO')
+  assert.equal(sql(`SELECT count(*) FROM devoluciones_cliente WHERE venta_id=(SELECT id FROM ventas_presupuesto WHERE documento_id=${venta.documentoId})`),'0')
+  assert.equal(expect(await api(`dte/${venta.documentoId}/cobros`,'POST',{clave:randomUUID(),revision:saldoOriginal.revision,
+    formaPagoId,importe:1,fecha:new Date().toISOString(),zonaHoraria:'UTC'}),409).codigo,'DTE_INVALIDADO')
   const revisionEvento = expect(await api(respaldoRuta + '/previsualizar', 'POST', evidenciaEvento), 200)
   const eventoGuardado = expect(await api(respaldoRuta, 'POST', { ...evidenciaEvento, revision: revisionEvento.revision,
     clave: randomUUID(), coberturas: [] }), 200)
   assert.equal(eventoGuardado.tipo, 'invalidacion')
   assert.equal(eventoGuardado.coberturas[0].lineaDevolucionId, null)
+  const rutaReutilizar = `dte/${factura.documentoId}/invalidacion`
+  const revisionReutilizar = expect(await api(`${rutaReutilizar}/previsualizar`,'POST',evidenciaEvento),200)
+  const reutilizado = expect(await api(rutaReutilizar,'POST',{...evidenciaEvento,revision:revisionReutilizar.revision,clave:randomUUID()}),200)
+  assert.equal(reutilizado.respaldoId,eventoGuardado.id)
+  assert.equal(expect(await api(`dte/${factura.documentoId}/cobros`,'POST',{
+    clave:randomUUID(),revision:financieroAntes.revision,formaPagoId,importe:1,
+    fecha:new Date().toISOString(),zonaHoraria:'UTC'}),409).codigo,'DTE_INVALIDADO')
+  assert.equal(expect(await api(rutaEntrega,'POST',{clave:randomUUID(),revision:0,
+    lineas:[{descargoId:descargo,cantidad:'1'}]}),409).codigo,'DTE_INVALIDADO')
   assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), kardexAntesFiscal)
-  assert.deepEqual(expect(await api(`dte/${factura.documentoId}/cobros/resumen`), 200), financieroAntes)
+  const financieroInvalidado = expect(await api(`dte/${factura.documentoId}/cobros/resumen`), 200)
+  assert.equal(financieroInvalidado.saldo, financieroAntes.saldo)
+  assert.equal(financieroInvalidado.dteInvalidado, true)
   console.log('ERP-06-04: invalidación v3 documentada, sin cambios en CxC ni Kardex.')
   const origenCcf = Number(sql(`INSERT INTO lineas_ingreso_inventario
     (empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad,lote,caducidad)
@@ -688,13 +757,22 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
   for (const seccion of ['emisor', 'receptor'])
     for (const campo of Object.keys(notaFiscal[seccion]))
       if (Object.hasOwn(originalCcf[seccion], campo)) notaFiscal[seccion][campo] = originalCcf[seccion][campo]
+  Object.assign(notaFiscal.receptor, { tipoDocumento: '36', numDocumento: originalCcf.receptor.nit })
   notaFiscal.documentoRelacionado = [{ tipoDocumento: '03', tipoGeneracion: 2,
     numeroDocumento: originalCcf.identificacion.codigoGeneracion, fechaEmision: hoy }]
   Object.assign(notaFiscal.cuerpoDocumento[0], { numeroDocumento: originalCcf.identificacion.codigoGeneracion,
     codigo: originalCcf.cuerpoDocumento[0].codigo, descripcion: 'Descripción alternativa legítima',
     uniMedida: originalCcf.cuerpoDocumento[0].uniMedida, cantidad: 1 })
-  notaFiscal.resumen.totalLetras = 'CERO DOLARES'
+  notaFiscal.resumen.totalLetras = 'CINCO DOLARES'
+  notaFiscal.resumen.totalPagar = 5
   const notaRegistrada = expect(await api('dte', 'POST', { documento: notaFiscal, condicionPago: 'CONTADO' }), 201)
+  assert.equal(expect(await api(`dte/${notaRegistrada.id}`), 200).ventaId, null)
+  assert.equal(expect(await api(`dte?numeroControl=${encodeURIComponent(notaFiscal.identificacion.numeroControl)}`), 200).items[0].ventaId, null)
+  const previoNc = expect(await api(`dte/${facturaCcf.documentoId}/cobros/resumen`), 200)
+  const aplicarNc = { clave: randomUUID(), revision: previoNc.revision, accion: 'aplicar', motivo: null }
+  expect(await api(`dte/${notaRegistrada.id}/aplicacion`, 'PUT', aplicarNc), 200)
+  assert.equal(expect(await api(`dte/${facturaCcf.documentoId}/cobros/resumen`), 200).saldo, previoNc.saldo - 5)
+  expect(await api(`dte/${notaRegistrada.id}/aplicacion`, 'PUT', aplicarNc), 200)
   const fuenteNc = { documentoId: notaRegistrada.id, contenidoJson: null, selloRecibido: 'SELLO-NC-SINTETICO',
     verificacion: { tipo: 'constancia', referencia: 'Constancia sintética NC', fecha: hoy, resultado: 'recibido' } }
   const rutaNc = `${devoluciones}/${devCcfId}/respaldo-fiscal`
@@ -705,7 +783,7 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
     coberturas: [{ devolucionId: devCcfId, lineaDevolucionId: detalleCcf.lineas[0].id,
       numeroItemFiscal: notaFiscal.cuerpoDocumento[0].numItem, cantidad: '1' }] }), 200)
   assert.equal(resultadoNc.tipo, 'nota_credito')
-  assert.equal(resultadoNc.estadoNota, 'sin_aplicar')
+  assert.equal(resultadoNc.estadoNota, 'aplicada')
   assert.deepEqual(expect(await api(`dte/${facturaCcf.documentoId}/cobros/resumen`), 200), saldoCcfAntes)
   assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), kardexCcfAntes)
   console.log('ERP-06-04: NC v4 sobre CCF, evidencia y descripción alternativa, sin cambios en CxC ni Kardex.')
@@ -737,7 +815,8 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
     codigoGeneracion: v.dte.identificacion.codigoGeneracion, fechaEmision: hoy }))
   multi.cuerpoDocumento = ventasMultiples.map((v, indice) => ({ ...structuredClone(retornoFiscal.cuerpoDocumento[0]),
     numItem: indice + 1, codigoGeneracion: v.dte.identificacion.codigoGeneracion, cantidad: 1,
-    codigo: v.dte.cuerpoDocumento[0].codigo, uniMedida: v.dte.cuerpoDocumento[0].uniMedida }))
+    codigo: v.dte.cuerpoDocumento[0].codigo, uniMedida: v.dte.cuerpoDocumento[0].uniMedida, precioUni: 5, ventaGravada: 5 }))
+  Object.assign(multi.resumen, { totalGravada: 10, subTotalVentas: 10, montoTotalOperacion: 10, totalPagar: 10 })
   assert.equal(multi.cuerpoDocumento[0].codigo, multi.cuerpoDocumento[1].codigo)
   const primeraMulti = ventasMultiples[0]
   const rutaMulti = `${devoluciones}/${primeraMulti.devolucion.id}/respaldo-fiscal`
@@ -765,6 +844,261 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
     assert.equal(expect(await api(`${devoluciones}/${v.devolucion.id}`), 200).respaldos[0].coberturas[0].cantidad, '1')
   }
   console.log('ERP-06-04: retorno multi-DTE y mismo SKU, referencias intercambiadas rechazadas, reintento y efectos intactos.')
+  const originalMulti = ventasMultiples[0].fiscal.documentoId
+  const saldoMulti = expect(await api(`dte/${originalMulti}/cobros/resumen`), 200)
+  expect(await api(`dte/${originalMulti}/ajustes-retorno`, 'POST', { clave: randomUUID(), revision: saldoMulti.revision,
+    respaldoId: resultadoMulti.id, importe: '1.00', evidencia: 'No existe atribución individual' }), 409)
+  const ajustesMulti = await Promise.all(ventasMultiples.map(async v => {
+    const resumen = expect(await api(`dte/${v.fiscal.documentoId}/cobros/resumen`), 200)
+    return { v, resumen, solicitud: { clave: randomUUID(), revision: resumen.revision, respaldoId: resultadoMulti.id,
+      importe: '5.00', evidencia: 'Renglón fiscal individual' } }
+  }))
+  const confirmacionesMulti = await Promise.all(ajustesMulti.map(x => api(`dte/${x.v.fiscal.documentoId}/ajustes-retorno`, 'POST', x.solicitud)))
+  assert.deepEqual(confirmacionesMulti.map(x => x.status), [200, 200], JSON.stringify(confirmacionesMulti))
+  for (const { v, resumen, solicitud } of ajustesMulti) {
+    assert.equal(expect(await api(`dte/${v.fiscal.documentoId}/cobros/resumen`), 200).saldo, resumen.saldo - 5)
+    assert.equal(expect(await api(`dte/${v.fiscal.documentoId}/ajustes-retorno`, 'POST', solicitud), 200).repetido, true)
+  }
+  assert.equal(sql(`SELECT count(*) || '|' || sum(importe) FROM ajustes_retorno WHERE respaldo_id=${resultadoMulti.id}`), '2|10.00')
+  console.log('ERP-07-03: retorno multi-DTE, renglones inequívocos, ajustes concurrentes suman total fiscal y reintentos idempotentes.')
+  for (const [numero, cobro, montoAjuste, estado, saldoEsperado, excedente] of [[93, 0, 10, 'aplicado', 12.60, '0.00'], [94, 80, 30, 'por_conciliar', 20, '10.00'], [95, 0, 10, 'carrera', 0, '0.00']]) {
+    const origenAjuste = Number(sql(`INSERT INTO lineas_ingreso_inventario
+      (empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad,lote,caducidad)
+      SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'LOTE',2,0.12345678,'59','AJUSTE-${numero}','${hoy}'::date+15
+      FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+    const pedidoAjuste = presupuesto('01', numero, producto, origenAjuste, 2)
+    if (numero === 95) pedidoAjuste.fiscal.selloRecibido = 'C'.repeat(40)
+    if (numero === 94) {
+      sql(`UPDATE presupuestos SET subtotal=88.50,iva=11.50 WHERE id=${pedidoAjuste.id};
+        UPDATE presupuesto_lineas SET cantidad=1,subtotal=44.25,iva=5.75,precio_unitario=44.25 WHERE id=${pedidoAjuste.lineaId}`)
+      const segundaLineaAjuste = Number(sql(`INSERT INTO presupuesto_lineas(empresa_id,presupuesto_id,posicion,producto_id,codigo,nombre,tipo_item_codigo,
+        cantidad,precio_unitario,comentario,subtotal,iva,unidad_codigo) VALUES(${empresa},${pedidoAjuste.id},3,${producto},'HISTORICO',
+        'Pieza de prueba','1',1,44.25,'',44.25,5.75,'59') RETURNING id`))
+      pedidoAjuste.captura.descargos = [{ lineaId: pedidoAjuste.lineaId, ingresoLineaId: origenAjuste, cantidad: '1' },
+        { lineaId: segundaLineaAjuste, ingresoLineaId: origenAjuste, cantidad: '1' }]
+    }
+    const ventaAjuste = expect(await api(pedidoAjuste.ruta, 'POST', { ...pedidoAjuste.captura, modo: 'completo', datosFiscales: pedidoAjuste.fiscal }), 201)
+    const rutaDesp = rutaDespacho(ventaAjuste), info = expect(await api(rutaDesp), 200)
+    const descargo = info.lineas[0].origenes[0].descargoId
+    const despacho = expect(await api(rutaDesp, 'POST', { clave: randomUUID(), revision: 0, lineas: [{ descargoId: descargo, cantidad: numero === 94 ? '1' : '2' }] }), 201)
+    const infoDev = expect(await api(`${devoluciones}/ventas/${info.ventaId}`), 200)
+    const devId = expect(await api(devoluciones, 'POST', { clave: randomUUID(), ventaId: info.ventaId, revision: infoDev.revision,
+      propiedadAcreditada: true, tipoPropiedad: 'propia', referenciaPropiedad: 'Verificación sintética',
+      lineas: [{ despachoId: despacho.despachoId, descargoId: descargo, cantidad: '1', condicion: 'apta', estanteId, motivo: 'Devolución sintética' }] }), 201).id
+    const dev = expect(await api(`${devoluciones}/${devId}`), 200)
+    const dte = expect(await api(`dte/${ventaAjuste.documentoId}/json`), 200)
+    const retorno = structuredClone(retornoFiscal)
+    retorno.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+    retorno.documentoRelacionado = [{ tipoDocumento: '01', codigoGeneracion: dte.identificacion.codigoGeneracion, fechaEmision: hoy }]
+    Object.assign(retorno.cuerpoDocumento[0], { codigoGeneracion: dte.identificacion.codigoGeneracion, codigo: dte.cuerpoDocumento[0].codigo,
+      uniMedida: dte.cuerpoDocumento[0].uniMedida, cantidad: 1, precioUni: montoAjuste, ventaGravada: montoAjuste })
+    Object.assign(retorno.resumen, { totalGravada: montoAjuste, subTotalVentas: montoAjuste, montoTotalOperacion: montoAjuste, totalPagar: montoAjuste })
+    const ruta = `${devoluciones}/${devId}/respaldo-fiscal`, captura = { ...evidenciaRespaldo, contenidoJson: JSON.stringify(retorno) }
+    const rev = expect(await api(ruta + '/previsualizar', 'POST', captura), 200)
+    const respaldo = expect(await api(ruta, 'POST', { ...captura, revision: rev.revision, clave: randomUUID(),
+      coberturas: [{ devolucionId: devId, lineaDevolucionId: dev.lineas[0].id, numeroItemFiscal: retorno.cuerpoDocumento[0].numItem, cantidad: '1' }] }), 200)
+    let saldo = expect(await api(`dte/${ventaAjuste.documentoId}/cobros/resumen`), 200)
+    if (cobro) {
+      expect(await api(`dte/${ventaAjuste.documentoId}/cobros`, 'POST', { clave: randomUUID(), revision: saldo.revision, formaPagoId,
+        importe: cobro, fecha: new Date().toISOString(), zonaHoraria: 'UTC' }), 200)
+      saldo = expect(await api(`dte/${ventaAjuste.documentoId}/cobros/resumen`), 200)
+    }
+    const antes = { kardex: expect(await api(`inventario/kardex?productoId=${producto}`), 200), despacho: expect(await api(rutaDesp), 200),
+      dte: expect(await api(`dte/${ventaAjuste.documentoId}/json`), 200) }
+    const solicitud = { clave: randomUUID(), revision: saldo.revision, respaldoId: respaldo.id, importe: montoAjuste.toFixed(2), evidencia: 'Importe fiscal atribuible al DTE' }
+    const rutaAjuste = `dte/${ventaAjuste.documentoId}/ajustes-retorno`
+    if (estado === 'carrera') {
+      const evento = structuredClone(eventoInvalidacion)
+      evento.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+      Object.assign(evento.documento, { tipoDte: '01', codigoGeneracion: dte.identificacion.codigoGeneracion,
+        numeroControl: dte.identificacion.numeroControl, selloRecibido: pedidoAjuste.fiscal.selloRecibido, fecEmi: hoy })
+      evento.emisor.nit = dte.emisor.nit
+      const rutaInv = `dte/${ventaAjuste.documentoId}/invalidacion`
+      const capturaInv = { contenidoJson: JSON.stringify(evento), selloRecibido: 'EVENTO-CARRERA', verificacion: evidenciaEvento.verificacion }
+      const revInv = expect(await api(rutaInv + '/previsualizar', 'POST', capturaInv), 200)
+      const carreraAjuste = await Promise.all([api(rutaAjuste, 'POST', solicitud),
+        api(rutaInv, 'POST', { ...capturaInv, revision: revInv.revision, clave: randomUUID() })])
+      assert.equal(carreraAjuste[1].status, 200, JSON.stringify(carreraAjuste))
+      assert([200, 409].includes(carreraAjuste[0].status), JSON.stringify(carreraAjuste))
+      if (carreraAjuste[0].status === 409) assert.equal(carreraAjuste[0].data.codigo, 'DTE_INVALIDADO')
+      assert.equal(expect(await api(`dte/${ventaAjuste.documentoId}/cobros/resumen`), 200).dteInvalidado, true)
+      assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), antes.kardex)
+      console.log(`ERP-07-03: carrera ajuste/invalidación: ajuste ${carreraAjuste[0].status}, invalidación 200.`)
+      continue
+    }
+    expect(await api(rutaAjuste, 'POST', solicitud, 'compras-b'), 404)
+    expect(await api(rutaAjuste, 'POST', solicitud, 'compras-revisor'), 403)
+    expect(await api(rutaAjuste, 'GET', undefined, 'compras-b'), 404)
+    expect(await api(rutaAjuste, 'GET', undefined, 'compras-revisor'), 403)
+    expect(await api(rutaAjuste, 'POST', { ...solicitud, clave: randomUUID(), importe: '10.001' }), 400)
+    expect(await api(rutaAjuste, 'POST', { ...solicitud, clave: randomUUID(), evidencia: '' }), 400)
+    expect(await api(rutaAjuste, 'POST', { ...solicitud, clave: randomUUID(), importe: '9.00' }), 409)
+    const competidor = { ...solicitud, clave: randomUUID() }
+    const intentos = await Promise.all([api(rutaAjuste, 'POST', solicitud), api(rutaAjuste, 'POST', solicitud),
+      api(rutaAjuste, 'POST', competidor)])
+    assert([200, 409].includes(intentos[0].status) && intentos[0].status === intentos[1].status, JSON.stringify(intentos))
+    assert.equal(intentos[2].status, intentos[0].status === 200 ? 409 : 200, JSON.stringify(intentos))
+    const ganador = intentos[0].status === 200 ? solicitud : competidor
+    const resultadoGanador = intentos.find(x => x.status === 200).data
+    assert.equal(expect(await api(rutaAjuste, 'POST', ganador), 200).ajusteId, resultadoGanador.ajusteId)
+    const resumen = expect(await api(`dte/${ventaAjuste.documentoId}/cobros/resumen`), 200)
+    assert.equal(resumen.saldo, saldoEsperado)
+    assert.equal(resumen.ajustesPorConciliar, estado === 'por_conciliar' ? montoAjuste : 0)
+    assert.equal(resumen.totalAjustes, estado === 'aplicado' ? montoAjuste : 0)
+    const filtro = `numeroControl=${encodeURIComponent(dte.identificacion.numeroControl)}`
+    const listadoAjuste = expect(await api(`dte?soloVentas=true&incluirResumen=true&${filtro}`), 200)
+    assert.equal(listadoAjuste.items[0].saldoPendiente, saldoEsperado)
+    assert.equal(listadoAjuste.resumen.totales[0].saldoPendiente, saldoEsperado)
+    const reporteAjuste = expect(await api(`reportes/cuentas-por-cobrar?desde=${hoy}&hasta=${hoy}&ambiente=${dte.identificacion.ambiente}&estado=TODOS&${filtro}`), 200)
+    assert.equal(reporteAjuste.documentos[0].importes.saldo, saldoEsperado)
+    assert.equal(reporteAjuste.documentos[0].importes.ajustesAplicados, estado === 'aplicado' ? montoAjuste : 0)
+    const ajustes = expect(await api(rutaAjuste), 200)
+    assert.equal(ajustes[0].estado, estado)
+    assert.equal(ajustes[0].excedenteInicial, excedente)
+    const revisionCorreccion = expect(await api(ruta + '/previsualizar', 'POST', captura), 200)
+    assert.equal(expect(await api(ruta + '/' + respaldo.id, 'PUT', { revision: revisionCorreccion.revision, clave: randomUUID(),
+      motivo: 'Corrección posterior', coberturas: [{ devolucionId: devId, lineaDevolucionId: dev.lineas[0].id,
+        numeroItemFiscal: retorno.cuerpoDocumento[0].numItem, cantidad: '1' }] }), 409).codigo, 'AJUSTE_RESPALDO_BLOQUEADO')
+    expect(await api(rutaAjuste, 'POST', { ...solicitud, clave: randomUUID(), revision: resumen.revision }), 409)
+    assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`), 200), antes.kardex)
+    assert.deepEqual(expect(await api(rutaDesp), 200), antes.despacho)
+    assert.deepEqual(expect(await api(`dte/${ventaAjuste.documentoId}/json`), 200), antes.dte)
+  }
+  console.log('ERP-07-03: ajuste aplicado y excedente íntegro por conciliar, reintento, aislamiento y efectos intactos.')
+  const productoReintegro = Number(sql(`INSERT INTO productos(empresa_id,codigo,nombre,tipo_item_codigo,tipo_control_inventario,unidad_codigo)
+    VALUES(${empresa},'REINTEGRO-0703','Reintegro prueba','1','LOTE','59') RETURNING id`))
+  const origenReintegro = Number(sql(`INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,lote,caducidad,unidad)
+    SELECT empresa_id,ingreso_id,${productoReintegro},bodega_id,estante_id,'LOTE',5,0.12345678,'REINTEGRO-0703','${hoy}'::date+10,'59'
+    FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+  const pedidoReintegro = presupuesto('01', 89, productoReintegro, origenReintegro, 5)
+  pedidoReintegro.fiscal.selloRecibido = 'R'.repeat(40)
+  const ventaReintegro = expect(await api(pedidoReintegro.ruta,'POST',{...pedidoReintegro.captura,modo:'completo',datosFiscales:pedidoReintegro.fiscal}),201)
+  const despachoReintegro = rutaDespacho(ventaReintegro)
+  const infoReintegro = expect(await api(despachoReintegro),200)
+  const descargoReintegro = infoReintegro.lineas[0].origenes[0].descargoId
+  const entregaReintegro = expect(await api(despachoReintegro,'POST',{clave:randomUUID(),revision:0,
+    lineas:[{descargoId:descargoReintegro,cantidad:'2'}]}),201)
+  const dteReintegro = expect(await api(`dte/${ventaReintegro.documentoId}/json`),200)
+  const eventoReintegro = structuredClone(eventoInvalidacion)
+  eventoReintegro.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+  Object.assign(eventoReintegro.documento,{tipoDte:'01',codigoGeneracion:dteReintegro.identificacion.codigoGeneracion,
+    numeroControl:dteReintegro.identificacion.numeroControl,selloRecibido:pedidoReintegro.fiscal.selloRecibido,fecEmi:hoy})
+  eventoReintegro.emisor.nit = dteReintegro.emisor.nit
+  const invalidacionReintegro = `dte/${ventaReintegro.documentoId}/invalidacion`
+  const capturaEvento = {contenidoJson:JSON.stringify(eventoReintegro),selloRecibido:'EVENTO-REINTEGRO',verificacion:evidenciaEvento.verificacion}
+  const revisionReintegroFiscal = expect(await api(`${invalidacionReintegro}/previsualizar`,'POST',capturaEvento),200)
+  expect(await api(invalidacionReintegro,'POST',{...capturaEvento,revision:revisionReintegroFiscal.revision,clave:randomUUID()}),200)
+  const fiscalReintegro = expect(await api(`dte/${ventaReintegro.documentoId}/cobros/resumen`),200)
+  const devolucionReintegro = expect(await api(`${devoluciones}/ventas/${infoReintegro.ventaId}`),200)
+  expect(await api(devoluciones,'POST',{clave:randomUUID(),ventaId:infoReintegro.ventaId,revision:devolucionReintegro.revision,
+    propiedadAcreditada:true,tipoPropiedad:'propia',referenciaPropiedad:'Verificación física sintética',lineas:[{
+      despachoId:entregaReintegro.despachoId,descargoId:descargoReintegro,cantidad:'1',condicion:'apta',estanteId,motivo:'Devuelto por cliente'}]}),201)
+  const rutaReintegro = `inventario/despachos/${infoReintegro.ventaId}/reintegros`
+  let disponibleReintegro = expect(await api(rutaReintegro),200)
+  assert.equal(disponibleReintegro.lineas[0].cantidadEntregada,'2')
+  assert.equal(disponibleReintegro.lineas[0].cantidadReintegrable,'3')
+  const capturaReintegro = {clave:randomUUID(),revision:disponibleReintegro.revision,verificacionFisica:true,motivo:'Recuperación documentada',
+    referenciaVerificacion:'Conteo físico sintético',lineas:[{descargoId:descargoReintegro,cantidad:'2',estanteId,condicion:'apta'}]}
+  expect(await api(rutaReintegro,'POST',capturaReintegro,'compras-b'),404)
+  expect(await api(rutaReintegro,'POST',capturaReintegro,'compras-revisor'),403)
+  expect(await api(rutaReintegro,'POST',{...capturaReintegro,clave:randomUUID(),verificacionFisica:false}),400)
+  expect(await api(rutaReintegro,'POST',{...capturaReintegro,clave:randomUUID(),lineas:[{...capturaReintegro.lineas[0],cantidad:'4'}]}),409)
+  expect(await api(rutaReintegro,'POST',{...capturaReintegro,clave:randomUUID(),lineas:[{...capturaReintegro.lineas[0],estanteId:999999999}]}),400)
+  assert.equal(sql(`SELECT count(*) FROM reintegros_invalidacion WHERE venta_id=${infoReintegro.ventaId}`),'0')
+  const reintegroDos = expect(await api(rutaReintegro,'POST',capturaReintegro),201)
+  assert.equal(expect(await api(rutaReintegro,'POST',capturaReintegro),200).ingresoId,reintegroDos.ingresoId)
+  disponibleReintegro = expect(await api(rutaReintegro),200)
+  assert.equal(disponibleReintegro.lineas[0].cantidadReintegrable,'1')
+  const detalleDos = expect(await api(despachoReintegro),200)
+  assert.equal(detalleDos.lineas[0].despachada,'2')
+  assert.equal(detalleDos.lineas[0].devuelta,'1')
+  assert.equal(detalleDos.lineas[0].reintegrada,'2')
+  assert.equal(detalleDos.lineas[0].noEntregadaBloqueada,'1')
+  const ultimo = {...capturaReintegro,revision:disponibleReintegro.revision,lineas:[{descargoId:descargoReintegro,cantidad:'1',estanteId,condicion:'danada'}]}
+  const carreraReintegro = await Promise.all([api(rutaReintegro,'POST',{...ultimo,clave:randomUUID()}),api(rutaReintegro,'POST',{...ultimo,clave:randomUUID()})])
+  assert.deepEqual(carreraReintegro.map(r=>r.status).sort(),[201,409],JSON.stringify(carreraReintegro))
+  assert.equal(expect(await api(rutaReintegro),200).lineas[0].cantidadReintegrable,'0')
+  const kardexReintegro = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200)
+  const movimientosReintegro = kardexReintegro.movimientos.filter(m=>m.tipoMovimiento==='reintegro_invalidacion')
+  assert.equal(movimientosReintegro.length,2)
+  assert(movimientosReintegro.every(m=>m.costoUnitario==='0.12345678' && m.descargoReintegradoId===descargoReintegro))
+  assert.equal(kardexReintegro.saldoCierre,'4')
+  assert.equal(kardexReintegro.movimientos.at(-1).pendienteDisposicion,'1')
+  const pendientesAcceso = expect(await api('inventario/reintegros/pendientes'),200).items.filter(x=>x.descargoId===descargoReintegro)
+  assert.equal(pendientesAcceso.length,1)
+  assert.equal(pendientesAcceso[0].ventaId,infoReintegro.ventaId)
+  assert.equal(expect(await api('inventario/reintegros/pendientes','GET',undefined,'compras-b'),200).items.some(x=>x.descargoId===descargoReintegro),false)
+  expect(await api('inventario/reintegros/pendientes','GET',undefined,'compras-revisor'),403)
+  if (process.env.ERP0703_ACCESOS === '1') {
+    if (process.env.ERP0703_RESUMEN === '1') {
+      const importado = structuredClone(f)
+      importado.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+      importado.identificacion.numeroControl = 'DTE-01-M001P001-000000098765431'
+      const registro = expect(await api('dte', 'POST', { documento: importado, condicionPago: 'CONTADO' }), 201)
+      assert.equal(expect(await api(`dte/${registro.id}`), 200).ventaId, null)
+      assert.equal(expect(await api(`dte/${registro.id}/cobros/resumen`), 200).ventaId, null)
+      assert.equal(expect(await api(`dte?numeroControl=${encodeURIComponent(importado.identificacion.numeroControl)}`), 200).items[0].ventaId, null)
+    }
+    console.log('ERP-07-03 accesos: venta real en DTE/listado y reintegro, importado null, permiso y aislamiento.')
+    process.exit(0)
+  }
+  const origenesReintegro = expect(await api('inventario/salidas-internas/origenes'),200)
+  assert(origenesReintegro.some(x=>x.ingresoId===reintegroDos.ingresoId && Number(x.disponible)===2 && x.fechaRecepcion===hoy))
+  assert.deepEqual(expect(await api(`dte/${ventaReintegro.documentoId}/cobros/resumen`),200),fiscalReintegro)
+  console.log('ERP-07-03: 5 descargadas, 2 entregadas, 1 devuelta y reintegros 2+1 sin duplicación.')
+  async function prepararOrigenReintegro(control, numero, competir = false) {
+    const productoId = Number(sql(`INSERT INTO productos(empresa_id,codigo,nombre,tipo_item_codigo,tipo_control_inventario,unidad_codigo)
+      VALUES(${empresa},'REI-${numero}','Pieza reintegro','1','${control}','59') RETURNING id`))
+    const datos = control === 'SERIE' ? "NULL,NULL,'SERIE-0703'" : `'VENCE-0703','${hoy}'::date+10,NULL`
+    const origenId = Number(sql(`INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,lote,caducidad,serie,unidad)
+      SELECT empresa_id,ingreso_id,${productoId},bodega_id,estante_id,'${control}',1,0.12345678,${datos},'59'
+      FROM lineas_ingreso_inventario WHERE id=${origen} RETURNING id`))
+    const p = presupuesto('01',numero,productoId,origenId,1); p.fiscal.selloRecibido = 'Z'.repeat(37) + String(numero).padStart(3,'0')
+    const v = expect(await api(p.ruta,'POST',{...p.captura,modo:'completo',datosFiscales:p.fiscal}),201)
+    const d = expect(await api(rutaDespacho(v)),200)
+    const originalDte = expect(await api(`dte/${v.documentoId}/json`),200)
+    const evento = structuredClone(eventoInvalidacion)
+    evento.identificacion.codigoGeneracion = randomUUID().toUpperCase()
+    Object.assign(evento.documento,{tipoDte:'01',codigoGeneracion:originalDte.identificacion.codigoGeneracion,
+      numeroControl:originalDte.identificacion.numeroControl,selloRecibido:p.fiscal.selloRecibido,fecEmi:hoy})
+    evento.emisor.nit = originalDte.emisor.nit
+    const rutaEvento = `dte/${v.documentoId}/invalidacion`
+    const captura = {contenidoJson:JSON.stringify(evento),selloRecibido:`EVENTO-${numero}`,verificacion:evidenciaEvento.verificacion}
+    const revision = expect(await api(`${rutaEvento}/previsualizar`,'POST',captura),200)
+    const confirmarEvento = {...captura,revision:revision.revision,clave:randomUUID()}
+    if (competir) {
+      const carrera = await Promise.all([api(rutaEvento,'POST',confirmarEvento),api(rutaDespacho(v),'POST',{
+        clave:randomUUID(),revision:0,lineas:[{descargoId:d.lineas[0].origenes[0].descargoId,cantidad:'1'}]})])
+      assert.equal(carrera[0].status,200,JSON.stringify(carrera))
+      assert([201,409].includes(carrera[1].status),JSON.stringify(carrera))
+      if (carrera[1].status===409) assert.equal(carrera[1].data.codigo,'DTE_INVALIDADO')
+      assert.equal(expect(await api(rutaDespacho(v),'POST',{clave:randomUUID(),revision:1,
+        lineas:[{descargoId:d.lineas[0].origenes[0].descargoId,cantidad:'1'}]}),409).codigo,'DTE_INVALIDADO')
+      console.log(`ERP-07-03: carrera invalidación/despacho: invalidación ${carrera[0].status}, despacho ${carrera[1].status}.`)
+    } else expect(await api(rutaEvento,'POST',confirmarEvento),200)
+    const ruta = `inventario/despachos/${d.ventaId}/reintegros`
+    const detalle = expect(await api(ruta),200)
+    return {productoId,origenId,ruta,detalle,descargoId:detalle.lineas[0].descargoId}
+  }
+  const seriado = await prepararOrigenReintegro('SERIE',190)
+  const duplicada = Number(sql(`INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,serie,unidad,es_devolucion_cliente,fecha_ingreso_original,pendiente_disposicion)
+    SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'SERIE',1,costo_unitario,serie,unidad,true,'${hoy}',true
+    FROM lineas_ingreso_inventario WHERE id=${seriado.origenId} RETURNING id`))
+  const capturaSerie = {clave:randomUUID(),revision:seriado.detalle.revision,verificacionFisica:true,motivo:'Conteo',referenciaVerificacion:'Serie física',
+    lineas:[{descargoId:seriado.descargoId,cantidad:'1',estanteId,condicion:'apta'}]}
+  assert.equal(expect(await api(seriado.ruta,'POST',capturaSerie),409).codigo,'REINTEGRO_SERIE_DUPLICADA')
+  sql(`DELETE FROM lineas_ingreso_inventario WHERE id=${duplicada}`)
+  expect(await api(seriado.ruta,'POST',capturaSerie),201)
+  const loteVencido = await prepararOrigenReintegro('LOTE',191)
+  sql(`UPDATE lineas_ingreso_inventario SET caducidad='${hoy}'::date-1 WHERE id=${loteVencido.origenId}`)
+  const capturaVencida = {clave:randomUUID(),revision:loteVencido.detalle.revision,verificacionFisica:true,motivo:'Conteo',referenciaVerificacion:'Lote físico',
+    lineas:[{descargoId:loteVencido.descargoId,cantidad:'1',estanteId,condicion:'apta'}]}
+  expect(await api(loteVencido.ruta,'POST',capturaVencida),400)
+  expect(await api(loteVencido.ruta,'POST',{...capturaVencida,lineas:[{...capturaVencida.lineas[0],condicion:'vencida'}]}),201)
+  const stockVencido = expect(await api(`inventario/existencias?productoId=${loteVencido.productoId}`),200)
+  assert.equal(stockVencido[0].fisico,'1'); assert.equal(stockVencido[0].cantidad,0); assert.equal(stockVencido[0].pendienteDisposicion,'1')
+  await prepararOrigenReintegro('LOTE',192,true)
+  console.log('ERP-07-03: serie ya física bloqueada y lote vencido pendiente de disposición.')
   console.log('ERP-06-04: evidencia, retorno parcial, idempotencia, corrección, límite físico, DTE y Kardex.')
   assert.throws(() => sql(`UPDATE lineas_ingreso_inventario SET pendiente_disposicion=true WHERE id=${origen}`))
   assert.equal(guardadaApta.lineas[0].cantidad,'2')

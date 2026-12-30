@@ -65,7 +65,7 @@ public static class LibroVentasExcel
             Literal(hoja.Cell(fila, 5), dato.Cliente);
             Literal(hoja.Cell(fila, 6), dato.NrcCliente);
             Montos(hoja, fila, dato.Importes);
-            var lineas = Math.Max((dato.NumeroControl.Length + 33) / 34, ((dato.Cliente?.Length ?? 0) + 33) / 34);
+            var lineas = Math.Max(((dato.NumeroControl?.Length ?? 0) + 33) / 34, ((dato.Cliente?.Length ?? 0) + 33) / 34);
             hoja.Row(fila++).Height = Math.Max(17, lineas * 13 + 4);
         }
         if (reporte.Filas.Count == 0)

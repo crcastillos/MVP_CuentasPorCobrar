@@ -34,7 +34,7 @@ export function BarraListado({ buscar, alBuscar, limpiar, placeholder, filtros, 
 }) {
   const id = useId()
   const [abierto, setAbierto] = useState(false)
-  return <Collapsible open={abierto} onOpenChange={setAbierto} asChild><Card className="space-y-4 p-4 sm:p-5">
+  return <Collapsible open={abierto} onOpenChange={setAbierto} asChild><Card className="space-y-3 p-3 sm:p-4">
     <div className="flex flex-wrap items-end gap-3">
       <div className="min-w-48 grow">
         <Field label={etiqueta} htmlFor={id}>
@@ -71,8 +71,8 @@ export function ListadoRegistros({ filas, etiqueta, total, vacio, actualizando =
           <Table aria-label={etiqueta} className="w-full text-left text-sm [overflow-wrap:anywhere]">
             <TableHeader className="border-b border-border bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground"><TableRow>
               <TableHead scope="col" className="w-[16%] px-4 py-3.5 font-semibold">{encabezados[0]}</TableHead>
-              <TableHead scope="col" className="px-4 py-3.5 font-semibold">{encabezados[1]}</TableHead>
-              {datos && <TableHead scope="col" className="px-4 py-3.5 font-semibold">{encabezados[2]}</TableHead>}
+              <TableHead scope="col" className={`px-4 py-3.5 font-semibold ${datos ? 'w-[24%]' : ''}`}>{encabezados[1]}</TableHead>
+              {datos && <TableHead scope="col" className="w-[38%] px-4 py-3.5 font-semibold">{encabezados[2]}</TableHead>}
               {estado && <TableHead scope="col" className="w-[20%] px-4 py-3.5 font-semibold">{encabezados[3]}</TableHead>}
               {acciones && <TableHead scope="col" className="w-px whitespace-nowrap px-4 py-3.5 font-semibold">Acciones</TableHead>}
             </TableRow></TableHeader>
@@ -128,7 +128,7 @@ export function ListadoLocal({ filas, etiqueta, placeholder, filtro, encabezados
   return <div className="space-y-3">
     <BarraListado buscar={buscar} placeholder={placeholder} alBuscar={v => { setBuscar(v); setPagina(1) }}
       limpiar={() => { setBuscar(''); setSeleccion(''); setPagina(1); limpiarExtra?.() }} activo={Boolean(seleccion || claveFiltro)}
-      filtros={filtrosExtra ?? (filtro && <Field label={filtro.etiqueta} htmlFor={id}>
+      filtros={filtrosExtra ?? (filtro && filtro.opciones.length > 1 && <Field label={filtro.etiqueta} htmlFor={id}>
         <SelectInput id={id} className={campoListado + ' sm:max-w-xs'} value={seleccion}
           onChange={e => { setSeleccion(e.target.value); setPagina(1) }}>
           <option value="">Todos</option>

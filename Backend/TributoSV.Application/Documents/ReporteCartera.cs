@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using TributoSV.Domain.Entities;
 using TributoSV.Domain.Enums;
 
 namespace TributoSV.Application.Documents;
@@ -13,12 +14,12 @@ public sealed class FiltrosReporteCartera : FiltrosReporteGeneral
 }
 
 public sealed record ImportesCarteraDto(decimal TotalDte, decimal Abonos, decimal RetencionAplicada,
-    decimal NotasAplicadas, decimal RetencionDte)
+    decimal NotasAplicadas, decimal RetencionDte, decimal AjustesAplicados = 0m)
 {
-    public decimal Saldo => ReglasFinancieras.Saldo(TotalDte, Abonos, RetencionAplicada, NotasAplicadas);
+    public decimal Saldo => ReglasFinancieras.Saldo(TotalDte, Abonos, RetencionAplicada, NotasAplicadas, AjustesAplicados);
 }
 
-public sealed record DocumentoCarteraDto(long Id, string NumeroControl, string CodigoGeneracion, string? SelloRecibido, string Emisor, string Cliente,
+public sealed record DocumentoCarteraDto(long Id, string? NumeroControl, string? CodigoGeneracion, string? SelloRecibido, string Emisor, string Cliente,
     string? IdentificacionCliente, DateOnly FechaEmision, DateOnly? FechaVencimiento, string? CondicionPago,
     string Estado, int DiasVencido, string Moneda, int CantidadAbonos, ImportesCarteraDto Importes)
 {
@@ -52,7 +53,7 @@ public sealed record ReporteCarteraDto(FiltrosReporteCartera Filtros, DateOnly F
         "LIQUIDADO" => "Liquidada",
         _ => "Todos",
     };
-    public string Alcance => "El rango filtra por emisión. Saldo = total DTE (con IVA cuando aplica) menos abonos, retenciones aplicadas y notas de crédito vigentes.";
+    public string Alcance => "El rango filtra por emisión. Saldo = total DTE (con IVA cuando aplica) menos abonos, retenciones, notas de crédito y ajustes de retorno aplicados.";
     public string ResumenFiltros => string.Join(" · ", new[]
     {
         Ambiente, EstadoConsultado,
@@ -72,7 +73,9 @@ public sealed partial class CuentasPorCobrarService
             throw ErrorReporte("estado", "Selecciona un estado válido.");
 
         var corte = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));
-        var consulta = DocumentosDelPeriodo(filtros, usuario).Where(d => d.TipoDte == "01" || d.TipoDte == "03");
+        var consulta = DocumentosDelPeriodo(filtros, usuario).Where(d => (d.TipoDte == "01" || d.TipoDte == "03")
+            && !_db.Set<InvalidacionDocumento>().Any(i => i.EmpresaId == d.EmpresaId && i.DocumentoId == d.Id)
+            && !_db.Set<CoberturaFiscalDevolucion>().Any(c => c.EmpresaId == d.EmpresaId && c.DocumentoOriginalId == d.Id && c.Activa && c.Respaldo.Tipo == "invalidacion"));
         if (filtros.Cliente is { } cliente)
         {
             var texto = cliente.ToLowerInvariant();
@@ -91,11 +94,12 @@ public sealed partial class CuentasPorCobrarService
             Retencion = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
                 .SelectMany(r => r.Items).Sum(i => i.Importe),
             Notas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
+            Ajustes = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == d.Id && a.Estado == "aplicado").Sum(a => a.Importe),
         }).ToListAsync(ct);
 
         var documentos = filas.Select(d =>
         {
-            var importes = new ImportesCarteraDto(d.TotalPagar, d.Abonos, d.Retencion, d.Notas, d.ReteRenta ?? 0m);
+            var importes = new ImportesCarteraDto(d.TotalPagar, d.Abonos, d.Retencion, d.Notas, d.ReteRenta ?? 0m, d.Ajustes);
             var dias = d.Vencimiento is { } vencimiento &&
                 ReglasFinancieras.EstaVencido(importes.Saldo, d.Condicion, vencimiento, corte)
                 ? corte.DayNumber - vencimiento.DayNumber : 0;
@@ -110,7 +114,7 @@ public sealed partial class CuentasPorCobrarService
             .Select(g => new TotalCarteraDto(g.Key, g.Count(), g.Where(d => d.DiasVencido > 0).Sum(d => d.Importes.Saldo),
                 new ImportesCarteraDto(g.Sum(d => d.Importes.TotalDte), g.Sum(d => d.Importes.Abonos),
                     g.Sum(d => d.Importes.RetencionAplicada), g.Sum(d => d.Importes.NotasAplicadas),
-                    g.Sum(d => d.Importes.RetencionDte)))).ToArray();
+                    g.Sum(d => d.Importes.RetencionDte), g.Sum(d => d.Importes.AjustesAplicados)))).ToArray();
 
         var reporte = new ReporteCarteraDto(filtros, corte, documentos, totales);
         return reporte with { Version = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(reporte, Json))) };

@@ -71,7 +71,7 @@ export function ClientesPanel({ carteraEmpresa = false }: { carteraEmpresa?: boo
           abrir: () => setEditor(cliente),
           acciones: <>
               <Button variant="secondary" size="sm" icon={EditIcon} onClick={() => setEditor(cliente)}>Editar cliente</Button>
-              {admin ? <Button variant="ghost" size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
+              {admin ? <Button variant={cliente.activo ? 'danger' : 'secondary'} size="sm" disabled={ocupado} onClick={() => void estado(cliente)}>
                 {cliente.activo ? 'Desactivar' : 'Reactivar'}
               </Button> : null}
           </>,

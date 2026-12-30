@@ -8,7 +8,7 @@ namespace TributoSV.Application.Documents;
 
 public sealed record ImportesLibroVentas(decimal? Exentas, decimal? Gravadas, decimal? DebitoFiscal,
     decimal? ExentasTerceros, decimal? GravadasTerceros, decimal? DebitoTerceros, decimal? IvaRetenido, decimal? Total);
-public sealed record FilaLibroVentas(int Numero, DateOnly FechaEmision, string Correlativo, string NumeroControl,
+public sealed record FilaLibroVentas(int Numero, DateOnly FechaEmision, string? Correlativo, string? NumeroControl,
     string? Cliente, string? NrcCliente, ImportesLibroVentas Importes);
 public sealed record ResumenLibroVentas(decimal? Contribuyentes, decimal? Consumidores, decimal? TotalMes);
 public sealed record LibroVentasDto(string Contribuyente, string? Nrc, int Mes, int Anio, string Ambiente,
@@ -46,9 +46,9 @@ public sealed partial class CuentasPorCobrarService
             .OfType<DocumentoRelacionado>().Select(r => r.NumeroDocumento.ToUpperInvariant()).Distinct().ToArray();
         var originales = referencias.Length == 0 ? [] : await _db.DocumentosDeCartera(usuario).AsNoTracking()
             .Where(d => d.TipoDte == "03" && d.Estado == EstadoDocumento.Validado && d.Ambiente == ambiente &&
-                referencias.Contains(d.CodigoGeneracion.ToUpper()))
+                d.CodigoGeneracion != null && referencias.Contains(d.CodigoGeneracion.ToUpper()))
             .Include(d => d.Emisor).Include(d => d.Receptor).ToListAsync(ct);
-        var porCodigo = originales.ToLookup(d => d.CodigoGeneracion, StringComparer.OrdinalIgnoreCase);
+        var porCodigo = originales.Where(d => d.CodigoGeneracion is not null).ToLookup(d => d.CodigoGeneracion ?? string.Empty, StringComparer.OrdinalIgnoreCase);
         var idsNotas = notas.Select(d => d.Id).ToArray();
         var items = await _db.DocumentoItems.AsNoTracking().Where(i => idsNotas.Contains(i.DocumentoId))
             .Select(i => new { i.DocumentoId, i.NumeroDocumento }).ToListAsync(ct);
@@ -93,6 +93,12 @@ public sealed partial class CuentasPorCobrarService
                 continue;
             }
 
+            if (d.JsonOriginal is null)
+            {
+                avisos.Add($"Documento {d.Id} excluido por falta de contenido fiscal verificable.");
+                if (d.TipoDte == "01") consumidores.Add(null);
+                continue;
+            }
             using var original = JsonDocument.Parse(d.JsonOriginal);
             var raiz = original.RootElement;
             var terceros = raiz.ValueKind == JsonValueKind.Object && raiz.TryGetProperty("ventaTercero", out var vt) ? vt.ValueKind switch

@@ -6,6 +6,8 @@ import { Button } from '@/presentation/shadcn/ui/button'
 import { Card } from '@/presentation/shadcn/ui/card'
 import { iconos, puedeVerModulo, seccionesNavegacion, type Destino, type ItemNavegacion, type VistaModulo } from './navegacion'
 import { listarPresupuestos } from '../../infrastructure/http/presupuestos'
+import { listDocuments } from '../../infrastructure/http/dte'
+import { formatMoney } from '../../shared/format'
 import { PageHeader } from '../ui/Layout'
 import { EmptyState } from '../ui/States'
 import './MainMenu.css'
@@ -107,6 +109,9 @@ const iconoTono: Record<string, string> = {
   configuraciones: 'bg-menu-niebla text-menu-tinta',
 }
 
+/** Color del acceso rápido principal: el del módulo al que pertenece. */
+const colorRapido: Record<string, string> = { leer: '#047857', presupuestos: '#1d4ed8', registroCompras: '#a34a07' }
+
 /** Accesos rápidos: solo destinos reales y solo los que el perfil puede abrir. */
 function accesosRapidos(acceso: AccesoCuenta): { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino }[] {
   const lista: { id: string; titulo: string; Icono: ComponentType<SVGProps<SVGSVGElement>>; destino: Destino; ok: boolean }[] = [
@@ -127,10 +132,10 @@ function fechaLarga(ahora: Date) {
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
-type Metrica = { etiqueta: string; valor: string }
+type Metrica = { etiqueta: string; valor: string; alerta?: boolean }
 
 /** Presupuestos en revisión de la empresa. Usa el listado existente (conteos por estado); si falla, la tarjeta se muestra sin dato. */
-function usePresupuestosEnRevision(habilitado: boolean): Metrica | undefined {
+function usePresupuestosEnRevision(habilitado: boolean): Metrica[] | undefined {
   const [cantidad, setCantidad] = useState<number>()
   useEffect(() => {
     if (!habilitado) return
@@ -140,42 +145,64 @@ function usePresupuestosEnRevision(habilitado: boolean): Metrica | undefined {
       .catch(() => setCantidad(undefined))
     return () => control.abort()
   }, [habilitado])
-  return cantidad === undefined ? undefined : { etiqueta: 'Presupuestos en revisión', valor: String(cantidad) }
+  return cantidad === undefined ? undefined : [{ etiqueta: 'Presupuestos en revisión', valor: String(cantidad) }]
 }
 
-function TarjetaPanel({ item, onSelect, metrica }: {
-  item: ItemNavegacion; onSelect: (destino: Destino) => void; metrica?: Metrica
+/** Saldo vencido de cartera. Sale del resumen del listado de DTE: una fila por moneda y ambiente, sin mezclarlos. Si falla, la tarjeta se muestra sin dato. */
+function useSaldoVencido(habilitado: boolean): Metrica[] | undefined {
+  const [metricas, setMetricas] = useState<Metrica[]>()
+  useEffect(() => {
+    if (!habilitado) return
+    const control = new AbortController()
+    listDocuments({ page: 1, pageSize: 1, incluirResumen: true }, control.signal)
+      .then(r => setMetricas(r.resumen?.totales.map(total => ({
+        etiqueta: `Saldo vencido${total.ambiente === '00' ? ' (pruebas)' : ''}`,
+        valor: formatMoney(total.saldoVencido, total.moneda),
+        alerta: total.saldoVencido > 0,
+      }))))
+      .catch(() => setMetricas(undefined))
+    return () => control.abort()
+  }, [habilitado])
+  return metricas?.length ? metricas : undefined
+}
+
+function TarjetaPanel({ item, onSelect, metrica, repetidos = [] }: {
+  item: ItemNavegacion; onSelect: (destino: Destino) => void; metrica?: Metrica[]; repetidos?: Destino[]
 }) {
   const modulo = [empresas, ...modulos, presupuestos].find(m => m.id === item.modulo)
   const titulo = item.id === 'bodega' ? 'Inventario' : item.titulo
-  const hijos = item.id === 'facturacion'
+  const todosLosHijos = item.id === 'facturacion'
     ? [
       { id: 'por-facturar', titulo: 'Presupuestos por facturar', destino: item.destino },
-      { id: 'dte-registrados', titulo: 'Consultar DTE registrados', destino: { vista: 'cobros' as const, pestana: 'registrados' as const } },
     ]
     : item.hijos ?? []
+  // Un destino aparece una sola vez: no se repite el que ya está en Accesos rápidos ni la tarjeta de otro módulo.
+  const hijos = todosLosHijos.filter(hijo => hijo.destino.vista !== 'cuentasPorPagar'
+    && !repetidos.some(destino => JSON.stringify(destino) === JSON.stringify(hijo.destino)))
   const Icono = item.Icono
   return (
     <div data-modulo-menu={item.id} className="min-w-0">
       <Card className="menu-tarjeta group h-full gap-0 bg-white border-menu-filete py-0 shadow-xs">
+        <h3 className="m-0 text-base font-normal">
         <Button unstyled type="button" onClick={() => onSelect(item.destino)}
-          aria-label={`Abrir ${titulo}`}
-          className="flex w-full items-start gap-3 rounded-t-[1.75rem] p-5 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-menu-azul">
+          aria-label={`Abrir ${titulo}`} aria-describedby={modulo?.descripcion ? `menu-desc-${item.id}` : undefined}
+          className="flex w-full items-start gap-3 rounded-t-[1.75rem] p-5 text-left focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-menu-azul">
           <span aria-hidden="true" className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${iconoTono[item.id] ?? iconoTono.configuraciones}`}>
             <Icono className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-base font-semibold leading-tight text-menu-tinta">{titulo}</span>
-            {modulo?.descripcion ? <span className="mt-1 block text-sm leading-snug text-menu-gris">{modulo.descripcion}</span> : null}
+            {modulo?.descripcion ? <span id={`menu-desc-${item.id}`} className="mt-1 block text-sm leading-snug text-menu-gris">{modulo.descripcion}</span> : null}
           </span>
           <ChevronRight aria-hidden="true" className="menu-flecha mt-1 h-4 w-4 shrink-0 text-(--acento,var(--color-menu-azul))" />
         </Button>
-        {metrica ? (
-          <p className="menu-metrica mx-4 mb-3 flex items-baseline justify-between gap-2 rounded-xl px-3 py-2">
-            <span className="text-xs text-menu-gris">{metrica.etiqueta}</span>
-            <strong className="text-lg font-bold tabular-nums text-(--acento)">{metrica.valor}</strong>
+        </h3>
+        {metrica?.map(dato => (
+          <p key={dato.etiqueta} className="menu-metrica mx-4 mb-3 flex items-baseline justify-between gap-2 rounded-xl px-3 py-2">
+            <span className="text-xs text-menu-gris">{dato.etiqueta}</span>
+            <strong className={`text-lg font-bold tabular-nums ${dato.alerta ? 'text-[#9a3412]' : 'text-(--acento)'}`}>{dato.valor}</strong>
           </p>
-        ) : null}
+        ))}
         {hijos.length > 0 ? (
           <ul aria-label={`Accesos de ${titulo}`} className="flex flex-wrap gap-2 border-t border-menu-filete px-4 py-3">
             {hijos.map(hijo => (
@@ -202,6 +229,7 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
   const administracion = secciones.find(seccion => seccion.id === 'administracion')?.items ?? []
   const rapidos = acceso.soloRevisionPresupuestos ? [] : accesosRapidos(acceso)
   const ahora = new Date()
+  const saldoVencido = useSaldoVencido(!acceso.soloRevisionPresupuestos && puedeVerModulo('cobros', acceso))
   const presupuestosEnRevision = usePresupuestosEnRevision(!acceso.soloRevisionPresupuestos && puedeVerModulo('presupuestos', acceso))
 
   return (
@@ -222,7 +250,8 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
               <h2 id="menu-rapidos" className="menu-seccion">Accesos rápidos</h2>
               <ul className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
                 {rapidos.map((item, indice) => (
-                  <li key={item.id} className={indice === 0 ? 'col-span-3 sm:col-auto' : undefined}>
+                  <li key={item.id} className={indice === 0 ? 'col-span-3 sm:col-auto' : undefined}
+                    style={indice === 0 ? { '--acento-rapido': colorRapido[item.id] } as React.CSSProperties : undefined}>
                     <Button type="button" variant={indice === 0 ? 'default' : 'outline'} onClick={() => onSelect(item.destino)}
                       className={indice === 0 ? 'menu-rapido-principal h-12 w-full gap-2 rounded-full px-5 font-semibold sm:h-10 sm:w-auto' : 'menu-rapido h-auto min-h-14 w-full flex-col gap-1 whitespace-normal rounded-2xl border-menu-filete px-2 py-2 text-center text-xs leading-tight text-menu-tinta sm:h-10 sm:min-h-0 sm:w-auto sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm'}>
                       <item.Icono aria-hidden="true" className="h-4 w-4" />{item.titulo}
@@ -235,9 +264,10 @@ export function MainMenu({ acceso, onSelect, enfocarModulo }: {
           {operacion.length > 0 && (
             <section aria-labelledby="menu-trabajo" className="space-y-3">
               <h2 id="menu-trabajo" className="menu-seccion">Operación</h2>
-              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              <div className="grid items-start gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
                 {operacion.map(item => (
-                  <TarjetaPanel key={item.id} item={item} onSelect={onSelect} metrica={item.id === 'ventas' ? presupuestosEnRevision : undefined} />
+                  <TarjetaPanel key={item.id} item={item} onSelect={onSelect} repetidos={rapidos.map(rapido => rapido.destino)}
+                    metrica={item.id === 'ventas' ? presupuestosEnRevision : item.id === 'cobros' ? saldoVencido : undefined} />
                 ))}
               </div>
             </section>

@@ -33,11 +33,11 @@
 }
 
 .menu-a .menu-rapido-principal {
-  background: var(--color-menu-azul);
+  background: var(--acento-rapido, var(--color-menu-azul));
   color: #fff;
-  box-shadow: 0 14px 24px -14px rgb(91 62 228 / 0.8);
+  box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--acento-rapido, var(--color-menu-azul)) 80%, transparent);
 }
-.menu-a .menu-rapido-principal:hover { background: var(--color-menu-azul-hondo); }
+.menu-a .menu-rapido-principal:hover { background: color-mix(in srgb, var(--acento-rapido, var(--color-menu-azul)) 82%, #000); }
 .menu-a .menu-rapido { background: #fff; box-shadow: 0 10px 22px -18px rgb(42 29 107 / 0.5); }
 .menu-a .menu-rapido svg { color: var(--color-menu-azul); }
 .menu-a .menu-rapido:hover,
@@ -63,8 +63,8 @@
   z-index: -1;
   top: -3.5rem;
   right: -3.5rem;
-  width: 9rem;
-  height: 9rem;
+  width: 7rem;
+  height: 7rem;
   border-radius: 999px;
   background: var(--acento-fondo, #ece8fd);
 }
@@ -86,11 +86,17 @@
 [data-modulo-menu='ventas']  { --acento: #1d4ed8; --acento-fondo: #eaf0ff; }
 [data-modulo-menu='facturacion'] { --acento: #007078; --acento-fondo: #e2f4f4; }
 [data-modulo-menu='cobros']  { --acento: #047857; --acento-fondo: #e3f5ec; }
-[data-modulo-menu='compras'] { --acento: #b45309; --acento-fondo: #fdf0dc; }
+[data-modulo-menu='compras'] { --acento: #a34a07; --acento-fondo: #fdf0dc; }
 [data-modulo-menu='bodega']  { --acento: #6d28d9; --acento-fondo: #f0e9fe; }
 
+/* Accesos internos de un módulo: navegación en el tono del módulo, no botones secundarios genéricos. */
+.menu-a [data-modulo-menu] .menu-enlace {
+  background: var(--acento-fondo, var(--color-menu-niebla));
+  border-color: transparent;
+  color: var(--color-menu-tinta);
+}
 .menu-a [data-modulo-menu] .menu-enlace:hover {
-  background: var(--acento-fondo, #ece8fd);
+  background: #fff;
   border-color: var(--acento, var(--color-menu-azul));
   color: var(--acento, var(--color-menu-tinta));
 }

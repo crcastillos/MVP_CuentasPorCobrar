@@ -70,7 +70,7 @@ public sealed class ClientesService(IAppDbContext db)
     public async Task<ClienteVentaDto> VentaAsync(long id, string usuario, CancellationToken ct)
     {
         var documento = await ObtenerVentaAsync(id, usuario, ct);
-        return await RevisarAsync(DatosDesdeJson(documento.JsonOriginal), documento.TipoDte, ct);
+        return await RevisarAsync(DatosDesdeJson(documento.JsonOriginal ?? documento.VentaPresupuesto?.ContenidoPendiente), documento.TipoDte, ct);
     }
 
     public async Task<IReadOnlyList<long>> VentasSinClienteAsync(long[] ids, string usuario, CancellationToken ct)
@@ -78,7 +78,7 @@ public sealed class ClientesService(IAppDbContext db)
         if (ids.Length > 51) throw Error("ids", "Consulta hasta 51 documentos por solicitud.");
         var ventas = await db.DocumentosDeCartera(usuario).AsNoTracking()
             .Where(d => ids.Contains(d.Id) && (d.TipoDte == "01" || d.TipoDte == "03"))
-            .Select(d => new { d.Id, d.TipoDte, d.JsonOriginal }).ToListAsync(ct);
+            .Select(d => new { d.Id, d.TipoDte, JsonOriginal = d.JsonOriginal ?? (d.VentaPresupuesto != null ? d.VentaPresupuesto.ContenidoPendiente : null) }).ToListAsync(ct);
         var identidades = ventas.Select(v => new { v.Id, v.TipoDte, Clave = IdentidadVenta(DatosDesdeJson(v.JsonOriginal), v.TipoDte) }).ToList();
         var numeros = identidades.Select(x => x.Clave.Numero).Where(n => n != "").Distinct().ToArray();
         var registrados = await db.ClientesDeCartera().AsNoTracking().Where(c => numeros.Contains(c.IdentificacionNormalizada))
@@ -90,8 +90,9 @@ public sealed class ClientesService(IAppDbContext db)
             .Select(v => v.Id).ToList();
     }
 
-    private static DatosCliente DatosDesdeJson(string contenido)
+    private static DatosCliente DatosDesdeJson(string? contenido)
     {
+        if (contenido is null) throw new ConflictException("No hay contenido fiscal disponible para revisar el cliente.");
         using var json = JsonDocument.Parse(contenido);
         var r = Campo(json.RootElement, "receptor");
         var dir = Campo(r, "direccion");
@@ -185,7 +186,7 @@ public sealed class ClientesService(IAppDbContext db)
     }
 
     private async Task<Documento> ObtenerVentaAsync(long id, string usuario, CancellationToken ct)
-        => await db.DocumentosDeCartera(usuario).AsNoTracking().SingleOrDefaultAsync(d => d.Id == id &&
+        => await db.DocumentosDeCartera(usuario).AsNoTracking().Include(d => d.VentaPresupuesto).SingleOrDefaultAsync(d => d.Id == id &&
             (d.TipoDte == "01" || d.TipoDte == "03"), ct) ?? throw new NotFoundException("No se encontró la venta.");
 
     private async Task<Cliente> ObtenerAsync(long id, CancellationToken ct)

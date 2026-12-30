@@ -15,8 +15,11 @@ import { Input } from '@/presentation/shadcn/ui/input'
 import { Textarea } from '@/presentation/shadcn/ui/textarea'
 import { RespaldoFiscalDialog, RespaldoFiscalResumen } from './RespaldoFiscalDialog'
 import type { Respaldo } from '../../infrastructure/http/respaldoFiscal'
+import { listarReintegrosPendientes } from '../../infrastructure/http/reintegros'
+import { EntregaContextual } from './EntregaContextual'
+import { ayudaDisposicion, etiquetaDisposicion } from './disposicionTexto'
 
-const etiquetas = { apta: 'Disponible', pendiente_disposicion: 'Pendiente de disposición', mixta: 'Mixta' } as const
+const etiquetas = { apta: 'Disponible', pendiente_disposicion: etiquetaDisposicion, mixta: 'Mixta' } as const
 const fecha = (s: string) => s.slice(0, 10).split('-').reverse().join('/')
 const unidades = (s: string) => /^\d+(?:\.\d{1,4})?$/.test(s) ? BigInt(s.split('.')[0]) * 10000n + BigInt((s.split('.')[1] ?? '').padEnd(4, '0')) : null
 function Estado({ valor }: { valor: keyof typeof etiquetas }) {
@@ -26,7 +29,7 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
   const [buscar, setBuscar] = useState(''), [estado, setEstado] = useState(''), [desde, setDesde] = useState(''), [hasta, setHasta] = useState('')
   const [pagina, setPagina] = useState(1), [tamano, setTamano] = useState(20)
   const [condicion, setCondicion] = useState(''), [bodegaId, setBodega] = useState(''), [estanteId, setEstante] = useState('')
-  const [vista, setVista] = useState<'lista' | 'ventas' | 'pendientes' | 'detalle' | 'captura'>(ventaInicial ? 'captura' : 'lista')
+  const [vista, setVista] = useState<'lista' | 'ventas' | 'pendientes' | 'reintegros' | 'detalle' | 'captura'>(ventaInicial ? 'captura' : 'lista')
   const [id, setId] = useState(ventaInicial ?? 0), [mensaje, setMensaje] = useState('')
   const [vincular, setVincular] = useState(false)
   const [correccion, setCorreccion] = useState<Respaldo>()
@@ -36,9 +39,24 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
   const ventas = useLecturaFinanciera(vista === 'ventas' ? leerVentas : null)
   const leerPendientes = useCallback((s: AbortSignal) => pendientesDevolucion(pagina, tamano, buscar, { condicion, bodegaId, estanteId, fechaDesde: desde, fechaHasta: hasta }, s), [pagina, tamano, buscar, condicion, bodegaId, estanteId, desde, hasta])
   const pendientes = useLecturaFinanciera(vista === 'pendientes' ? leerPendientes : null)
+  const leerReintegros = useCallback((s: AbortSignal) => listarReintegrosPendientes(pagina, tamano, s), [pagina, tamano])
+  const reintegros = useLecturaFinanciera(vista === 'reintegros' ? leerReintegros : null)
   const leerDetalle = useCallback((s: AbortSignal) => detalleDevolucion(id, s), [id])
   const detalle = useLecturaFinanciera(vista === 'detalle' ? leerDetalle : null)
   function cambiar(v: typeof vista) { setVista(v); setPagina(1); setBuscar(''); setEstado(''); setDesde(''); setHasta(''); setCondicion(''); setBodega(''); setEstante('') }
+  if (vista === 'reintegros') return <section className="space-y-4">
+    <PageHeader title="Reintegros pendientes de baja o recuperación" description={ayudaDisposicion}
+      actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => cambiar('pendientes')}>Volver a pendientes</Button><Button variant="secondary" onClick={reintegros.recargar}>Actualizar</Button></div>} />
+    {reintegros.error ? <ErrorState message="No pudimos consultar los reintegros." onRetry={reintegros.recargar} /> : !reintegros.data ? <LoadingState label="Consultando reintegros…" /> : <>
+      <ListadoRegistros etiqueta="Reintegros por invalidación" total={reintegros.data.total} encabezados={['Reintegro', 'Producto', 'Cantidad y ubicación', 'Estado']}
+        vacio={<EmptyState title="No hay reintegros pendientes de baja o recuperación." />}
+        filas={reintegros.data.items.map(r => ({ id: r.lineaId, codigo: `Reintegro ${r.reintegroId}`, titulo: r.nombre,
+          datos: <><p>{r.cantidad} · Unidad {r.unidad}</p><p>{r.bodega} · {r.estante}</p>{r.lote && <p>Lote {r.lote}</p>}{r.serie && <p>Serie {r.serie}</p>}{r.caducidad && <p>Caducidad {fecha(r.caducidad)}</p>}</>,
+          estado: <><Badge tone="warn">{etiquetaDisposicion}</Badge><p className="text-sm text-slate">{r.condicion === 'danada' ? 'Dañada' : 'Vencida'} · Reintegro por invalidación</p></>,
+          acciones: r.ventaId != null ? <EntregaContextual ventaId={r.ventaId} /> : undefined }))} />
+      <Pagination page={reintegros.data.pagina} pageSize={reintegros.data.tamano} total={reintegros.data.total} onPageChange={setPagina} onPageSizeChange={n => { setTamano(n); setPagina(1) }} />
+    </>}
+  </section>
   if (vista === 'captura') return <Captura id={id} volver={() => cambiar('lista')} guardado={n => { setId(n); setMensaje('Devolución registrada.'); cambiar('detalle') }} />
   if (vista === 'detalle') return <section className="space-y-4"><Button variant="secondary" onClick={() => cambiar('lista')}>Volver a devoluciones</Button>
     {mensaje && <p role="status" className="text-success">{mensaje}</p>}
@@ -71,10 +89,13 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
   const error = vista === 'lista' ? lista.error : vista === 'ventas' ? ventas.error : pendientes.error
   const recargar = vista === 'lista' ? lista.recargar : vista === 'ventas' ? ventas.recargar : pendientes.recargar
   return <section className="space-y-4">
-    <PageHeader title={vista === 'ventas' ? 'Seleccionar venta' : vista === 'pendientes' ? 'Pendientes de disposición' : 'Devoluciones de clientes'}
+    <PageHeader title={vista === 'ventas' ? 'Seleccionar venta' : vista === 'pendientes' ? 'Pendientes de baja o recuperación' : 'Devoluciones de clientes'}
+      description={vista === 'pendientes' ? ayudaDisposicion : undefined}
       actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={recargar}>Actualizar</Button>{vista === 'lista' ? <>
-        <Button variant="secondary" onClick={() => cambiar('pendientes')}>Pendientes de disposición</Button>
-        <Button onClick={() => cambiar('ventas')}>Registrar devolución</Button></> : <Button variant="secondary" onClick={() => cambiar('lista')}>Volver a devoluciones</Button>}</div>} />
+        <Button variant="secondary" onClick={() => cambiar('pendientes')}>Pendientes de baja o recuperación</Button>
+        <Button onClick={() => cambiar('ventas')}>Registrar devolución</Button></> : <>
+          {vista === 'pendientes' && <Button variant="secondary" onClick={() => cambiar('reintegros')}>Ver reintegros pendientes</Button>}
+          <Button variant="secondary" onClick={() => cambiar('lista')}>Volver a devoluciones</Button></>}</div>} />
     <BarraListado etiqueta="Buscar" buscar={buscar} alBuscar={v => { setBuscar(v); setPagina(1) }} placeholder={vista === 'pendientes' ? 'Producto, bodega, estante, serie o lote' : 'Venta, DTE o cliente'}
       activo={Boolean(estado || desde || hasta || condicion || bodegaId || estanteId)} limpiar={() => { setBuscar(''); setEstado(''); setDesde(''); setHasta(''); setCondicion(''); setBodega(''); setEstante(''); setPagina(1) }}
       filtros={vista !== 'ventas' && <div className="grid gap-3 sm:grid-cols-3">
@@ -90,8 +111,8 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
         vacio={<EmptyState title="No hay devoluciones para mostrar." />} filas={(lista.data?.items ?? []).map(d => ({ id: d.id, codigo: d.id, titulo: d.cliente, datos: `${d.referencia} · ${fecha(d.fecha)}`, estado: <Estado valor={d.estado} />, acciones: <Button variant="secondary" onClick={() => { setId(d.id); setMensaje(''); setVista('detalle') }}>Ver devolución</Button> }))} />}
       {vista === 'ventas' && <ListadoRegistros etiqueta="Ventas elegibles" total={ventas.data?.total} encabezados={['Venta', 'Cliente', 'Fecha', 'Disponible']}
         filas={(ventas.data?.items ?? []).map(v => ({ id: v.ventaId, codigo: v.referencia, titulo: v.cliente, datos: fecha(v.fechaVenta), acciones: <Button onClick={() => { setId(v.ventaId); setVista('captura') }}>Seleccionar venta</Button> }))} />}
-      {vista === 'pendientes' && <ListadoRegistros etiqueta="Pendientes de disposición" total={pendientes.data?.total}
-        filas={(pendientes.data?.items ?? []).map(p => ({ id: p.lineaId, codigo: `Devolución ${p.devolucionId}`, titulo: p.nombre, datos: `${p.cantidad} ${p.unidad} · ${p.bodega} · ${p.estante}`, estado: <Badge tone="warn">Pendiente de disposición</Badge>, acciones: <Button variant="secondary" onClick={() => { setId(p.devolucionId); setVista('detalle') }}>Ver devolución</Button> }))} />}
+      {vista === 'pendientes' && <ListadoRegistros etiqueta="Pendientes de baja o recuperación" total={pendientes.data?.total}
+        filas={(pendientes.data?.items ?? []).map(p => ({ id: p.lineaId, codigo: `Devolución ${p.devolucionId}`, titulo: p.nombre, datos: `${p.cantidad} ${p.unidad} · ${p.bodega} · ${p.estante}`, estado: <Badge tone="warn">{etiquetaDisposicion}</Badge>, acciones: <Button variant="secondary" onClick={() => { setId(p.devolucionId); setVista('detalle') }}>Ver devolución</Button> }))} />}
       <Pagination page={resultado.pagina} pageSize={resultado.tamano} total={resultado.total} onPageChange={setPagina} onPageSizeChange={n => { setTamano(n); setPagina(1) }} />
     </>}
   </section>
@@ -147,7 +168,7 @@ function Formulario({ venta, volver, guardado, actualizar }: { venta: VentaDetal
       <h2 className="text-lg font-semibold">Revisar devolución</h2><p>Confirma las cantidades y su destino.</p>
       {seleccion.map(o => { const f = filas[llave(o)], e = venta.estantes.find(x => String(x.id) === f.estante); return <div key={llave(o)} className="rounded-xl border border-line p-3">
         <strong>{o.nombre} · {f.cantidad} {o.unidad}</strong><p>{e?.bodega} · {e?.codigo} {e?.nombre}</p>
-        <p>{f.condicion === 'apta' ? 'Disponible' : 'Pendiente de disposición'} · {f.motivo}</p></div> })}
+        <p>{f.condicion === 'apta' ? 'Disponible' : etiquetaDisposicion} · {f.motivo}</p></div> })}
       <p>Referencia de propiedad: {propiedad}</p>
       <div className="flex gap-2"><Button variant="secondary" disabled={ocupado || incierto} onClick={() => setRevision(false)}>Volver a editar</Button>
         <Button disabled={ocupado || conflicto} onClick={() => void guardar()}>{incierto ? 'Reintentar devolución' : 'Confirmar devolución'}</Button></div>
@@ -160,7 +181,7 @@ function Formulario({ venta, volver, guardado, actualizar }: { venta: VentaDetal
         <p className="text-sm">Despacho {o.despachoId} · Entregado {o.entregada} · Devuelto {o.devuelta} · Disponible {o.disponible}</p>
         <p className="text-sm text-slate">{o.serie && `Serie ${o.serie} · `}{o.lote && `Lote ${o.lote} · `}{o.caducidad && `Vence ${fecha(o.caducidad)} · `}Costo unitario {o.costoUnitario} · Ingreso {fecha(o.fechaIngresoOriginal)}</p>
         <Field label="Cantidad a devolver" htmlFor={`cantidad-${k}`}><Input id={`cantidad-${k}`} inputMode="decimal" value={f?.cantidad ?? ''} onChange={e => cambiar(k, { cantidad: e.target.value })} /></Field>
-        {f?.cantidad && <><Field label="Condición" htmlFor={`condicion-${k}`}><select id={`condicion-${k}`} className="rounded-lg border border-line p-2" value={f.condicion} onChange={e => cambiar(k, { condicion: e.target.value as typeof f.condicion })}>
+        {f?.cantidad && <><Field label="Condición" htmlFor={`condicion-${k}`} hint={f.condicion !== 'apta' ? ayudaDisposicion : undefined} hintId={`ayuda-condicion-${k}`}><select id={`condicion-${k}`} aria-describedby={f.condicion !== 'apta' ? `ayuda-condicion-${k}` : undefined} className="rounded-lg border border-line p-2" value={f.condicion} onChange={e => cambiar(k, { condicion: e.target.value as typeof f.condicion })}>
           <option value="apta">Apta</option><option value="danada">Dañada</option><option value="vencida">Vencida</option></select></Field>
           <Field label="Estante destino" htmlFor={`estante-${k}`}><Combobox id={`estante-${k}`} etiqueta="Estante destino" placeholder="Buscar estante" valor={venta.estantes.filter(e => String(e.id) === f.estante).map(e => ({ id: String(e.id), text: `${e.bodega} · (${e.codigo}) ${e.nombre}` }))[0] ?? null}
             buscar={async texto => ({ results: venta.estantes.map(e => ({ id: String(e.id), text: `${e.bodega} · (${e.codigo}) ${e.nombre}` })).filter(e => e.text.toLowerCase().includes(texto.toLowerCase())) })} alCambiar={e => cambiar(k, { estante: e?.id ?? '' })} /></Field>

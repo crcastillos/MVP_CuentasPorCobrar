@@ -96,6 +96,8 @@ public sealed partial class InventarioController
                 x.CodigoGeneracion == leido.CodigoGeneracion, ct);
         if (corregirId.HasValue && (existente is null || existente.Id != corregirId ||
             !existente.Coberturas.Any(c => c.Activa && c.DevolucionId == id))) return NotFound();
+        if (corregirId.HasValue && await db.Set<AjusteRetorno>().AnyAsync(a => a.EmpresaId == empresa && a.RespaldoId == corregirId.Value, ct))
+            throw new ConflictException("El respaldo tiene un ajuste financiero y su cobertura no puede modificarse.", "AJUSTE_RESPALDO_BLOQUEADO");
         if (existente is not null && (existente.Tipo != leido.Tipo || existente.Version != leido.Version ||
             existente.SelloRecibido != sello || existente.DocumentoId != solicitud.DocumentoId ||
             !JsonElement.DeepEquals(JsonDocument.Parse(existente.Contenido).RootElement, leido.Documento)))
@@ -112,6 +114,14 @@ public sealed partial class InventarioController
             .Include(x => x.Lineas).ThenInclude(x => x.Entrega).ThenInclude(x => x.Descargo).ThenInclude(x => x.PresupuestoLinea)
             .Where(x => x.EmpresaId == empresa && devolucionesIds.Contains(x.Id)).ToArrayAsync(ct);
         if (devoluciones.Length != devolucionesIds.Length) return NotFound();
+        if (leido.Tipo == "invalidacion")
+        {
+            foreach (var documentoId in devoluciones.Select(d => d.Venta.DocumentoId).Distinct().Order())
+            {
+                var bloqueado = await db.Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM documentos WHERE id = {documentoId} AND empresa_id = {empresa} FOR UPDATE").ToListAsync(ct);
+                if (bloqueado.Count != 1) return NotFound();
+            }
+        }
         var referencias = ReferenciasRespaldo(leido);
         var anteriores = corregirId.HasValue ? existente!.Coberturas.Where(x => x.Activa && x.DevolucionId == id).ToArray() : [];
         var anterioresIds = anteriores.Select(x => x.Id).ToArray();

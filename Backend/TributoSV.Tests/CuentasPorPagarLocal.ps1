@@ -135,6 +135,11 @@ FROM documentos d CROSS JOIN formas_pago f WHERE d.total_letras='EMITIDO-LEGADO'
       $historico = & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM cobros_documentos c JOIN documentos d ON d.id=c.documento_id WHERE c.id=$idAbonoHistorico AND d.total_letras='EMITIDO-LEGADO' AND c.referencia='HISTORICO-ANTES-0702' AND c.importe=1.25 AND c.fecha_utc='2026-12-24 12:34:56+00' AND c.anticipo_id IS NULL"
       if ($LASTEXITCODE -or $historico -ne '1') { throw 'La migración alteró el abono histórico sintético.' }
     }
+    dotnet ef database update 20261229034346_RegistrarInvalidacionDocumento @ef
+    if ($LASTEXITCODE) { throw 'Falló la migración de invalidación de DTE.' }
+    dotnet ef database update 20261229041132_RegistrarReintegroInvalidacion @ef
+    dotnet ef database update 20261229050445_RegistrarAjusteRetorno @ef
+    if ($LASTEXITCODE) { throw 'Falló la migración de reintegro de invalidación.' }
   } else {
     dotnet ef database update 20261224073119_RegistrarObligacionesCompras @ef
     if ($LASTEXITCODE) { throw 'Falló la migración de la base descartable.' }

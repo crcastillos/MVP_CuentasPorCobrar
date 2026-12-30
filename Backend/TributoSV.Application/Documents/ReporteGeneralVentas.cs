@@ -36,12 +36,12 @@ public sealed record GrupoReporteGeneral(long EmisorId, string Emisor, string? N
     int Ventas, int Notas, decimal? IngresosAntesDeNotas, decimal? Devoluciones, decimal? IvaVentas,
     decimal? IvaNotas, decimal RentaRetenidaDte, decimal RentaRetenidaItems, decimal TotalPagarDte,
     decimal CobradoAlCorte, decimal NotasAplicadasAlSaldo, decimal SaldoAlCorte, DesgloseSaldoReporte DesgloseSaldo,
-    IReadOnlyList<ClienteReporteGeneral> Clientes, int DteSinBase, int DteSinIva)
+    IReadOnlyList<ClienteReporteGeneral> Clientes, int DteSinBase, int DteSinIva, decimal AjustesAplicados = 0m)
 {
     public decimal? IngresosNetos => IngresosAntesDeNotas - Devoluciones;
     public decimal? IvaNeto => IvaVentas - IvaNotas;
     public decimal? IvaPorPagar => IvaNeto;
-    public decimal SaldoAntesDeRetenciones => TotalPagarDte - CobradoAlCorte - NotasAplicadasAlSaldo;
+    public decimal SaldoAntesDeRetenciones => TotalPagarDte - CobradoAlCorte - NotasAplicadasAlSaldo - AjustesAplicados;
 }
 
 public sealed record ReporteGeneralVentasDto(FiltrosResumenVentas Filtros, DateOnly FechaCorte,
@@ -78,7 +78,7 @@ public sealed partial class CuentasPorCobrarService
         if (filtros.NumeroControl is { } control)
         {
             var texto = control.ToLowerInvariant();
-            consulta = consulta.Where(d => d.NumeroControl.ToLower().Contains(texto));
+            consulta = consulta.Where(d => d.NumeroControl != null && d.NumeroControl.ToLower().Contains(texto));
         }
         return consulta;
     }
@@ -137,6 +137,7 @@ public sealed partial class CuentasPorCobrarService
             Retenciones = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
                 .SelectMany(r => r.Items).Sum(i => i.Importe),
             NotasAplicadas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
+            Ajustes = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == d.Id && a.Estado == "aplicado").Sum(a => a.Importe),
         }).ToListAsync(ct);
 
         var grupos = documentos.GroupBy(d => (d.EmisorId, d.Emisor, d.Nit, d.Moneda)).Select(grupo =>
@@ -152,7 +153,7 @@ public sealed partial class CuentasPorCobrarService
                 return (Dte: d, Iva: iva, Base: baseSinIva);
             }).ToList();
             var ventas = montos.Where(m => m.Dte.TipoDte != "05").Select(m => (m.Dte, m.Iva, m.Base,
-                Saldo: ReglasFinancieras.Saldo(m.Dte.TotalPagar, m.Dte.Cobros, m.Dte.Retenciones, m.Dte.NotasAplicadas))).ToList();
+                Saldo: ReglasFinancieras.Saldo(m.Dte.TotalPagar, m.Dte.Cobros, m.Dte.Retenciones, m.Dte.NotasAplicadas, m.Dte.Ajustes))).ToList();
             var notas = montos.Where(m => m.Dte.TipoDte == "05").ToList();
 
             var clientes = montos.Where(m => !string.IsNullOrWhiteSpace(m.Dte.Cliente))
@@ -172,7 +173,7 @@ public sealed partial class CuentasPorCobrarService
                 ventas.Sum(v => v.Dte.NotasAplicadas),
                 ventas.Sum(v => v.Saldo),
                 DesglosarSaldo(ventas.Select(v => (v.Dte.TotalPagar, v.Saldo, v.Base, v.Iva))),
-                clientes, montos.Count(m => m.Base is null), montos.Count(m => m.Iva is null));
+                clientes, montos.Count(m => m.Base is null), montos.Count(m => m.Iva is null), ventas.Sum(v => v.Dte.Ajustes));
         }).OrderBy(g => g.Emisor, StringComparer.Ordinal).ThenBy(g => g.EmisorId).ThenBy(g => g.Moneda, StringComparer.Ordinal).ToArray();
 
         var fechaCorte = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));

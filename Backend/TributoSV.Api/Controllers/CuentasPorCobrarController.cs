@@ -29,6 +29,14 @@ public sealed class CuentasPorCobrarController(CuentasPorCobrarService service, 
     public Task<ResultadoFinancieroDto> AplicarAnticipo(long id, AplicarAnticipoRequest request, CancellationToken ct)
         => service.AplicarAnticipoAsync(id, UsuarioId, request, ct);
 
+    [HttpPost("ajustes-retorno")]
+    public Task<ResultadoFinancieroDto> AjustarRetorno(long id, AjustarRetornoRequest request, CancellationToken ct)
+        => service.AjustarRetornoAsync(id, UsuarioId, request, ct);
+
+    [HttpGet("ajustes-retorno")]
+    public Task<IReadOnlyList<AjusteRetornoDto>> AjustesRetorno(long id, CancellationToken ct)
+        => service.AjustesRetornoAsync(id, UsuarioId, ct);
+
     [HttpPost("cobros/anticipo/retiro")]
     public Task<ResultadoFinancieroDto> RetirarAnticipo(long id, RetirarAnticipoRequest request, CancellationToken ct)
         => service.RetirarAnticipoAsync(id, UsuarioId, request, false, ct);

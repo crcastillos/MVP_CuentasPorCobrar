@@ -75,7 +75,7 @@ export function PresupuestosPanel({ soloRevision = false }: { soloRevision?: boo
         <Input id={idBuscar} type="search" value={buscar} placeholder="Cliente o referencia (ej. P-11351)"
           onChange={e => { setBuscar(e.target.value); setPagina(1) }} className={`${controlClassName} pl-10`} />
       </div>
-      {filtrado && <Button variant="ghost" size="md" onClick={limpiar}>
+      {filtrado && <Button variant="secondary" size="md" onClick={limpiar}>
         <CloseIcon className="h-[18px] w-[18px]" />
         Limpiar filtros
       </Button>}

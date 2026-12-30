@@ -26,6 +26,8 @@ public sealed partial class InventarioController
                 && x.CompraLinea!.CompraId == x.Ingreso.CompraId && x.CompraLinea.Destino == LineaCompra.Inventario)
                 || (x.EsDevolucionCliente && x.DevolucionCliente != null &&
                     x.DevolucionCliente.Devolucion.EmpresaId == empresa)
+                || (x.EsReintegroInvalidacion && x.ReintegroInvalidacion != null &&
+                    x.ReintegroInvalidacion.Reintegro.EmpresaId == empresa)
                 || db.Set<AsignacionConciliacion>().Any(a => a.Activa && a.IngresoLineaId == x.Id
                     && a.Conciliacion.EmpresaId == empresa && a.Conciliacion.IngresoId == x.IngresoId
                     && db.Set<LineaCompra>().Any(l => l.Id == a.CompraLineaId &&

@@ -297,14 +297,14 @@ export function EditorPresupuesto({ datos, volver, guardado }: {
               }} />)}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-            <Button id="agregar-producto" variant="secondary" size="md" className="border-primary text-primary"
+            <Button id="agregar-producto" variant="secondary" size="md"
               aria-describedby={idError('agregar-producto', errores['agregar-producto'])}
               onClick={() => { setLineas(ls => [...ls, nuevaLinea()]); limpiarError('agregar-producto') }}
               disabled={lineas.length >= 200}>
               <PlusIcon className="h-[18px] w-[18px]" />
               Agregar producto o servicio
             </Button>
-            <Button variant="ghost" size="md"
+            <Button variant="secondary" size="md"
               onClick={() => setLineas(ls => [...ls, nuevaLinea(true)])} disabled={lineas.length >= 200}>
               <PlusIcon className="h-[18px] w-[18px]" />
               Nota sin precio

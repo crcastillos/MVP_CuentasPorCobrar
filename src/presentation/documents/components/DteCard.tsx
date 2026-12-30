@@ -34,6 +34,8 @@ interface DteCardProps {
   item: DteCardData
   registered?: boolean
   enTabla?: boolean
+  /** Listado en columna lateral junto al detalle: solo la tarjeta seleccionada se muestra expandida. */
+  compacta?: boolean
   selected: boolean
   saving?: boolean
   deleting: boolean
@@ -44,7 +46,7 @@ interface DteCardProps {
   onSaldo?: (trigger: HTMLButtonElement) => void
 }
 
-export function DteCard({ item, registered = false, enTabla = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
+export function DteCard({ item, registered = false, enTabla = false, compacta = false, selected, saving = false, deleting, onSave, onGuardarCliente, onSelect, onDelete, onSaldo }: DteCardProps) {
   const [copied, setCopied] = useState(false)
   const moneda = item.moneda ?? 'USD'
   const importe = (valor: number | null | undefined) => formatMoney(valor, moneda)
@@ -124,8 +126,9 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
         </BotonBase>
       : <span className={claseSaldo}>{importe(item.saldo)}</span>
     const total = item.importe != null ? importe(item.importe) : '—'
-    const retencion = item.retencion != null ? `Retención ${importe(item.retencion)}` : null
-    const detalle = <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={onSelect} aria-pressed={selected}
+    const retencion = item.retencion != null ? `Retención aplicada ${importe(item.retencion)}` : null
+    const detalle = <Button size="sm" variant="info" className="dte-card-link shrink-0 whitespace-nowrap" onClick={onSelect} aria-pressed={selected}
+      aria-expanded={compacta ? selected : undefined}
       aria-label={'Ver detalle de ' + item.identificador}>Ver detalle</Button>
 
     if (enTabla) return <tr className={`align-top transition-colors ${selected ? 'bg-sky-soft/60' : 'hover:bg-muted/50'}`}>
@@ -135,20 +138,32 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
         {documento}
       </th>
       <td className="px-3 py-4">{plazo}</td>
-      <td className="px-3 py-4 text-right tabular-nums">
+      <td className="px-3 py-4 text-center tabular-nums">
         <p className="whitespace-nowrap text-sm text-foreground">{total}</p>
         {retencion && <p className="text-xs text-muted-foreground">{retencion}</p>}
       </td>
-      <td className="px-3 py-4 text-right">{saldo}</td>
-      <td className="px-3 py-4">{insignia}</td>
-      <td className="px-3 py-3"><div className="flex items-center justify-end gap-1">{detalle}{acciones}</div></td>
+      <td className="px-3 py-4 text-left">{saldo}</td>
+      <td className="px-3 py-4 text-center">{insignia}</td>
+      <td className="px-3 py-3"><div className="flex items-center justify-center gap-1">{detalle}<div className="flex w-[8.75rem] shrink-0 items-center justify-end gap-1">{acciones}</div></div></td>
     </tr>
 
-    return <li className={`relative space-y-2.5 rounded-xl border bg-card p-3 transition-colors sm:px-4 ${selected
+    // Contraída: lo necesario para reconocer el registro y su estado; el resto aparece al seleccionarla.
+    if (compacta && !selected) return <li className="relative space-y-2 rounded-xl border border-border bg-card px-3 py-2.5 transition-colors hover:border-sky-line hover:bg-surface-alt sm:px-4">
+      <BotonBase unstyled type="button" onClick={onSelect} tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-pointer rounded-xl" />
+      <div className="pointer-events-none relative flex items-baseline justify-between gap-3">
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground" title={item.cliente}>{item.cliente || 'Sin cliente identificado'}</p>
+        <p className={`whitespace-nowrap text-sm tabular-nums ${conSaldo ? 'font-bold text-foreground' : 'font-medium text-muted-foreground'}`}>{item.saldo == null ? '—' : importe(item.saldo)}</p>
+      </div>
+      <div className="pointer-events-none relative flex items-center justify-between gap-2">
+        <span>{insignia}</span>
+        <div className="pointer-events-auto ml-auto">{detalle}</div>
+      </div>
+    </li>
+
+    return <li className={`dte-card relative space-y-2.5 rounded-xl border bg-card p-3 transition-colors sm:px-4 ${selected
       ? 'border-primary shadow-[inset_4px_0_0_var(--primary)] ring-1 ring-primary'
       : 'border-border hover:border-sky-line hover:bg-surface-alt'}`}>
-      {/* Todo el cuerpo selecciona; el control accesible es «Ver detalle». */}
-      <BotonBase unstyled type="button" onClick={onSelect} tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-pointer rounded-xl" />
+      {/* Enlace extendido: «Ver detalle» estira su área de clic por todo el registro (::after, ver index.css). */}
       <div className="pointer-events-none relative flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <p className="min-w-40 flex-1 break-words text-[15px] font-semibold leading-snug text-foreground">{item.cliente || 'Sin cliente identificado'}</p>
         <div className="ml-auto text-right">
@@ -160,13 +175,13 @@ export function DteCard({ item, registered = false, enTabla = false, selected, s
       <div className="pointer-events-none relative flex flex-wrap items-end justify-between gap-2">
         {plazo}
         <div className="ml-auto text-right text-xs tabular-nums text-muted-foreground">
-          <p>Total <span className="text-foreground">{total}</span></p>
+          <p>Total DTE <span className="text-foreground">{total}</span></p>
           {retencion && <p>{retencion}</p>}
         </div>
       </div>
-      <div className="pointer-events-none relative flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
         <span>{insignia}</span>
-        <div className="pointer-events-auto ml-auto flex items-center gap-1">{detalle}{acciones}</div>
+        <div className="ml-auto flex items-center gap-1">{detalle}{acciones}</div>
       </div>
     </li>
   }

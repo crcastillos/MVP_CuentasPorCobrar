@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   assignPaymentTerms,
   listDocuments,
@@ -22,11 +22,10 @@ import { Modal } from '../../ui/Modal'
 import { FormDialog } from '../../ui/FormDialog'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { AlertDialog } from '../../ui/AlertDialog'
-import { Steps } from '../../ui/Steps'
 import { DocumentList } from '../components/DocumentList'
 import { EmptySearchIllustration } from '../components/EmptySearchIllustration'
 import { type DteCardData } from '../components/DteCard'
-import { AlertIcon, CheckIcon, ChevronLeftIcon, FileIcon, FilterIcon, RefreshIcon, SearchIcon, SpinnerIcon } from '../../ui/Icons'
+import { AlertIcon, CheckIcon, ChevronLeftIcon, FileIcon, SpinnerIcon } from '../../ui/Icons'
 import { PaymentConditionDialog } from '../../payments/PaymentConditionDialog'
 import { EditDueDateDialog } from '../../payments/EditDueDateDialog'
 import { PaymentTermsCard } from '../../payments/PaymentTermsCard'
@@ -50,7 +49,6 @@ import { SelectInput } from '../../ui/SelectInput'
 import { Input } from '@/presentation/shadcn/ui/input'
 import { Button as BotonBase } from '@/presentation/shadcn/ui/button'
 import { DateInput } from '../../ui/DateInput'
-import { Plegable } from '../../ui/Plegable'
 import { FiltroEstados } from '../../ui/FiltroEstados'
 import { ResumenSaldos } from '../../ui/ResumenSaldos'
 import { Skeleton } from '@/presentation/shadcn/ui/skeleton'
@@ -72,11 +70,12 @@ const ESTADOS_COBRO: Array<{ valor: '' | EstadoCobroFiltro; texto: string; conte
   { valor: 'PAGADO', texto: 'Sin saldo', conteo: 'pagado' },
 ]
 
-const PASOS = ['Selecciona un DTE', 'Revisa el resumen', 'Visualiza la representación']
 
 const EMPTY_TITLE = 'Ningún DTE coincide con la búsqueda'
+const EMPTY_TITLE_SIN_FILTROS = 'No hay DTE en este periodo'
+const EMPTY_MESSAGE_SIN_FILTROS = 'Amplía el rango de emisión en los filtros avanzados para ver otros meses.'
 const EMPTY_MESSAGE =
-  'Prueba otro cliente, número o rango de fechas. Los filtros activos aparecen arriba.'
+  'Prueba otro cliente, número o rango de fechas, o quita los filtros activos.'
 
 interface QueryState {
   filters: DocumentFilters
@@ -208,7 +207,6 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
     return () => window.clearTimeout(id)
   }, [cargandoDetalle, selectedId])
   const pdf = useGeneratedPdf(document)
-  const currentStep = !entry ? 1 : viewerOpen ? 3 : 2
   const hasFilters = Object.values(query.filters).some((value) => Boolean(value && value.trim()))
 
   const aplicar = useCallback((filters: DocumentFilters) => {
@@ -504,7 +502,6 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
     window.requestAnimationFrame(() => enfocarAccionVisible(etiqueta))
   }
 
-  const buscar = () => aplicar(draft)
   const verPendientes = () => {
     const filtros: DocumentFilters = { condicionPago: 'PENDIENTE' }
     setDraft(filtros)
@@ -560,6 +557,8 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
   if (query.filters.fechaDesde && query.filters.fechaDesde !== initialRange.desde) chips.push({ campo: 'fechaDesde', etiqueta: `Emisión desde: ${formatIsoDateShort(query.filters.fechaDesde)}` })
   if (query.filters.fechaHasta && query.filters.fechaHasta !== initialRange.hasta) chips.push({ campo: 'fechaHasta', etiqueta: `Emisión hasta: ${formatIsoDateShort(query.filters.fechaHasta)}` })
 
+  const filtrado = chips.length > 0 || Boolean(query.filters.estadoCobro)
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -572,11 +571,6 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
         <span className="text-xs text-slate" role="status">
           {loading ? 'Buscando…' : `${total} DTE${total === 1 ? '' : 's'}`}
         </span>
-        <Plegable titulo="Cómo funciona" className="text-xs text-slate" tituloClassName="font-medium text-link">
-          <div className="mt-2 rounded-lg border border-line bg-white px-3 py-2">
-            <Steps current={currentStep} items={PASOS} />
-          </div>
-        </Plegable>
       </div>
 
       <div className="space-y-1.5">
@@ -614,7 +608,7 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
           title="Buscar y filtrar"
           description="La búsqueda se aplica al escribir. Los filtros avanzados quedan plegados."
           action={
-            <Button variant="ghost" size="sm" onClick={verPendientes}>
+            <Button variant="secondary" size="sm" onClick={verPendientes}>
               Ver pendientes de asignación
             </Button>
           }
@@ -625,6 +619,7 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             <Field label="Cliente" htmlFor="filtro-cliente">
               <Input
                 id="filtro-cliente"
+                autoComplete="off"
                 className={inputClass}
                 placeholder="Nombre o NIT"
                 value={draft.cliente ?? ''}
@@ -634,6 +629,8 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             <Field label="Número de DTE" htmlFor="filtro-numero-control">
               <Input
                 id="filtro-numero-control"
+                autoComplete="off"
+                spellCheck={false}
                 className={inputClass}
                 placeholder="Ej. DTE-03-M001…"
                 value={draft.numeroControl ?? ''}
@@ -663,6 +660,8 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
               <Field label="Código de generación" htmlFor="filtro-codigo-generacion">
                 <Input
                   id="filtro-codigo-generacion"
+                  autoComplete="off"
+                  spellCheck={false}
                   className={inputClass}
                   placeholder="Ej. 628433F1…"
                   value={draft.codigoGeneracion ?? ''}
@@ -715,8 +714,9 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
                 <BotonBase unstyled
                   key={chip.campo}
                   type="button"
+                  aria-label={`Quitar filtro ${chip.etiqueta}`}
                   onClick={() => quitarFiltro(chip.campo)}
-                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-soft px-2 py-0.5 text-xs text-navy transition-colors hover:border-navy/40"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface-soft px-3 py-1 text-xs text-navy transition-colors hover:border-navy/40 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {chip.etiqueta}
                   <span aria-hidden="true">×</span>
@@ -725,14 +725,13 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-            <Button variant="secondary" size="sm" onClick={limpiar} className="w-full sm:w-auto">
-              Limpiar
-            </Button>
-            <Button size="sm" variant="secondary" onClick={buscar} className="w-full sm:w-auto">
-              Buscar
-            </Button>
-          </div>
+          {filtrado && (loading || items.length > 0) ? (
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" onClick={limpiar} className="w-full sm:w-auto">
+                Limpiar filtros
+              </Button>
+            </div>
+          ) : null}
         </div>
       </Card>
 
@@ -742,7 +741,6 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
           <Card className="overflow-hidden">
             <CardHeader
               title="Resultados"
-              description={loading ? 'Buscando…' : `${total} DTE encontrado${total === 1 ? '' : 's'}`}
               action={
                 <Button variant="secondary" size="sm" onClick={actualizar}>
                   Actualizar lista
@@ -751,6 +749,7 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             />
             <DocumentList
               registered
+              compacta={entry !== null || pendienteFiscal !== null}
               items={cardData}
               total={total}
               loading={loading}
@@ -761,17 +760,13 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
               pageSize={query.pageSize}
               hasFilters={hasFilters}
               emptyState={
-                <div className="px-4 py-8">
+                <div className="px-4 py-8 text-center">
                   <EmptySearchIllustration className="mx-auto h-[140px] w-[180px]" />
-                  <h3 className="mt-3 text-center font-display text-[15px] font-semibold text-navy">{EMPTY_TITLE}</h3>
-                  <p className="mx-auto mt-1.5 max-w-md text-center text-[12px] leading-relaxed text-slate">
-                    {EMPTY_MESSAGE}
+                  <h3 className="mt-3 font-display text-[15px] font-semibold text-navy">{filtrado ? EMPTY_TITLE : EMPTY_TITLE_SIN_FILTROS}</h3>
+                  <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate">
+                    {filtrado ? EMPTY_MESSAGE : EMPTY_MESSAGE_SIN_FILTROS}
                   </p>
-                  <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <Tip icon={<SearchIcon className="h-4 w-4" />} label="Revisa los términos de búsqueda" />
-                    <Tip icon={<FilterIcon className="h-4 w-4" />} label="Ajusta los filtros seleccionados" />
-                    <Tip icon={<RefreshIcon className="h-4 w-4" />} label="Intenta una nueva búsqueda" />
-                  </div>
+                  {filtrado ? <Button variant="secondary" size="sm" className="mt-4" onClick={limpiar}>Limpiar filtros</Button> : null}
                 </div>
               }
               onSelect={onSelectCard}
@@ -810,33 +805,36 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
             {carteraEmpresa && <Button onClick={() => { setFiscalError(''); setFiscalAbierto(true) }}>Completar datos fiscales</Button>}
           </Card>
           <CuentasPorCobrarPanel key={pendienteFiscal.id} id={pendienteFiscal.id} tipo={pendienteFiscal.tipoDte} cliente={pendienteFiscal.receptorNombre}
-            condicion={pendienteFiscal.condicionPago ?? null} vencimiento={pendienteFiscal.fechaVencimiento ?? null} onCambio={actualizar} />
+            puedeVerEntrega={carteraEmpresa} condicion={pendienteFiscal.condicionPago ?? null} vencimiento={pendienteFiscal.fechaVencimiento ?? null} onCambio={actualizar} />
         </div>}
         {entry ? (
           <div className={`min-w-0 space-y-4 lg:col-span-7 xl:col-span-8 ${verListaMovil ? 'hidden lg:block' : ''}`}>
-            <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
-              <ChevronLeftIcon className="h-4 w-4" />
-              Volver a resultados
-            </Button>
-            <Button size="sm" variant="secondary" className="hidden lg:inline-flex" onClick={cerrarDetalle}>
-              Cerrar detalle
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setVerListaMovil(true)}>
+                <ChevronLeftIcon className="h-4 w-4" />
+                Volver a resultados
+              </Button>
+              <Button size="sm" variant="secondary" className="hidden lg:inline-flex" onClick={cerrarDetalle}>
+                Cerrar detalle
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading' || mostrarEsqueleto}>
+                {pdf.status === 'loading' ? 'Generando…' : 'Ver representación gráfica'}
+              </Button>
+            </div>
+            {pdf.status === 'error' ? <p className="text-xs text-danger" role="alert">{pdf.error}</p> : null}
             <p className="sr-only" role="status">{mostrarEsqueleto ? 'Cargando el DTE…' : ''}</p>
             {mostrarEsqueleto ? <DetalleSkeleton /> : (
             <div className="space-y-4" inert={cargandoDetalle} aria-busy={cargandoDetalle}>
               {selectedTarget && entry.document ? (
                 <CuentasPorCobrarPanel key={selectedTarget.id} id={selectedTarget.id}
-                  puedeGestionarAnticipo={carteraEmpresa}
+                  puedeGestionarAnticipo={carteraEmpresa} puedeVerEntrega={carteraEmpresa}
                   tipo={entry.document.identificacion.tipoDte} cliente={entry.document.receptor.nombre}
                   condicion={selectedTarget.condicionPago} vencimiento={selectedTarget.fechaVencimiento}
                   asignar={() => abrirAsignacion(selectedTarget)} onCambio={actualizar} />
               ) : null}
 
-              {carteraEmpresa && !selectedTarget && selectedId != null && <RespaldosDevolucion documentoId={selectedId} />}
+              {carteraEmpresa && !selectedTarget && selectedId != null && <RespaldosDevolucion documentoId={selectedId} permitirInvalidar={Boolean(entry)} alInvalidar={() => { setFiscalMensaje('Invalidación registrada.'); actualizar() }} />}
 
-              <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
-                ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
-                : undefined} />
               {selectedTarget ? (
                 <PaymentTermsCard
                   condicionPago={selectedTarget.condicionPago}
@@ -848,22 +846,9 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
                   busy={termsSaving}
                 />
               ) : null}
-              <Card className="px-4 py-2.5 sm:px-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-medium text-navy">Representación gráfica</p>
-                    <p className="mt-0.5 text-xs text-slate">
-                      Abre, imprime o descarga el documento en una ventana modal.
-                    </p>
-                  </div>
-                  <Button size="sm" variant="secondary" onClick={() => setViewerOpen(true)} disabled={pdf.status === 'loading'}>
-                    {pdf.status === 'loading' ? 'Generando…' : 'Ver representación'}
-                  </Button>
-                </div>
-                {pdf.status === 'error' ? (
-                  <p className="mt-1.5 text-xs text-danger">{pdf.error}</p>
-                ) : null}
-              </Card>
+              <DocumentSummary entry={entry} accionReceptor={selectedId && ventasPendientes.includes(selectedId)
+                ? <Button size="sm" variant="secondary" onClick={() => void abrirCliente(selectedId)}>Guardar como cliente</Button>
+                : undefined} />
             </div>
             )}
           </div>
@@ -993,12 +978,5 @@ export function DteRegistrados({ carteraEmpresa = false }: { carteraEmpresa?: bo
   )
 }
 
-function Tip({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-2">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-mist text-slate">{icon}</span>
-      <span className="text-xs leading-snug text-slate">{label}</span>
-    </div>
-  )
-}
 import { RespaldosDevolucion } from '../components/RespaldosDevolucion'
+

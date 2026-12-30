@@ -216,9 +216,12 @@ public class DocumentService : IDocumentService
                 Retenido = _db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente)
                     .Select(r => (decimal?)r.Items.Sum(i => i.Importe)).FirstOrDefault(),
                 Notas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
+                Ajustes = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == d.Id && a.Estado == "aplicado").Sum(a => a.Importe),
                 d.MontoTotalOperacion,
                 d.Estado,
                 d.CreatedAt,
+                VentaId = d.EmpresaId != null && d.VentaPresupuesto != null && d.VentaPresupuesto.EmpresaId == d.EmpresaId
+                    ? (long?)d.VentaPresupuesto.Id : null,
                 Condicion = d.CondicionPago == null ? (CondicionPago?)null : d.CondicionPago.Condicion,
                 FechaVencimiento = d.CondicionPago == null ? (DateOnly?)null : d.CondicionPago.FechaVencimiento,
             })
@@ -244,9 +247,10 @@ public class DocumentService : IDocumentService
                 x.Condicion is { } condicion ? condicion.ToCodigo() : null,
                 x.FechaVencimiento,
                 x.FechaVencimiento is null ? null : CondicionPagoCalculator.CalcularDias(x.FechaEmision, x.FechaVencimiento.Value),
-                x.TipoDte is "01" or "03" ? ReglasFinancieras.Saldo(x.TotalPagar, x.Cobrado, x.Retenido ?? 0m, x.Notas) : null,
+                x.TipoDte is "01" or "03" ? ReglasFinancieras.Saldo(x.TotalPagar, x.Cobrado, x.Retenido ?? 0m, x.Notas, x.Ajustes) : null,
                 x.TipoMoneda,
-                x.TipoDte is "01" or "03" ? x.Retenido : null))
+                x.TipoDte is "01" or "03" ? x.Retenido : null,
+                x.VentaId))
             .ToList();
 
         return new ListadoDocumentosDto(items, total, page, pageSize, resumen);
@@ -589,6 +593,7 @@ public class DocumentService : IDocumentService
             d.SelloRecibido,
             d.VentaPresupuesto is null ? null : d.Estado == EstadoDocumento.PendienteFiscal ? "pendiente" : "registrado",
             d.VentaPresupuesto is null ? null : d.Estado == EstadoDocumento.PendienteFiscal ? 0 : 1,
-            d.Observaciones);
+            d.Observaciones,
+            d.EmpresaId != null && d.VentaPresupuesto?.EmpresaId == d.EmpresaId ? d.VentaPresupuesto.Id : null);
     }
 }

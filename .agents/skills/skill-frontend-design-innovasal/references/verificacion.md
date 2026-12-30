@@ -10,7 +10,7 @@ Referencia de diseño: [frontend-design de Anthropic](https://github.com/anthrop
 
 Antes de entregar, confirma cada punto (ver [semantica-y-navegacion.md](semantica-y-navegacion.md)):
 
-1. La acción principal es evidente y única por pantalla.
+1. La acción principal es evidente y única por pantalla; los roles de botón siguen [jerarquia-de-acciones.md](jerarquia-de-acciones.md).
 2. Carga, éxito, vacío y error tienen mensaje visible con el patrón del [glosario](glosario-microcopy.md).
 3. Un error conserva la captura y el foco va al primer campo inválido.
 4. La acción destructiva pide confirmación que nombra el objeto.

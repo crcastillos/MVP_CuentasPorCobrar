@@ -36,6 +36,7 @@ export function ActionCard({
   variant = 'horizontal',
   tone = 'neutral',
   appearance = 'default',
+  alignStart = false,
   className = '',
 }: {
   title: string
@@ -50,13 +51,15 @@ export function ActionCard({
   variant?: 'horizontal' | 'vertical'
   tone?: ActionCardTone
   appearance?: 'default' | 'shadcn'
+  /** Alinea ícono y texto arriba: en una fila de tarjetas, los títulos quedan a la misma altura. */
+  alignStart?: boolean
   className?: string
 }) {
   const titleId = useId()
   const descriptionId = useId()
   const accionId = useId()
   const base = 'flex h-full rounded-2xl border border-line bg-white p-5 text-left shadow-[0_1px_2px_0_rgba(15,23,42,0.04)]'
-  const layout = variant === 'vertical' ? 'flex-col items-start gap-3' : 'items-center justify-between gap-4'
+  const layout = variant === 'vertical' ? 'flex-col items-start gap-3' : `${alignStart ? 'items-start' : 'items-center'} justify-between gap-4`
   const textBlock = <>
     <span className={`min-w-0 flex-1 ${variant === 'vertical' ? 'flex flex-col' : ''}`}>
       {onClick && !disabled && !ctaLabel ? <span id={accionId} className="sr-only">Abrir </span> : null}

@@ -16,7 +16,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
   const tipo = TIPO_DTE_LABELS[identificacion.tipoDte]?.nombre ?? `DTE ${identificacion.tipoDte}`
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden bg-surface-alt shadow-none">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -25,7 +25,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
             {template ? <Badge tone="neutral">{template.layout}</Badge> : <Badge tone="danger">Sin plantilla</Badge>}
             <Badge tone="neutral">Ambiente {identificacion.ambiente}</Badge>
           </div>
-          <h2 className="mt-1.5 font-display text-[16px] font-semibold leading-tight tracking-[-0.015em] text-navy">
+          <h2 className="mt-1.5 font-display text-base font-semibold leading-tight text-navy">
             {tipo}
           </h2>
           <p className="mt-0.5 truncate font-mono text-xs text-slate">{identificacion.numeroControl}</p>
@@ -33,7 +33,7 @@ export function DocumentSummary({ entry, accionReceptor }: { entry: DteFileEntry
 
         <div className="text-right">
           <p className="text-xs font-medium uppercase tracking-[0.09em] text-slate">Total a pagar</p>
-          <p className="font-display text-[20px] font-semibold leading-tight text-navy">
+          <p className="font-display text-base font-semibold leading-tight tabular-nums text-navy">
             <Money value={resumen.totalPagar} />
           </p>
           <p className="text-xs text-slate" title="Condición declarada en el JSON original del DTE">

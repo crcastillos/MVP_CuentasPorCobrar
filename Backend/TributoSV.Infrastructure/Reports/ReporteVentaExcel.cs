@@ -160,11 +160,11 @@ public static class ReporteVentaExcel
         celda.Style.Font.FontColor = Gris;
     }
 
-    private static void Texto(IXLWorksheet hoja, int fila, string etiqueta, string valor)
+    private static void Texto(IXLWorksheet hoja, int fila, string etiqueta, string? valor)
     {
         Etiqueta(hoja.Cell(fila, 1), etiqueta);
         var celda = Combinado(hoja, fila, 2, Columnas);
-        celda.Value = valor;
+        if (valor is not null) celda.Value = valor;
         celda.Style.Alignment.WrapText = true;
     }
 

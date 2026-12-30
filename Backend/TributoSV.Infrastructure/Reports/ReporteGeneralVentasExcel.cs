@@ -64,6 +64,7 @@ public static class ReporteGeneralVentasExcel
             Indicador(hoja, fila++, "Venta total consultada", grupo.TotalPagarDte);
             Indicador(hoja, fila++, "Menos cobros registrados", grupo.CobradoAlCorte);
             Indicador(hoja, fila++, "Menos notas de crédito aplicadas", grupo.NotasAplicadasAlSaldo);
+            Indicador(hoja, fila++, "Menos ajustes de retorno aplicados", grupo.AjustesAplicados);
             Indicador(hoja, fila++, "Saldo antes de retenciones", grupo.SaldoAntesDeRetenciones);
             Indicador(hoja, fila++, "Menos retenciones aplicadas", grupo.RentaRetenidaItems);
             Indicador(hoja, fila++, "Saldo pendiente", grupo.SaldoAlCorte, fondo: VerdeClaro);

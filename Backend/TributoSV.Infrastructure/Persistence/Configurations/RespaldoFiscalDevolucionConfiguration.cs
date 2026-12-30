@@ -8,8 +8,18 @@ namespace TributoSV.Infrastructure.Persistence.Configurations;
 public sealed class RespaldoFiscalDevolucionConfiguration :
     IEntityTypeConfiguration<RespaldoFiscalDevolucion>,
     IEntityTypeConfiguration<CoberturaFiscalDevolucion>,
-    IEntityTypeConfiguration<EventoRespaldoFiscalDevolucion>
+    IEntityTypeConfiguration<EventoRespaldoFiscalDevolucion>,
+    IEntityTypeConfiguration<InvalidacionDocumento>
 {
+    public void Configure(EntityTypeBuilder<InvalidacionDocumento> b)
+    {
+        b.ToTable("invalidaciones_documentos");
+        b.HasIndex(x => new { x.EmpresaId, x.DocumentoId }).IsUnique();
+        b.HasIndex(x => new { x.EmpresaId, x.RespaldoId }).IsUnique();
+        b.HasOne<Documento>().WithMany().HasForeignKey(x => x.DocumentoId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.Respaldo).WithMany().HasForeignKey(x => new { x.EmpresaId, x.RespaldoId })
+            .HasPrincipalKey(x => new { x.EmpresaId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+    }
     public void Configure(EntityTypeBuilder<RespaldoFiscalDevolucion> b)
     {
         b.ToTable("respaldos_fiscales_devolucion", t =>
@@ -17,7 +27,7 @@ public sealed class RespaldoFiscalDevolucionConfiguration :
             t.HasCheckConstraint("ck_respaldo_fiscal_tipo", "tipo IN ('nota_credito', 'retorno', 'invalidacion')");
             t.HasCheckConstraint("ck_respaldo_fiscal_verificacion", "tipo_verificacion IN ('constancia', 'consulta_manual') AND length(btrim(referencia_verificacion)) > 0 AND length(btrim(sello_recibido)) > 0");
         });
-        b.HasAlternateKey(x => new { x.EmpresaId, x.Id });
+        b.HasAlternateKey(x => new { x.EmpresaId, x.Id }).HasName("ak_respaldos_fiscales_devolucion_empresa_id_id");
         b.HasIndex(x => new { x.EmpresaId, x.Ambiente, x.CodigoGeneracion }).IsUnique();
         b.Property(x => x.Ambiente).HasMaxLength(2);
         b.Property(x => x.Tipo).HasMaxLength(20);

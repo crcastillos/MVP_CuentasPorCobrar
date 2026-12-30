@@ -23,6 +23,8 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
             .Select(d => new
             {
                 d.Id, d.RevisionFinanciera, d.TotalPagar, d.TipoMoneda, d.ReteRenta,
+                VentaId = d.EmpresaId != null && d.VentaPresupuesto != null && d.VentaPresupuesto.EmpresaId == d.EmpresaId
+                    ? (long?)d.VentaPresupuesto.Id : null,
                 Condicion = d.CondicionPago == null ? (CondicionPago?)null : d.CondicionPago.Condicion,
                 Vencimiento = d.CondicionPago == null ? null : d.CondicionPago.FechaVencimiento,
                 Cobros = _db.CobrosDocumentos.Where(c => c.DocumentoId == id && c.AnuladoEn == null).Sum(c => c.Importe),
@@ -30,19 +32,25 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
                     .SelectMany(r => r.Items).Sum(i => i.Importe),
                 TieneRetencion = _db.RetencionesDocumentos.Any(r => r.DocumentoId == id && r.Vigente),
                 Notas = _db.AplicacionesNotasCredito.Where(n => n.DocumentoId == id && n.RetiradaEn == null).Sum(n => n.Importe),
+                Ajustes = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == id && a.Estado == "aplicado").Sum(a => a.Importe),
+                Conciliacion = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == id && a.Estado == "por_conciliar").Sum(a => a.Importe),
+                Excedente = _db.Set<AjusteRetorno>().Where(a => a.DocumentoId == id && a.Estado == "por_conciliar").Sum(a => a.ExcedenteInicial),
                 Ultimo = _db.CobrosDocumentos.Where(c => c.DocumentoId == id && c.AnuladoEn == null)
                     .OrderByDescending(c => c.FechaUtc).ThenByDescending(c => c.Id)
                     .Select(c => new { c.FechaUtc, c.DesfaseMinutos }).FirstOrDefault(),
             }).SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Venta no encontrada.");
 
-        var saldo = ReglasFinancieras.Saldo(fila.TotalPagar, fila.Cobros, fila.Retenido, fila.Notas);
+        var saldo = ReglasFinancieras.Saldo(fila.TotalPagar, fila.Cobros, fila.Retenido, fila.Notas) - fila.Ajustes;
         var hoy = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ZonaNegocio));
         var vencido = ReglasFinancieras.EstaVencido(saldo, fila.Condicion, fila.Vencimiento, hoy);
         var estado = ReglasFinancieras.EstadoSaldo(saldo, fila.Cobros);
+        var invalidado = _db.EmpresaCarteraId is { } empresa &&
+            (await _db.Set<InvalidacionDocumento>().AnyAsync(i => i.EmpresaId == empresa && i.DocumentoId == id, ct) ||
+             await _db.Set<CoberturaFiscalDevolucion>().AnyAsync(c => c.EmpresaId == empresa && c.DocumentoOriginalId == id && c.Activa && c.Respaldo.Tipo == "invalidacion", ct));
         return new(fila.Id, fila.RevisionFinanciera, fila.TotalPagar, fila.TipoMoneda ?? "USD",
             fila.Cobros, fila.Retenido, fila.Notas, saldo, fila.ReteRenta ?? 0, fila.Ultimo?.FechaUtc,
             fila.Ultimo?.DesfaseMinutos, fila.Condicion?.ToCodigo(), fila.Vencimiento, estado, vencido, fila.TieneRetencion,
-            await ResumenAnticipoAsync(id, saldo, ct));
+            await ResumenAnticipoAsync(id, saldo, ct), invalidado, invalidado ? saldo : null, fila.Ajustes, fila.Conciliacion, fila.Excedente, fila.VentaId);
     }
 
     public async Task<PagedResult<CobroDto>> CobrosAsync(long id, string usuario, int page, int size, CancellationToken ct, string? buscar = null, string? estado = null)
@@ -249,11 +257,16 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
 
     private async Task<ResultadoFinancieroDto> RegistrarAsync(long id, string usuario, long revision, Guid clave,
         string operacion, object request, Func<Documento, Task<Cambio>> aplicar, CancellationToken ct, long? notaId = null,
-        bool bloquearGrupo = false)
+        bool bloquearGrupo = false, bool bloquearRespaldo = false)
     {
         if (clave == Guid.Empty || revision < 0) throw new ValidationException("Actualiza el saldo e identifica la operación.");
         var huella = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { operacion, request }, Json)));
         await using var transaction = await _db.IniciarTransaccionAsync(ct);
+        if (bloquearRespaldo)
+        {
+            var empresaRespaldo = _db.EmpresaCarteraId ?? throw new NotFoundException("Venta no encontrada.");
+            await _db.BloquearRespaldosFiscalesAsync(empresaRespaldo, ct);
+        }
         if (bloquearGrupo)
         {
             var empresa = _db.EmpresaCarteraId ?? throw new NotFoundException("Venta no encontrada.");
@@ -275,13 +288,18 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
                 throw new ConflictException("La clave corresponde a una operación distinta.", "CLAVE_REUTILIZADA");
             return JsonSerializer.Deserialize<ResultadoFinancieroDto>(auditoria.ResultadoJson, Json)! with { Repetido = true };
         }
+        if (operacion is "crearCobro" or "aplicarAnticipo" or "ajustarRetorno" && _db.EmpresaCarteraId is { } empresaFiscal &&
+            (await _db.Set<InvalidacionDocumento>().AnyAsync(i => i.EmpresaId == empresaFiscal && i.DocumentoId == id, ct) ||
+             await _db.Set<CoberturaFiscalDevolucion>().AnyAsync(c => c.EmpresaId == empresaFiscal && c.DocumentoOriginalId == id &&
+                c.Activa && c.Respaldo.Tipo == "invalidacion", ct)))
+            throw new ConflictException("El DTE está invalidado. No se permiten nuevos cobros.", "DTE_INVALIDADO");
         if (documento.RevisionFinanciera != revision)
             throw new ConflictException("El saldo cambió. Actualiza el resumen y vuelve a confirmar.", "REVISION_FINANCIERA");
 
         var cambio = await aplicar(documento);
         documento.RevisionFinanciera++;
         await _db.SaveChangesAsync(ct);
-        var resultado = new ResultadoFinancieroDto(await ResumenAsync(id, usuario, ct), cambio.Cobro?.Id);
+        var resultado = new ResultadoFinancieroDto(await ResumenAsync(id, usuario, ct), cambio.Cobro?.Id, AjusteId: cambio.Ajuste?.Id);
         _db.AuditoriasFinancieras.Add(new AuditoriaFinanciera
         {
             DocumentoId = id, NotaId = notaId, CobroId = cambio.Cobro?.Id, UsuarioId = usuario,
@@ -408,5 +426,5 @@ public sealed partial class CuentasPorCobrarService(IAppDbContext db)
     private static JsonElement? LeerJson(string? texto)
         => texto is null ? null : JsonSerializer.Deserialize<JsonElement>(texto, Json);
 
-    private sealed record Cambio(object? Antes, Func<object> Despues, string? Motivo, CobroDocumento? Cobro = null);
+    private sealed record Cambio(object? Antes, Func<object> Despues, string? Motivo, CobroDocumento? Cobro = null, AjusteRetorno? Ajuste = null);
 }

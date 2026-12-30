@@ -4,6 +4,7 @@ import { Pagination } from './Pagination'
 import { AlertIcon } from '../../ui/Icons'
 import { Table, TableHeader, TableBody, TableRow, TableHead } from '@/presentation/shadcn/ui/table'
 import { Button } from '@/presentation/shadcn/ui/button'
+import { Skeleton } from '@/presentation/shadcn/ui/skeleton'
 
 export function DocumentList({
   items,
@@ -17,6 +18,7 @@ export function DocumentList({
   pageSize,
   hasFilters = false,
   registered = false,
+  compacta = false,
   emptyState,
   onSelect,
   onSaldo,
@@ -38,6 +40,7 @@ export function DocumentList({
   pageSize: number
   hasFilters?: boolean
   registered?: boolean
+  compacta?: boolean
   emptyState?: ReactNode
   onSelect: (item: DteCardData) => void
   onSaldo?: (item: DteCardData, trigger: HTMLButtonElement) => void
@@ -55,11 +58,7 @@ export function DocumentList({
           <AlertIcon className="h-5 w-5" />
         </span>
         <p className="text-[12.5px] text-danger">{error}</p>
-        <Button unstyled
-          type="button"
-          onClick={onRetry}
-          className="rounded-lg border border-line px-3 py-1.5 text-[12px] text-navy hover:bg-navy/5"
-        >
+        <Button type="button" size="sm" onClick={onRetry}>
           Reintentar
         </Button>
       </div>
@@ -68,9 +67,10 @@ export function DocumentList({
 
   if (loading) {
     return (
-      <div className="space-y-1.5 p-4">
+      <div className="space-y-1.5 p-4" aria-busy="true">
+        <p className="sr-only" role="status">Cargando documentos…</p>
         {Array.from({ length: 5 }).map((_, index) => (
-          <div key={index} className="h-[78px] animate-pulse rounded-xl border border-line bg-mist" />
+          <Skeleton key={index} className="h-[78px] rounded-xl border border-line bg-mist" />
         ))}
       </div>
     )
@@ -93,6 +93,7 @@ export function DocumentList({
     item={item}
     registered={registered}
     enTabla={enTabla}
+    compacta={compacta}
     selected={selectedId === item.id}
     saving={savingId === item.id}
     deleting={deletingId === item.id}
@@ -105,22 +106,21 @@ export function DocumentList({
   const contenido = (
     <>
       {registered && <>
-        <p className="px-4 pt-3 text-sm text-slate" role="status">{total} {total === 1 ? 'resultado' : 'resultados'}</p>
-        <div className="hidden px-4 py-3 @[60rem]:block">
+        <div className="hidden px-4 py-3 @[64rem]:block">
           <Table aria-label="DTE registrados" className="w-full table-fixed text-left text-sm [overflow-wrap:anywhere]">
             <TableHeader className="bg-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground"><TableRow>
               <TableHead scope="col" className="px-3 py-3">Cliente y documento</TableHead>
-              <TableHead scope="col" className="w-[18%] px-3 py-3">Condición</TableHead>
-              <TableHead scope="col" className="w-[10%] px-3 py-3 text-right">Total</TableHead>
-              <TableHead scope="col" className="w-[13%] px-3 py-3 text-right">Saldo</TableHead>
-              <TableHead scope="col" className="w-[11%] px-3 py-3">Estado</TableHead>
-              <TableHead scope="col" className="w-52 px-3 py-3 text-right">Acciones</TableHead>
+              <TableHead scope="col" className="w-[17%] px-3 py-3">Condición</TableHead>
+              <TableHead scope="col" className="w-[11%] px-3 py-3 text-center">Total DTE</TableHead>
+              <TableHead scope="col" className="w-[13%] px-3 py-3 text-center">Saldo</TableHead>
+              <TableHead scope="col" className="w-[13%] px-3 py-3 text-center">Estado</TableHead>
+              <TableHead scope="col" className="w-[17.5rem] px-3 py-3 text-center">Acciones</TableHead>
             </TableRow></TableHeader>
             <TableBody className="divide-y divide-border">{documentos(true)}</TableBody>
           </Table>
         </div>
       </>}
-      <div className={registered ? 'p-4 @[60rem]:hidden' : 'max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto'}>
+      <div className={registered ? 'p-4 @[64rem]:hidden' : 'max-h-none overflow-visible p-4 lg:max-h-[520px] lg:overflow-y-auto'}>
         <ul aria-label={registered ? 'DTE registrados' : undefined}
           className={registered ? 'grid grid-cols-1 gap-3' : 'space-y-1.5'}>{documentos()}</ul>
       </div>

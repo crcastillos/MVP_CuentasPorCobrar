@@ -25,7 +25,7 @@ public sealed partial class InventarioController
             throw Error(nameof(fechaDesde), "La fecha inicial debe ser anterior o igual a la fecha final.");
 
         var consulta = db.IngresosInventario.AsNoTracking().Where(x => x.EmpresaId == empresa &&
-            x.Lineas.Any(l => !l.EsDevolucionCliente));
+            x.Lineas.Any(l => !l.EsDevolucionCliente && !l.EsReintegroInvalidacion));
         if (desde is { } inicio) consulta = consulta.Where(x => x.FechaRecepcion >= inicio);
         if (hasta is { } fin) consulta = consulta.Where(x => x.FechaRecepcion <= fin);
         var ingresos = consulta.Select(x => new

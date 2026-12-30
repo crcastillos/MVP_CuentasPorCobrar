@@ -67,17 +67,18 @@ export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
       <div className="space-y-6">
         <GrupoReportes titulo="Cobros y retenciones">
           <ActionCard title="Cuentas por cobrar" description="Saldos, vencimientos, abonos y ajustes por documento."
-            Icon={HandCoins} onClick={() => setAbierto('cartera')} ctaLabel="Consultar reporte" tone="teal" />
+            Icon={HandCoins} onClick={() => setAbierto('cartera')} ctaLabel="Ver saldos y vencimientos" tone="success" alignStart
+            className="border-success-line bg-success-soft/40 md:col-span-2 xl:col-span-1" />
           <ActionCard title="DTE con retenciones de renta" description="Retenciones de ventas por documento y total del período."
-            Icon={Percent} onClick={() => setAbierto('retenciones')} ctaLabel="Consultar reporte" tone="teal" />
+            Icon={Percent} onClick={() => setAbierto('retenciones')} ctaLabel="Ver retenciones" tone="warn" alignStart />
         </GrupoReportes>
         <GrupoReportes titulo="Ventas">
           <ActionCard title="Resumen de venta" description="Saldo, cobros y retenciones de una venta."
-            Icon={Receipt} onClick={() => setAbierto('venta')} ctaLabel="Consultar reporte" tone="sky" />
+            Icon={Receipt} onClick={() => setAbierto('venta')} ctaLabel="Elegir una venta" tone="sky" alignStart />
           <ActionCard title="Resumen general de ventas" description="Ingresos, clientes e indicadores fiscales por período."
-            Icon={ChartColumn} onClick={() => setAbierto('general')} ctaLabel="Consultar reporte" tone="sky" />
+            Icon={ChartColumn} onClick={() => setAbierto('general')} ctaLabel="Ver indicadores del período" tone="sky" alignStart />
           {permiteLibro && <ActionCard title="Libro de ventas a contribuyentes" description="Detalle mensual por fecha de emisión."
-            Icon={BookOpenText} onClick={() => setAbierto('libro')} ctaLabel="Consultar reporte" tone="sky" />}
+            Icon={BookOpenText} onClick={() => setAbierto('libro')} ctaLabel="Ver libro mensual" tone="sky" alignStart />}
         </GrupoReportes>
       </div>
     </>
@@ -87,7 +88,7 @@ export function Reportes({ permiteLibro = false }: { permiteLibro?: boolean }) {
 function GrupoReportes({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section aria-label={titulo} className="space-y-2.5">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h2>
+      <h2 className="text-base font-semibold text-navy">{titulo}</h2>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{children}</div>
     </section>
   )
@@ -172,7 +173,7 @@ function SelectorVenta({ filtros, aplicar, elegir }: {
             </Field>
           </div>
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-6">
-            <Button size="sm" variant="ghost" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar filtros</Button>
+            <Button size="sm" variant="secondary" onClick={() => { setBorrador(sinFiltros); aplicar(sinFiltros) }}>Limpiar filtros</Button>
             <Button size="sm" icon={SearchIcon} type="submit">Buscar ventas</Button>
           </div>
         </form>
@@ -211,7 +212,7 @@ function ResultadosVentas({ filtros, elegir }: { filtros: Filtros; elegir: (vent
               ]} />
             </>,
             estado: estado ? <InsigniaCobro {...estado} /> : undefined,
-            acciones: <Button size="sm" variant="secondary" onClick={() => elegir(venta)}>Ver detalle</Button>,
+            acciones: <Button size="sm" variant="info" onClick={() => elegir(venta)}>Ver detalle</Button>,
           }
         })} />
       <Pagination page={consulta.data.page} pageSize={consulta.data.pageSize} total={total}
@@ -276,7 +277,7 @@ function VistaReporte({ id, pendienteFiscal }: { id: number; pendienteFiscal: bo
       </dl>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Cifra etiqueta="Total de la venta" valor={monto(r.totalPagar, moneda)} />
-        <Cifra etiqueta="Total abonado" valor={monto(r.totalCobrado, moneda)} />
+        <Cifra etiqueta="Total abonado" valor={monto(r.totalCobrado, moneda)} tono="positivo" />
         <Cifra etiqueta="Retenciones" valor={monto(r.totalRetenido, moneda)} />
         <Cifra etiqueta="Notas de crédito" valor={monto(r.totalNotas, moneda)} />
       </dl>

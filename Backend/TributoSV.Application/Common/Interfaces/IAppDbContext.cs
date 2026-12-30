@@ -58,6 +58,7 @@ public interface IAppDbContext
     Task<IDbContextTransaction> IniciarTransaccionAsync(CancellationToken ct, IsolationLevel aislamiento = IsolationLevel.ReadCommitted);
     Task<bool> BloquearDocumentoAsync(long id, string usuarioId, CancellationToken ct);
     Task BloquearGrupoPresupuestoAsync(long empresaId, Guid grupo, CancellationToken ct);
+    Task BloquearRespaldosFiscalesAsync(long empresaId, CancellationToken ct);
     Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct);
     Task<bool> BloquearCatalogoMaestroAsync(string codigo, CancellationToken ct);
     Task<List<string>> CodigosDesdeJsonOriginalAsync(string rutaJson, CancellationToken ct);

@@ -11,8 +11,8 @@ public static partial class ReglasFinancieras
 {
     public const decimal Tasa = 0.10m;
 
-    public static decimal Saldo(decimal total, decimal cobros, decimal retencion, decimal notas)
-        => total - cobros - retencion - notas;
+    public static decimal Saldo(decimal total, decimal cobros, decimal retencion, decimal notas, decimal ajustes = 0m)
+        => total - cobros - retencion - notas - ajustes;
 
     public static string EstadoSaldo(decimal saldo, decimal cobros)
         => saldo == 0m ? "LIQUIDADO" : cobros > 0m ? "PARCIAL" : "PENDIENTE";

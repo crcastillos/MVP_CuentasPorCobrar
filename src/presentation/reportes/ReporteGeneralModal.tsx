@@ -34,7 +34,6 @@ export function ReporteGeneralModal({ cerrar, pagina = false }: { cerrar: () => 
         <CollapsibleSection
           title="Filtros del período"
           summary={`${formatIsoDateShort(filtros.desde)}–${formatIsoDateShort(filtros.hasta)}`}
-          defaultOpen
         >
           <FiltrosResumenVentasForm filtros={filtros} aplicar={aplicar} />
         </CollapsibleSection>

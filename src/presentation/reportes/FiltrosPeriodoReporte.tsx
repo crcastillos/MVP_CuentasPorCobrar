@@ -76,7 +76,7 @@ export function FiltrosPeriodoReporte({ prefijo, filtros, aplicar }: {
           const iniciales: FiltrosReporteGeneral = { ...getMonthRange(), ambiente: '01' }
           setBorrador(iniciales)
           aplicar(iniciales)
-        }}>Restablecer</Button>
+        }}>Limpiar filtros</Button>
         <Button type="submit">Consultar período</Button>
       </div>
     </form>

@@ -14,12 +14,12 @@ public sealed partial class CuentasPorCobrarService
             .Where(d => d.Id == id && d.TipoDte == "03")
             .Select(d => new { d.CodigoGeneracion, d.NumeroControl }).SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Comprobante de crédito fiscal no encontrado.");
-        var codigo = ccf.CodigoGeneracion.ToUpperInvariant();
+        var codigo = ccf.CodigoGeneracion?.ToUpperInvariant();
         var query = _db.DocumentosDeCartera(usuario).AsNoTracking().Where(d => d.TipoDte == "05"
             && d.Relacionados.Any(r => r.TipoDocumento == "03" && r.TipoGeneracion == 2
                 && r.NumeroDocumento.ToUpper() == codigo));
         if (TextoListado(buscar) is { } texto)
-            query = query.Where(d => d.NumeroControl.ToUpper().Contains(texto) || d.CodigoGeneracion.ToUpper().Contains(texto));
+            query = query.Where(d => d.NumeroControl != null && d.NumeroControl.ToUpper().Contains(texto) || d.CodigoGeneracion != null && d.CodigoGeneracion.ToUpper().Contains(texto));
         if (estado == "PENDIENTE") query = query.Where(d => !_db.AplicacionesNotasCredito
             .Any(a => a.NotaId == d.Id && a.DocumentoId == id));
         if (estado == "APLICADA") query = query.Where(d => _db.AplicacionesNotasCredito
@@ -127,7 +127,7 @@ public sealed partial class CuentasPorCobrarService
             return new(nota, null, nota.TotalPagar, "La nota debe identificar un único CCF electrónico.");
         var codigo = uuid.ToString("D").ToUpperInvariant();
         var candidatos = await _db.DocumentosDeCartera(usuario).AsNoTracking().Include(d => d.Emisor).Include(d => d.Receptor)
-            .Where(d => d.TipoDte == "03" && d.CodigoGeneracion.ToUpper() == codigo)
+            .Where(d => d.TipoDte == "03" && d.CodigoGeneracion != null && d.CodigoGeneracion.ToUpper() == codigo)
             .Take(2).ToListAsync(ct);
         if (candidatos.Count != 1)
             return new(nota, null, nota.TotalPagar, "No se encontró un CCF relacionado que se pueda aplicar.");
@@ -141,6 +141,8 @@ public sealed partial class CuentasPorCobrarService
             .Select(i => i.NumeroDocumento).ToListAsync(ct);
         if (referencias.Count == 0 || referencias.Any(r => !string.Equals(r, codigo, StringComparison.OrdinalIgnoreCase)))
             return new(nota, ccf, nota.TotalPagar, "Los ítems de la nota no coinciden con el CCF relacionado.");
+        if (nota.JsonOriginal is null)
+            return new(nota, ccf, nota.TotalPagar, "La nota no tiene contenido fiscal verificable.");
         using var json = JsonDocument.Parse(nota.JsonOriginal);
         var importe = json.RootElement.TryGetProperty("resumen", out var resumen)
             ? ReglasFinancieras.DecimalDe(resumen, "totalPagar") : null;

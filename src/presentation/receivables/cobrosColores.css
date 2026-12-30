@@ -193,12 +193,25 @@ body:has([data-color-modulo='cobros'][data-color-modulo]) :is([data-slot='sideba
   box-shadow: none;
 }
 
-/* Botón secundario: contorno azul. */
+/*
+ * El teal conserva su significado propio (válido, correcto, en regla) y no se funde con el azul del módulo.
+ * modulos.css lo remapea al color del módulo; en Cobros eso dejaba «válido», «cobrado» y la marca en el mismo azul.
+ */
+[data-color-modulo='cobros'][data-color-modulo],
+body:has([data-color-modulo='cobros'][data-color-modulo]) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) {
+  --color-teal: var(--base-color-teal);
+  --color-teal-deep: var(--base-color-teal-deep);
+  --color-teal-soft: var(--base-color-teal-soft);
+  --color-teal-line: var(--base-color-teal-line);
+}
+
+/* Botón secundario: contorno neutro. El azul queda para la acción primaria, la principal de fila (info) y la selección;
+   si todo es azul, nada se distingue (jerarquia-de-acciones.md). */
 [data-color-modulo='cobros'][data-color-modulo] [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']):not([data-sin-color] *),
 body:has([data-color-modulo='cobros'][data-color-modulo]) :is([role='dialog'], [role='alertdialog']):not([data-sidebar], :has([data-sin-color])) [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
-  border: 1px solid var(--modulo);
+  border: 1px solid #8f9098;
   background: #fff;
-  color: var(--modulo-texto);
+  color: var(--foreground);
 }
 
 /* Filtros como etiquetas del kit. */

@@ -131,7 +131,14 @@ function FiltrosCartera({ iniciales, aplicar }: {
           <option value="01">Producción</option><option value="00">Pruebas</option>
         </SelectInput>
       </Field>
-      <Button type="submit" className="max-sm:col-span-2 max-sm:min-h-11"><Search aria-hidden="true" className="size-4" />Consultar</Button>
+      <div className="flex gap-2 max-sm:col-span-2">
+        <Button type="submit" className="max-sm:min-h-11 max-sm:flex-1"><Search aria-hidden="true" className="size-4" />Consultar</Button>
+        <Button type="button" variant="secondary" className="max-sm:min-h-11 max-sm:flex-1" onClick={() => {
+          const inicio = filtrosIniciales()
+          setBorrador(inicio)
+          aplicar(inicio)
+        }}>Limpiar filtros</Button>
+      </div>
     </form>
   )
 }
@@ -195,7 +202,7 @@ function ResultadosCartera({ reporte, errorConsulta, recargar, abrirDetalle }: {
             <Cifra etiqueta={'Saldo vencido · ' + moneda} valor={monto(saldoVencido, moneda)} tono={saldoVencido > 0 ? 'alerta' : 'normal'} />
           </dl>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {valores(importes).slice(0, 4).map((valor, i) => <Cifra key={columnas[i]} etiqueta={columnas[i]} valor={monto(valor, moneda)} />)}
+            {valores(importes).slice(0, 4).map((valor, i) => <Cifra key={columnas[i]} etiqueta={columnas[i]} valor={monto(valor, moneda)} tono={i === 1 ? 'positivo' : 'normal'} />)}
           </dl>
         </section>
       ))}
@@ -216,7 +223,7 @@ function valores(i: DocumentoCartera['importes']) {
 function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCartera[]; abrirDetalle: AbrirDetalle }) {
   function renderValor(tipo: 'abonos' | 'retencion' | null, documento: DocumentoCartera, valor: number) {
     const importe = monto(valor, documento.moneda)
-    if (!tipo) return <span className="whitespace-nowrap">{importe}</span>
+    if (!tipo || valor === 0) return <span className="whitespace-nowrap">{importe}</span>
     const etiqueta = tipo === 'abonos' ? 'abonos' : 'retención aplicada'
     return (
       <BotonBase unstyled type="button" aria-haspopup="dialog"
@@ -234,7 +241,7 @@ function TablaCartera({ documentos, abrirDetalle }: { documentos: DocumentoCarte
       texto: [d.numeroControl, d.cliente, d.identificacionCliente, d.estadoTexto].join(' '),
       filtro: d.estadoTexto,
       estado: <div className="space-y-1">
-        <InsigniaCobro tono={d.diasVencido > 0 ? 'vencido' : d.importes.saldo <= 0 ? 'correcto' : 'proceso'} texto={d.estadoTexto} />
+        <InsigniaCobro tono={d.diasVencido > 0 ? 'vencido' : d.importes.saldo <= 0 ? 'correcto' : d.estadoTexto.startsWith('Parcial') ? 'proceso' : 'neutro'} texto={d.estadoTexto} />
         {d.diasVencido > 0 && <p className="text-xs font-semibold text-destructive">{d.diasVencido} días de mora</p>}
         <p className="text-xs text-muted-foreground">{d.condicionTexto}</p>
       </div>,

@@ -5,7 +5,7 @@ namespace TributoSV.Infrastructure.Reports;
 
 public static class ReporteCarteraExcel
 {
-    private const int Columnas = 15;
+    private const int Columnas = 16;
     private const int PrimeraColumnaImportes = 11;
     private const string FormatoImporte = "#,##0.00;(#,##0.00);0.00";
     private static readonly XLColor Azul = XLColor.FromHtml("#0F2F63");
@@ -18,7 +18,7 @@ public static class ReporteCarteraExcel
         hoja.ShowGridLines = false;
         hoja.Style.Font.FontSize = 10;
         hoja.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-        double[] anchos = [12, 12, 36, 30, 19, 13, 13, 9, 9, 9, 14, 14, 14, 14, 15];
+        double[] anchos = [12, 12, 36, 30, 19, 13, 13, 9, 9, 9, 14, 14, 14, 14, 14, 15];
         for (var i = 0; i < anchos.Length; i++) hoja.Column(i + 1).Width = anchos[i];
         hoja.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         hoja.PageSetup.FitToPages(1, 0);
@@ -52,7 +52,7 @@ public static class ReporteCarteraExcel
         var encabezado = fila + 1;
         string[] titulos = ["Emisión", "Vencimiento", "Número de control", "Cliente", "NIT o documento",
             "Condición", "Estado", "Días vencido", "Moneda", "N.º abonos", "Total DTE", "Abonos vigentes", "Retención aplicada",
-            "Notas aplicadas", "Saldo"];
+            "Notas aplicadas", "Ajustes aplicados", "Saldo"];
         for (var i = 0; i < titulos.Length; i++) hoja.Cell(encabezado, i + 1).Value = titulos[i];
         Cabecera(hoja.Range(encabezado, 1, encabezado, Columnas));
         hoja.Row(encabezado).Height = 27;
@@ -114,7 +114,7 @@ public static class ReporteCarteraExcel
 
     private static void Importes(IXLWorksheet hoja, int fila, ImportesCarteraDto importes)
     {
-        decimal[] valores = [importes.TotalDte, importes.Abonos, importes.RetencionAplicada, importes.NotasAplicadas, importes.Saldo];
+        decimal[] valores = [importes.TotalDte, importes.Abonos, importes.RetencionAplicada, importes.NotasAplicadas, importes.AjustesAplicados, importes.Saldo];
         for (var i = 0; i < valores.Length; i++) hoja.Cell(fila, PrimeraColumnaImportes + i).Value = valores[i];
         hoja.Range(fila, PrimeraColumnaImportes, fila, Columnas).Style.NumberFormat.Format = FormatoImporte;
         hoja.Cell(fila, Columnas).Style.Font.Bold = true;

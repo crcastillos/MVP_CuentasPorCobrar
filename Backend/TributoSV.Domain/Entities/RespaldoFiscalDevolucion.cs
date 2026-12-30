@@ -53,3 +53,13 @@ public sealed class EventoRespaldoFiscalDevolucion
     public required string Antes { get; set; }
     public required string Despues { get; set; }
 }
+
+/// <summary>Asocia un evento recibido a su documento original, sin requerir devolución física.</summary>
+public sealed class InvalidacionDocumento
+{
+    public long Id { get; set; }
+    public long EmpresaId { get; set; }
+    public long DocumentoId { get; set; }
+    public long RespaldoId { get; set; }
+    public RespaldoFiscalDevolucion Respaldo { get; set; } = null!;
+}

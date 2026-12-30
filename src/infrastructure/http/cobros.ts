@@ -8,6 +8,10 @@ export interface Pagina<T> {
 }
 
 export interface ResumenFinanciero {
+  ventaId: number | null
+  totalAjustes?: number | string; ajustesPorConciliar?: number | string; excedentePorConciliar?: number | string
+  dteInvalidado?: boolean
+  saldoPorConciliar?: number | string | null
   anticipo?: AnticipoCuenta | null
   documentoId: number
   revision: number

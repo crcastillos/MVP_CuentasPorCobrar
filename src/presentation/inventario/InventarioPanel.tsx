@@ -515,7 +515,7 @@ function ExistenciasPanel() {
       texto: `${x.codigo} ${x.producto} ${x.bodega} ${x.estante}`,
       datos: <><p>{x.bodega} · {x.estante}</p><p>Disponible <strong>{x.cantidad}</strong></p>
         {x.fisico != null && <p>Físico <strong>{x.fisico}</strong></p>}
-        {x.pendienteDisposicion != null && <p>Pendiente de disposición <strong>{x.pendienteDisposicion}</strong></p>}</>,
+        {x.pendienteDisposicion != null && <p>Pendiente de baja o recuperación <strong>{x.pendienteDisposicion}</strong></p>}</>,
       acciones: <Button size="sm" variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>,
     }))} />}
     {detalle && <Card className="space-y-3 p-4">

@@ -34,9 +34,21 @@ public sealed class RespaldosDevolucionController(AppDbContext db, AccesoCuenta 
                     .OrderBy(c => c.DevolucionId).ThenBy(c => c.Id)
                     .Select(c => new { c.DevolucionId, c.VentaId, c.LineaDevolucionId, c.NumeroItemFiscal, c.Cantidad }).ToArray(),
             }).ToArrayAsync(ct);
+        var invalidacion = await db.Set<InvalidacionDocumento>().AsNoTracking()
+            .Where(x => x.EmpresaId == empresa && x.DocumentoId == documentoId)
+            .Select(x => new { respaldoId = x.RespaldoId, x.Respaldo.CodigoGeneracion, x.Respaldo.Fecha,
+                x.Respaldo.SelloRecibido, x.Respaldo.TipoVerificacion, x.Respaldo.ReferenciaVerificacion, x.Respaldo.FechaVerificacion })
+            .SingleOrDefaultAsync(ct);
+        invalidacion ??= await db.Set<CoberturaFiscalDevolucion>().AsNoTracking()
+            .Where(x => x.EmpresaId == empresa && x.DocumentoOriginalId == documentoId && x.Activa && x.Respaldo.Tipo == "invalidacion")
+            .OrderBy(x => x.RespaldoId)
+            .Select(x => new { respaldoId = x.RespaldoId, x.Respaldo.CodigoGeneracion, x.Respaldo.Fecha,
+                x.Respaldo.SelloRecibido, x.Respaldo.TipoVerificacion, x.Respaldo.ReferenciaVerificacion, x.Respaldo.FechaVerificacion })
+            .FirstOrDefaultAsync(ct);
         return Ok(new
         {
             documentoId,
+            invalidacion,
             respaldos = respaldos.Select(r => new
             {
                 r.Id, r.Tipo, r.CodigoGeneracion, r.NumeroControl, r.Fecha, estado = "vinculado", r.DocumentoId,

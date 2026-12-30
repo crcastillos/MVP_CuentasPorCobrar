@@ -9,7 +9,7 @@ namespace TributoSV.Application.Documents;
 public sealed record ReporteCobroDto(long Id, DateTime FechaUtc, short DesfaseMinutos, string Forma, string? Banco,
     string? Referencia, string? OtroMedio, string? Comentario, decimal Importe, bool Anulado);
 
-public sealed record ReporteVentaDto(string NumeroControl, string TipoDte, string Emisor, string Cliente,
+public sealed record ReporteVentaDto(string? NumeroControl, string TipoDte, string Emisor, string Cliente,
     DateOnly FechaEmision, DateOnly FechaCorte, ResumenFinancieroDto Resumen, IReadOnlyList<ReporteCobroDto> Cobros,
     string Version = "")
 {

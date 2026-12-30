@@ -57,7 +57,9 @@ public static class SaldosCartera
     }
 
     public static IQueryable<FilaSaldo> Filas(IQueryable<Documento> documentos, IAppDbContext db) => documentos
-        .Where(d => (d.TipoDte == "01" || d.TipoDte == "03") && (d.Estado == EstadoDocumento.Validado || d.Estado == EstadoDocumento.PendienteFiscal))
+        .Where(d => (d.TipoDte == "01" || d.TipoDte == "03") && (d.Estado == EstadoDocumento.Validado || d.Estado == EstadoDocumento.PendienteFiscal)
+            && !db.Set<InvalidacionDocumento>().Any(i => i.EmpresaId == d.EmpresaId && i.DocumentoId == d.Id)
+            && !db.Set<CoberturaFiscalDevolucion>().Any(c => c.EmpresaId == d.EmpresaId && c.DocumentoOriginalId == d.Id && c.Activa && c.Respaldo.Tipo == "invalidacion"))
         .Select(d => new FilaSaldo
         {
             Id = d.Id,
@@ -67,7 +69,8 @@ public static class SaldosCartera
             Saldo = d.TotalPagar
                 - db.CobrosDocumentos.Where(c => c.DocumentoId == d.Id && c.AnuladoEn == null).Sum(c => c.Importe)
                 - db.RetencionesDocumentos.Where(r => r.DocumentoId == d.Id && r.Vigente).SelectMany(r => r.Items).Sum(i => i.Importe)
-                - db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe),
+                - db.AplicacionesNotasCredito.Where(n => n.DocumentoId == d.Id && n.RetiradaEn == null).Sum(n => n.Importe)
+                - db.Set<AjusteRetorno>().Where(a => a.DocumentoId == d.Id && a.Estado == "aplicado").Sum(a => a.Importe),
             Credito = d.CondicionPago != null && d.CondicionPago.Condicion == CondicionPago.Credito,
             Vencimiento = d.CondicionPago == null ? null : d.CondicionPago.FechaVencimiento,
         });

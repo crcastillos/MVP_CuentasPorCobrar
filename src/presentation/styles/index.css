@@ -181,3 +181,12 @@
   [data-slot='sheet-overlay'][data-state='open'] { animation: overlay-in 0.2s ease-out; }
   [data-slot='sheet-overlay'][data-state='closed'] { animation: overlay-out 0.2s ease-in; }
 }
+
+/* Tarjeta de DTE registrado (móvil): enlace extendido y áreas táctiles de 44 px (Modern Web Guidance: card, form-factor-adaptation). */
+.dte-card:has(.dte-card-link) { cursor: pointer; }
+.dte-card .dte-card-link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.dte-card :is(a, button):not(.dte-card-link) { position: relative; z-index: 1; }
+.dte-card:has(.dte-card-link:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .dte-card :is(button, a) { min-block-size: 44px; min-inline-size: 44px; }
+}

@@ -31,6 +31,7 @@ public sealed class VentaPresupuestoConfiguration : IEntityTypeConfiguration<Ven
 
     public void Configure(EntityTypeBuilder<DescargoVenta> b)
     {
+        b.HasAlternateKey(x => new { x.EmpresaId, x.VentaId, x.Id });
         b.ToTable("descargos_venta", t => t.HasCheckConstraint("ck_descargo_venta_cantidad",
             "cantidad > 0 AND cantidad < 100000000000000 AND scale(cantidad) <= 4"));
         b.HasIndex(x => new { x.EmpresaId, x.VentaId });

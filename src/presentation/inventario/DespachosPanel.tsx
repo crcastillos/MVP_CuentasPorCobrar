@@ -1,3 +1,4 @@
+import { ReintegroVenta } from './ReintegroVenta'
 import { useCallback, useRef, useState } from 'react'
 import { consultarDespacho, listarDespachos, registrarDespacho, type EstadoEntrega } from '../../infrastructure/http/despachos'
 import { ApiError } from '../../infrastructure/http/client'
@@ -27,7 +28,7 @@ export function DespachosPanel({ devolver }: { devolver?: (id: number) => void }
   const [venta, setVenta] = useState<number>()
   const leer = useCallback((signal: AbortSignal) => listarDespachos(pagina, tamano, buscar, estado, signal), [pagina, tamano, buscar, estado])
   const lista = useLecturaFinanciera(leer)
-  if (venta !== undefined) return <Detalle id={venta} devolver={devolver} volver={() => { setVenta(undefined); lista.recargar() }} />
+  if (venta !== undefined) return <DetalleDespacho id={venta} devolver={devolver} volver={() => { setVenta(undefined); lista.recargar() }} />
   return <section className="space-y-4">
     <PageHeader title="Despachos" description="Consulta y registra las entregas físicas de ventas." actions={<Button variant="secondary" onClick={lista.recargar}>Actualizar</Button>} />
     <BarraListado etiqueta="Buscar venta" buscar={buscar} alBuscar={v => { setBuscar(v); setPagina(1) }} placeholder="Presupuesto o número de control"
@@ -44,9 +45,10 @@ export function DespachosPanel({ devolver }: { devolver?: (id: number) => void }
     </>}
   </section>
 }
-function Detalle({ id, volver, devolver }: { id: number; volver: () => void; devolver?: (id: number) => void }) {
+export function DetalleDespacho({ id, volver, devolver, soloConsulta = false }: { id: number; volver: () => void; devolver?: (id: number) => void; soloConsulta?: boolean }) {
   const leer = useCallback((signal: AbortSignal) => consultarDespacho(id, signal), [id])
   const consulta = useLecturaFinanciera(leer)
+  const [reintegro, setReintegro] = useState(false)
   const [abierto, setAbierto] = useState(false), [revision, setRevision] = useState(false)
   const [valores, setValores] = useState<Record<number, string>>({}), [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false), [incierto, setIncierto] = useState(false), [conflicto, setConflicto] = useState(false)
@@ -78,19 +80,22 @@ function Detalle({ id, volver, devolver }: { id: number; volver: () => void; dev
     } finally { setOcupado(false) }
   }
   return <section className="space-y-4">
-    <Button variant="secondary" onClick={volver}>Volver a despachos</Button>
-    {devolver && <Button variant="secondary" onClick={() => devolver(id)}>Registrar devolución</Button>}
+    {!soloConsulta && <Button variant="secondary" onClick={volver}>Volver a despachos</Button>}
+    {!soloConsulta && devolver && <Button variant="secondary" onClick={() => devolver(id)}>Registrar devolución</Button>}
     {consulta.error ? <ErrorState message="No pudimos consultar la entrega." onRetry={consulta.recargar} /> : !d ? <LoadingState label="Consultando entrega…" /> : <>
       <PageHeader title={`Entrega · ${d.referencia}`} description={`Versión ${d.numeroVersion} · Venta del ${fecha(d.fechaVenta)}`}
-        actions={d.estadoEntrega !== 'completo' ? <Button disabled={!d.puedeDespachar || d.estadoFiscal !== 'registrado' || d.estadoEntrega === 'sin_verificar'} className="disabled:opacity-50" onClick={() => { setAbierto(true); setError(''); setMensaje('') }}>Registrar entrega</Button> : undefined} />
+        actions={!soloConsulta && d.estadoEntrega !== 'completo' ? <Button disabled={d.dteInvalidado || !d.puedeDespachar || d.estadoFiscal !== 'registrado' || d.estadoEntrega === 'sin_verificar'} className="disabled:opacity-50" onClick={() => { setAbierto(true); setError(''); setMensaje('') }}>Registrar entrega</Button> : undefined} />
       <div className="flex flex-wrap gap-2"><Estado valor={d.estadoEntrega} /><Badge tone={d.estadoFiscal === 'pendiente' ? 'warn' : 'success'}>{d.estadoFiscal === 'pendiente' ? 'Datos fiscales pendientes' : 'Datos fiscales registrados'}</Badge></div>
-      {d.estadoEntrega !== 'completo' && (!d.puedeDespachar || d.estadoFiscal !== 'registrado' || d.estadoEntrega === 'sin_verificar') &&
+      {d.estadoEntrega !== 'completo' && (d.dteInvalidado || !d.puedeDespachar || d.estadoFiscal !== 'registrado' || d.estadoEntrega === 'sin_verificar') &&
         <p className="text-sm text-slate">{d.motivo ?? (d.estadoFiscal === 'pendiente' ? 'Completa los datos fiscales antes de registrar la entrega.' : 'Esta entrega no está disponible para registro.')}</p>}
+      {!soloConsulta && d.dteInvalidado && <Button variant="secondary" onClick={() => setReintegro(true)}>Reintegrar mercancía no entregada</Button>}
+      {reintegro && <ReintegroVenta ventaId={id} cerrar={() => setReintegro(false)} guardado={() => { setReintegro(false); setMensaje("Reintegro registrado."); consulta.recargar() }} />}
+      {d.dteInvalidado && <p role="status" className="rounded-lg bg-warning-soft p-3 text-sm text-warning">DTE invalidado. No se pueden registrar nuevas entregas. Puedes consultar el historial y registrar devoluciones de bienes entregados.</p>}
       {mensaje && <p role="status" className="text-success">{mensaje}</p>}
       <ListadoRegistros etiqueta="Productos de la venta" encabezados={['Código', 'Producto', 'Cantidades', 'Origen']}
         filas={d.lineas.map(l => ({ id: l.lineaId, codigo: l.codigo ?? '—', titulo: l.nombre,
-          datos: <><p>Unidad: {l.unidad ?? 'Sin verificar'}</p><p>Facturado: {l.facturada}</p><p>Despachado: {l.despachada ?? 'Sin verificar'}</p><p>Pendiente: {l.pendiente ?? 'Sin verificar'}</p></>,
-          estado: <div className="space-y-2">{l.origenes.map(o => <p key={o.descargoId}>{o.bodega} · {o.estante}{o.lote && ` · Lote ${o.lote}`}{o.serie && ` · Serie ${o.serie}`}{o.caducidad && ` · Vence ${fecha(o.caducidad)}`}{o.motivo && ` · ${o.motivo}`}</p>)}</div> }))} />
+          datos: <><p>Unidad: {l.unidad ?? 'Sin verificar'}</p><p>Facturado: {l.facturada}</p><p>Despachado: {l.despachada ?? 'Sin verificar'}</p><p>Pendiente: {l.pendiente ?? 'Sin verificar'}</p><p>Devuelta: {l.devuelta ?? 'Sin verificar'}</p><p>Reintegrada: {l.reintegrada ?? 'Sin verificar'}</p><p>No entregada bloqueada: {l.noEntregadaBloqueada ?? 'Sin verificar'}</p></>,
+          estado: <div className="space-y-2">{l.origenes.map(o => <div key={o.descargoId}><p>{o.bodega} · {o.estante}{o.lote && ` · Lote ${o.lote}`}{o.serie && ` · Serie ${o.serie}`}{o.caducidad && ` · Vence ${fecha(o.caducidad)}`}{o.motivo && ` · ${o.motivo}`}</p><p className="text-xs text-slate">Devuelta: {o.devuelta ?? 'Sin verificar'} · Reintegrada: {o.reintegrada ?? 'Sin verificar'} · No entregada bloqueada: {o.noEntregadaBloqueada ?? 'Sin verificar'}</p></div>)}</div> }))} />
       <h2 className="text-lg font-semibold">Historial de entregas</h2>
       {!d.historial.length && <p className="text-sm text-slate">No hay entregas registradas.</p>}
       {d.historial.map(h => <div key={h.id} className="border-l-2 border-line pl-4"><p className="font-semibold">{fecha(h.fecha)} · {h.confirmadoPor}</p>{h.lineas.map(l => <p key={l.descargoId} className="text-sm">{l.nombre} · {l.cantidad}{l.lote && ` · Lote ${l.lote}`}{l.serie && ` · Serie ${l.serie}`}</p>)}</div>)}

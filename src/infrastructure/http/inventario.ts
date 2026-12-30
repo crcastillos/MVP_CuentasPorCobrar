@@ -105,7 +105,7 @@ export const consultarIngreso = (id: number, signal: AbortSignal) =>
 type OpcionKardex = { id: number; codigo: string; nombre: string | null }
 export type FiltroKardex = { productoId: string; bodegaId: string; estanteId: string; desde: string; hasta: string }
 type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & {
-  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna' | 'descargo_venta' | 'devolucion_cliente'; valeId?: number | null; documentoId?: number | null; devolucionId?: number | null; condicion?: string | null; disponible?: string | null; pendienteDisposicion?: string | null
+  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna' | 'descargo_venta' | 'devolucion_cliente' | 'reintegro_invalidacion'; reintegroId?: number | null; descargoReintegradoId?: number | null; documentoReintegradoId?: number | null; valeId?: number | null; documentoId?: number | null; devolucionId?: number | null; condicion?: string | null; disponible?: string | null; pendienteDisposicion?: string | null
 }
 export const filtrosKardex = (signal: AbortSignal) =>
   apiFetch<{ productos: OpcionKardex[]; bodegas: OpcionKardex[]; estantes: (OpcionKardex & { bodegaId: number })[] }>(

@@ -23,7 +23,8 @@ public sealed record DocumentoResumenDto(
     int? DiasCredito = null,
     decimal? SaldoPendiente = null,
     string? Moneda = null,
-    decimal? RetencionAplicada = null);
+    decimal? RetencionAplicada = null,
+    long? VentaId = null);
 
 public sealed record DocumentoItemDto(
     int NumItem,
@@ -62,7 +63,8 @@ public sealed record DocumentoDetalleDto(
     string? SelloRecibido = null,
     string? EstadoFiscal = null,
     int? RevisionFiscal = null,
-    string? Observaciones = null);
+    string? Observaciones = null,
+    long? VentaId = null);
 
 public sealed record DocumentQuery(
     string? TipoDte,

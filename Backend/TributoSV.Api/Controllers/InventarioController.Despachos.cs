@@ -23,9 +23,11 @@ public sealed partial class InventarioController
     private const string LoteVencidoDespacho = "Este lote venció. Revisa la entrega antes de continuar.";
 
     private sealed record OrigenDespachoDto(long DescargoId, string Bodega, string Estante, string? Lote, string? Serie,
-        DateOnly? Caducidad, string Cantidad, string? Despachada, string? Pendiente, bool PuedeDespachar, string? Motivo);
+        DateOnly? Caducidad, string Cantidad, string? Despachada, string? Pendiente, bool PuedeDespachar, string? Motivo,
+        string? Devuelta, string? Reintegrada, string? NoEntregadaBloqueada);
     private sealed record LineaDespachoDto(long LineaId, string? Codigo, string Nombre, string? Unidad,
-        string Facturada, string? Despachada, string? Pendiente, OrigenDespachoDto[] Origenes);
+        string Facturada, string? Despachada, string? Pendiente, OrigenDespachoDto[] Origenes,
+        string? Devuelta, string? Reintegrada, string? NoEntregadaBloqueada);
 
     [HttpGet("despachos")]
     public async Task<IActionResult> ListarDespachos(int pagina, int tamano, string? buscar, string? estado, CancellationToken ct)
@@ -122,6 +124,12 @@ public sealed partial class InventarioController
                 throw new ConflictException("Esta confirmación ya se usó con otros datos.", "DESPACHO_CLAVE");
             return Ok(new { despachoId = anterior.Id, detalle = await DetalleDespacho(venta, hoy, ct) });
         }
+        var bloqueado = await db.Database.SqlQuery<long>($"SELECT id AS \"Value\" FROM documentos WHERE id = {venta.DocumentoId} AND empresa_id = {empresa} FOR UPDATE").ToListAsync(ct);
+        if (bloqueado.Count != 1) return NotFound();
+        if (await db.Set<InvalidacionDocumento>().AnyAsync(i => i.EmpresaId == empresa && i.DocumentoId == venta.DocumentoId, ct) ||
+            await db.Set<CoberturaFiscalDevolucion>().AnyAsync(c => c.EmpresaId == empresa && c.DocumentoOriginalId == venta.DocumentoId &&
+                c.Activa && c.Respaldo.Tipo == "invalidacion", ct))
+            throw new ConflictException("El DTE está invalidado. No se permiten nuevos despachos.", "DTE_INVALIDADO");
         if (!venta.SeguimientoDespacho || !FiscalRegistradoDespacho(venta))
             throw new ConflictException(venta.SeguimientoDespacho ? CompletarDatosDespacho :
                 "Esta venta anterior no tiene entrega verificada.", "DESPACHO_NO_PERMITIDO");
@@ -160,6 +168,7 @@ public sealed partial class InventarioController
         VentasDespachables(empresa).Include(v => v.Documento)
             .Include(v => v.Descargos).ThenInclude(d => d.PresupuestoLinea)
             .Include(v => v.Descargos).ThenInclude(d => d.IngresoLinea).ThenInclude(i => i.Estante).ThenInclude(e => e.Bodega)
+            .Include(v => v.Descargos).ThenInclude(d => d.IngresoLinea).ThenInclude(i => i.Ingreso)
             .Include(v => v.Despachos).ThenInclude(d => d.Lineas).AsSplitQuery().SingleOrDefaultAsync(v => v.Id == ventaId, ct);
 
     private async Task<object> DetalleDespacho(VentaPresupuesto venta, DateOnly hoy, CancellationToken ct)
@@ -171,10 +180,17 @@ public sealed partial class InventarioController
             Referencia = versiones.Where(v => v.NumeroVersion == 1).Select(v => v.NumeroComercial ?? v.Id).First(),
         }).SingleAsync(ct);
         var entregas = CantidadesDespachadas(venta);
+        var reintegradas = await CantidadesReintegradas(venta.EmpresaId, venta.Id, ct);
+        var devueltas = await db.Set<LineaDevolucionCliente>().AsNoTracking()
+            .Where(d => d.EmpresaId == venta.EmpresaId && d.VentaId == venta.Id)
+            .GroupBy(d => d.DescargoId).Select(g => new { Id = g.Key, Cantidad = g.Sum(d => d.Cantidad) })
+            .ToDictionaryAsync(x => x.Id, x => x.Cantidad, ct);
         var fiscal = FiscalRegistradoDespacho(venta);
+        var invalidado = await db.Set<InvalidacionDocumento>().AnyAsync(i => i.EmpresaId == venta.EmpresaId && i.DocumentoId == venta.DocumentoId, ct) ||
+            await db.Set<CoberturaFiscalDevolucion>().AnyAsync(c => c.EmpresaId == venta.EmpresaId && c.DocumentoOriginalId == venta.DocumentoId && c.Activa && c.Respaldo.Tipo == "invalidacion", ct);
         var estado = !venta.SeguimientoDespacho ? EntregaSinVerificar : venta.Despachos.Count == 0 ? EntregaPendiente :
             venta.Descargos.Any(d => d.Cantidad > entregas.GetValueOrDefault(d.Id)) ? EntregaParcial : EntregaCompleta;
-        var motivo = MotivoDespacho(estado, fiscal, venta.Descargos.Any(d =>
+        var motivo = invalidado ? "El DTE está invalidado. No se permiten nuevos despachos." : MotivoDespacho(estado, fiscal, venta.Descargos.Any(d =>
             (d.IngresoLinea.Caducidad is null || d.IngresoLinea.Caducidad >= hoy) && d.Cantidad > entregas.GetValueOrDefault(d.Id)));
         var lineas = venta.Descargos.GroupBy(d => d.PresupuestoLineaId).OrderBy(g => g.First().PresupuestoLinea.Posicion)
             .Select(g =>
@@ -192,8 +208,12 @@ public sealed partial class InventarioController
                         var motivoOrigen = motivo ?? (pendiente == 0 ? "Este origen ya se entregó." :
                             i.Caducidad < hoy ? LoteVencidoDespacho : null);
                         return new OrigenDespachoDto(d.Id, i.Estante.Bodega.Nombre, i.Estante.Codigo, i.Lote, i.Serie, i.Caducidad,
-                            Abastecimiento.Exacta(d.Cantidad), MedidaDespacho(venta, cantidad), MedidaDespacho(venta, pendiente), motivoOrigen is null, motivoOrigen);
-                    }).ToArray());
+                            Abastecimiento.Exacta(d.Cantidad), MedidaDespacho(venta, cantidad), MedidaDespacho(venta, pendiente), motivoOrigen is null, motivoOrigen,
+                            MedidaDespacho(venta, devueltas.GetValueOrDefault(d.Id)), MedidaDespacho(venta, reintegradas.GetValueOrDefault(d.Id)),
+                            invalidado ? MedidaDespacho(venta, pendiente - reintegradas.GetValueOrDefault(d.Id)) : null);
+                    }).ToArray(), MedidaDespacho(venta, g.Sum(d => devueltas.GetValueOrDefault(d.Id))),
+                    MedidaDespacho(venta, g.Sum(d => reintegradas.GetValueOrDefault(d.Id))),
+                    invalidado ? MedidaDespacho(venta, facturada - despachada - g.Sum(d => reintegradas.GetValueOrDefault(d.Id))) : null);
             }).ToArray();
         var origenes = venta.Descargos.ToDictionary(d => d.Id);
         var historial = venta.Despachos.OrderByDescending(d => d.ConfirmadoEn).ThenByDescending(d => d.Id).Select(d => new
@@ -207,7 +227,7 @@ public sealed partial class InventarioController
             }).ToArray(),
         }).ToArray();
         return new { ventaId = venta.Id, venta.DocumentoId, referencia = $"P-{version.Referencia}", version.NumeroVersion,
-            venta.Documento.NumeroControl, fechaVenta = venta.FechaDescargo, estadoFiscal = EstadoFiscalDespacho(fiscal),
+            venta.Documento.NumeroControl, fechaVenta = venta.FechaDescargo, estadoFiscal = EstadoFiscalDespacho(fiscal), dteInvalidado = invalidado,
             estadoEntrega = estado, puedeDespachar = motivo is null, motivo, revision = venta.Despachos.Count, lineas, historial };
     }
 

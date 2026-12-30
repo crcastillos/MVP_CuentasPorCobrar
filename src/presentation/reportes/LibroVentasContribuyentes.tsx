@@ -95,7 +95,7 @@ function VistaLibro({ filtros }: { filtros: ParametrosLibro }) {
   }
   return <>
     <div className="libro-ventas-controles flex flex-wrap justify-end gap-2">
-      <Button disabled={!!descarga} className="max-sm:min-h-11" onClick={() => void descargar('xlsx')}>
+      <Button variant="secondary" disabled={!!descarga} className="max-sm:min-h-11" onClick={() => void descargar('xlsx')}>
         <FileSpreadsheet aria-hidden="true" className="size-4" />{descarga === 'xlsx' ? 'Preparando Excel…' : 'Descargar Excel'}
       </Button>
       <Button variant="secondary" className="max-sm:min-h-11" disabled={!!descarga} onClick={() => void descargar('pdf')}>

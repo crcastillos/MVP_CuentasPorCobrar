@@ -124,6 +124,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         => Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({$"presupuesto-version:{empresaId}:{grupo}"}, 0))", ct);
 
+    public Task BloquearRespaldosFiscalesAsync(long empresaId, CancellationToken ct)
+        => Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({$"respaldo-fiscal:{empresaId}"}, 0))", ct);
+
     public async Task BloquearCatalogoCobroAsync(long formaId, long? bancoId, CancellationToken ct)
     {
         await Database.ExecuteSqlInterpolatedAsync(

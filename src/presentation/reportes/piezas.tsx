@@ -8,7 +8,7 @@ export function CabeceraResultado({ titulo, children, acciones }: { titulo: Reac
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 space-y-0.5 text-xs break-words text-muted-foreground">
-        <h3 className="text-lg font-semibold leading-snug tabular-nums text-foreground">{titulo}</h3>
+        <h2 className="text-lg font-semibold leading-snug tabular-nums text-foreground">{titulo}</h2>
         {children}
       </div>
       {acciones}
@@ -41,6 +41,8 @@ export function Exportar({ descarga, bloqueado = false, excel, pdf }: {
 const tonos = {
   normal: 'border-border bg-card',
   principal: 'border-primary/40 bg-accent',
+  /** Lo cobrado o a favor. */
+  positivo: 'border-success-line bg-success-soft',
   alerta: 'border-destructive/40 bg-destructive-soft',
 }
 
@@ -56,7 +58,7 @@ export function Cifra({ etiqueta, valor, tono = 'normal', nota }: {
         {tono === 'alerta' && <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-destructive" />}
         {etiqueta}
       </dt>
-      <dd className={`mt-1 break-words font-bold tabular-nums ${tono === 'normal' ? 'text-lg' : 'text-2xl'} ${tono === 'alerta' ? 'text-destructive' : 'text-foreground'}`}>
+      <dd className={`mt-1 break-words font-bold tabular-nums ${tono === 'normal' || tono === 'positivo' ? 'text-lg' : 'text-2xl'} ${tono === 'alerta' ? 'text-destructive' : 'text-foreground'}`}>
         {valor}
       </dd>
       {nota && <dd className="mt-0.5 text-xs text-muted-foreground">{nota}</dd>}
