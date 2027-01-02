@@ -13,7 +13,7 @@ import { EmptyState } from '../ui/States'
 import './MainMenu.css'
 
 type VistaCompras = 'proveedores' | 'registroCompras' | 'cuentasPorPagar'
-type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones'
+type VistaBodega = 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones' | 'conteosAjustes'
 
 interface DatosTarjeta {
   id: string
@@ -337,6 +337,7 @@ const catalogosBodega: (DatosTarjeta & { id: VistaBodega })[] = [
 ]
 
 const operacionesBodega: (DatosTarjeta & { id: VistaBodega })[] = [
+  { id: 'conteosAjustes', titulo: 'Conteos y ajustes', descripcion: 'Consulta conteos y gestiona productos pendientes de baja o recuperación.', Icono: iconos.conteosAjustes, tone: 'sky' },
   { id: 'devoluciones', titulo: 'Devoluciones', descripcion: 'Registra y consulta devoluciones de clientes.', Icono: iconos.devoluciones, tone: 'sky' },
   { id: 'despachos', titulo: 'Despachos', descripcion: 'Registra y consulta las entregas de ventas.', Icono: iconos.despachos, tone: 'sky' },
   { id: 'ingresos', titulo: 'Ingresos', descripcion: 'Registra la recepción física de productos.', Icono: iconos.ingresos, tone: 'sky' },

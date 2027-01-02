@@ -1026,6 +1026,362 @@ if (process.env.DEVOLUCIONES_PRUEBA === '1') {
   assert.equal(kardexReintegro.movimientos.at(-1).pendienteDisposicion,'1')
   const pendientesAcceso = expect(await api('inventario/reintegros/pendientes'),200).items.filter(x=>x.descargoId===descargoReintegro)
   assert.equal(pendientesAcceso.length,1)
+  if (process.env.ERP0306_BAJA === '1') {
+    const lineaId = pendientesAcceso[0].ingresoLineaId
+    const rutaPosicion = `inventario/conteos-ajustes/pendientes/${lineaId}`
+    const posicion = expect(await api(rutaPosicion), 200)
+    const antes = expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0]
+    const solicitud = { clave: randomUUID(), revision: posicion.revision, ingresoLineaId: lineaId, accion: 'baja',
+      cantidad: '0.4', motivo: 'Baja de prueba', responsable: 'Operador', evidencia: 'Verificación física', verificacionFisica: true }
+    expect(await api('inventario/conteos-ajustes/disposiciones','POST',solicitud,'compras-b'),404)
+    expect(await api('inventario/conteos-ajustes/disposiciones','POST',solicitud,'compras-revisor'),403)
+    const resultado = expect(await api('inventario/conteos-ajustes/disposiciones','POST',solicitud),201)
+    assert.equal(expect(await api('inventario/conteos-ajustes/disposiciones','POST',solicitud),200).id,resultado.id)
+    const detalleBaja = expect(await api(`inventario/conteos-ajustes/${resultado.id}`),200)
+    assert.equal(detalleBaja.lineas[0].cantidad,'0.4')
+    if (process.env.ERP0306_DETALLE === '1') {
+      assert.equal(detalleBaja.lineas[0].productoId,productoReintegro)
+      assert.equal(detalleBaja.lineas[0].estanteId,estanteId)
+      assert.equal(detalleBaja.lineas[0].costoUnitario,'0.12345678')
+      assert(detalleBaja.lineas[0].fechaOrigen)
+    }
+    expect(await api(`inventario/conteos-ajustes/${resultado.id}`,'GET',undefined,'compras-b'),404)
+    expect(await api('inventario/conteos-ajustes','GET',undefined,'compras-revisor'),403)
+    assert.equal(expect(await api('inventario/conteos-ajustes/disposiciones','POST',{...solicitud,clave:randomUUID()}),409).codigo,'DISPOSICION_CAMBIO')
+    const despues = expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0]
+    assert.equal(Number(despues.fisico),Number(antes.fisico)-0.4)
+    assert.equal(Number(despues.pendienteDisposicion),Number(antes.pendienteDisposicion)-0.4)
+    assert.equal(Number(despues.cantidad),Number(antes.cantidad))
+    if (process.env.ERP0306_INVERSO === '1') {
+      assert.equal(Number(expect(await api('inventario/reintegros/pendientes?pagina=1&tamano=50'),200).items.find(x => x.ingresoLineaId === lineaId).cantidad),0.6)
+      assert.equal(Number(expect(await api('inventario/conteos-ajustes/pendientes?pagina=1&tamano=50'),200).items.find(x => x.ingresoLineaId === lineaId).pendiente),0.6)
+    }
+    const movimientos = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200).movimientos
+    assert(movimientos.some(x => x.tipoMovimiento === 'ajuste_inventario' && Number(x.cantidad) === -0.4))
+    if (process.env.ERP0306_KARDEX_ID === '1') assert(movimientos.some(x => x.operacionInventarioId === resultado.id))
+    if (process.env.ERP0306_INVERSO === '1') {
+      expect(await api('inventario/conteos-ajustes/disposiciones','POST',{...solicitud,clave:randomUUID(),cantidad:'0.00001'}),400)
+      const actualizado = expect(await api(rutaPosicion),200)
+      const revertir = { clave: randomUUID(), revision: actualizado.revision, motivo: 'Corrección de prueba',
+        responsable: 'Operador', evidencia: 'Mercancía verificada', verificacionFisica: true }
+      const inversoRuta = `inventario/conteos-ajustes/${resultado.id}/inverso`
+      expect(await api(inversoRuta,'POST',revertir,'compras-b'),404)
+      const revertido = expect(await api(inversoRuta,'POST',revertir),201)
+      assert.equal(expect(await api(inversoRuta,'POST',revertir),200).id,revertido.id)
+      assert.deepEqual(expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0],antes)
+      const historial = expect(await api('inventario/conteos-ajustes?pagina=1&tamano=20'),200)
+      assert(historial.items.some(x => x.id === revertido.id && x.inversaDeId === resultado.id))
+      console.log('ERP-03-06: inverso de baja y validación exacta por API.')
+      if (process.env.ERP0306_RECUPERACION === '1') {
+        const fechaOrigenEsperada = sql(`SELECT coalesce(l.fecha_ingreso_original,i.fecha_recepcion)::text FROM lineas_ingreso_inventario l JOIN ingresos_inventario i ON i.id=l.ingreso_id WHERE l.id=${lineaId}`)
+        const revisada = expect(await api(rutaPosicion),200)
+        const recuperar = { ...solicitud, clave: randomUUID(), revision: revisada.revision, accion: 'recuperacion',
+          cantidad: '0.3', motivo: 'Recuperación probada', evidencia: 'Aptitud comprobada' }
+        const recuperada = expect(await api('inventario/conteos-ajustes/disposiciones','POST',recuperar),201)
+        assert.equal(expect(await api('inventario/conteos-ajustes/disposiciones','POST',recuperar),200).id,recuperada.id)
+        const detalle = expect(await api(`inventario/conteos-ajustes/${recuperada.id}`),200)
+        const derivadaId = detalle.lineas[0].ingresoDerivadoLineaId
+        assert(derivadaId > 0)
+        if (process.env.ERP0306_FECHA_ORIGEN === '1') {
+          assert.equal(detalle.lineas[0].fechaOrigen,fechaOrigenEsperada)
+          assert.equal(sql(`SELECT fecha_ingreso_original::text FROM lineas_ingreso_inventario WHERE id=${derivadaId}`),fechaOrigenEsperada)
+        }
+        const existencias = expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0]
+        assert.equal(Number(existencias.fisico),Number(antes.fisico))
+        assert.equal(Number(existencias.pendienteDisposicion),Number(antes.pendienteDisposicion)-0.3)
+        assert.equal(Number(existencias.cantidad),Number(antes.cantidad)+0.3)
+        const fuentesPeps = expect(await api('inventario/salidas-internas/origenes'),200)
+        const anteriorPeps = fuentesPeps.findIndex(x => x.ingresoId === reintegroDos.ingresoId)
+        const recuperadaPeps = fuentesPeps.findIndex(x => x.id === derivadaId)
+        assert(anteriorPeps >= 0 && recuperadaPeps > anteriorPeps)
+        assert.equal(Number(fuentesPeps[recuperadaPeps].disponible),0.3)
+        assert.equal(fuentesPeps[recuperadaPeps].costoUnitario,'0.12345678')
+        assert.equal(fuentesPeps[recuperadaPeps].fechaRecepcion,hoy)
+        const kardex = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200).movimientos
+        assert.equal(kardex.filter(x => x.tipoMovimiento === 'recuperacion').length,1)
+        assert.equal(Number(kardex.find(x => x.tipoMovimiento === 'recuperacion').cantidad),0)
+        if (process.env.ERP0306_KARDEX_ID === '1') assert.equal(kardex.find(x => x.tipoMovimiento === 'recuperacion').operacionInventarioId,recuperada.id)
+        if (process.env.ERP0306_CADUCIDAD_POSTERIOR === '1') {
+          // Simula el paso de fecha sobre la posición sintética, sin crear un movimiento.
+          sql(`UPDATE lineas_ingreso_inventario SET caducidad='${hoy}'::date WHERE id=${derivadaId}`)
+          assert(expect(await api('inventario/salidas-internas/origenes'),200).some(x=>x.id===derivadaId))
+          const stockEnFecha = expect(await api(`inventario/existencias?productoId=${productoReintegro}&estanteId=${estanteId}`),200)[0]
+          const conteoEnFecha = expect(await api(`inventario/conteos-ajustes/estantes/${estanteId}`),200).lineas.find(x=>x.productoId===productoReintegro)
+          const kardexHistorico = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200)
+          assert.equal(Number(kardexHistorico.disponibleOperativoActual),Number(stockEnFecha.cantidad))
+          assert.equal(kardexHistorico.fechaDisponibilidadActual,hoy)
+          sql(`UPDATE lineas_ingreso_inventario SET caducidad='${hoy}'::date-1 WHERE id=${derivadaId}`)
+          const stockVencido = expect(await api(`inventario/existencias?productoId=${productoReintegro}&estanteId=${estanteId}`),200)[0]
+          const conteoVencido = expect(await api(`inventario/conteos-ajustes/estantes/${estanteId}`),200).lineas.find(x=>x.productoId===productoReintegro)
+          assert.equal(Number(stockVencido.fisico),Number(stockEnFecha.fisico))
+          assert(Math.abs(Number(stockVencido.cantidad)-Number(stockEnFecha.cantidad)+0.3)<1e-9)
+          assert(Math.abs(Number(stockVencido.vencido)-Number(stockEnFecha.vencido)-0.3)<1e-9)
+          assert.equal(Number(conteoVencido.fisico),Number(conteoEnFecha.fisico))
+          assert(Math.abs(Number(conteoVencido.disponible)-Number(conteoEnFecha.disponible)+0.3)<1e-9)
+          assert(Math.abs(Number(conteoVencido.vencido)-Number(conteoEnFecha.vencido)-0.3)<1e-9)
+          assert(conteoVencido.origenes.find(x=>x.ingresoLineaId===derivadaId).vencido)
+          assert(!expect(await api(`inventario/existencias/detalle?productoId=${productoReintegro}&estanteId=${estanteId}`),200).some(x=>x.id===derivadaId))
+          assert(!expect(await api('inventario/salidas-internas/origenes'),200).some(x=>x.id===derivadaId))
+          expect(await api('inventario/salidas-internas','POST',{clave:randomUUID(),equipo:'Prueba',ordenTrabajo:'OT-VENCIDO',
+            motivo:'Prueba caducidad',responsable:'Operador',lineas:[{ingresoLineaId:derivadaId,cantidad:'0.3'}]}),409)
+          const ventaVencida = presupuesto('01',193,productoReintegro,derivadaId,0.3)
+          expect(await api(ventaVencida.ruta,'POST',ventaVencida.captura),409)
+          const kardexVencido = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200)
+          assert.deepEqual(kardexVencido.movimientos,kardexHistorico.movimientos)
+          assert.equal(kardexVencido.saldoCierre,kardexHistorico.saldoCierre)
+          assert.equal(Number(kardexVencido.disponibleOperativoActual),Number(stockVencido.cantidad))
+          for (let n=0; n<2; n++) {
+            const revision = expect(await api(rutaPosicion),200).revision
+            const baja = expect(await api('inventario/conteos-ajustes/disposiciones','POST',{
+              ...solicitud,clave:randomUUID(),revision,cantidad:'0.1' }),201)
+            const revisionInversa = expect(await api(rutaPosicion),200).revision
+            expect(await api(`inventario/conteos-ajustes/${baja.id}/inverso`,'POST',{
+              ...revertir,clave:randomUUID(),revision:revisionInversa }),201)
+          }
+          const bodegaPrueba = Number(sql(`SELECT bodega_id FROM lineas_ingreso_inventario WHERE id=${derivadaId}`))
+          const filtros = `productoId=${productoReintegro}&bodegaId=${bodegaPrueba}&estanteId=${estanteId}`
+          let pagina = expect(await api(`inventario/kardex?${filtros}&desde=${hoy}&porPagina=10`),200)
+          let paginas = 1
+          const movimientosFiltrados = [...pagina.movimientos]
+          assert.equal(Number(pagina.disponibleOperativoActual),Number(stockVencido.cantidad))
+          while (pagina.siguiente != null) {
+            pagina = expect(await api(`inventario/kardex?${filtros}&desde=${hoy}&porPagina=10&despuesDe=${pagina.siguiente}`),200)
+            assert.equal(Number(pagina.disponibleOperativoActual),Number(stockVencido.cantidad))
+            movimientosFiltrados.push(...pagina.movimientos)
+            assert(++paginas < 10)
+          }
+          assert(paginas > 1)
+          assert(movimientosFiltrados.every(x=>x.disponible===x.disponiblePorMovimientos))
+          assert.equal(Number(pagina.movimientos.at(-1).saldo),Number(stockVencido.fisico))
+          const fechaFutura = new Date(`${hoy}T12:00:00Z`); fechaFutura.setUTCDate(fechaFutura.getUTCDate()+1)
+          const sinMovimientos = expect(await api(`inventario/kardex?${filtros}&desde=${fechaFutura.toISOString().slice(0,10)}`),200)
+          assert.equal(Number(sinMovimientos.saldoInicial),Number(stockVencido.fisico))
+          assert.equal(Number(sinMovimientos.disponibleOperativoActual),Number(stockVencido.cantidad))
+          assert.equal(sinMovimientos.movimientos.length,0)
+          assert(movimientosFiltrados.some(x=>x.tipoMovimiento==='ajuste_inventario'))
+          sql(`UPDATE lineas_ingreso_inventario SET caducidad='${hoy}'::date+10 WHERE id=${derivadaId}`)
+          console.log('ERP-03-06: caducidad posterior, físico, consulta, venta, consumo y Kardex histórico verificados.')
+        }
+        const nuevaRevision = expect(await api(rutaPosicion),200).revision
+        const inversaRec = { ...revertir, clave: randomUUID(), revision: nuevaRevision, motivo: 'Revertir recuperación' }
+        expect(await api(`inventario/conteos-ajustes/${recuperada.id}/inverso`,'POST',inversaRec),201)
+        assert.deepEqual(expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0],antes)
+        const devComun = expect(await api('inventario/conteos-ajustes/pendientes?pagina=1&tamano=50'),200).items
+          .find(x => x.origen === 'devolucion' && x.origenId === devDanadaId)
+        assert(devComun)
+        const devPos = expect(await api(`inventario/conteos-ajustes/pendientes/${devComun.ingresoLineaId}`),200)
+        const devBaja = { ...solicitud, clave: randomUUID(), revision: devPos.revision,
+          ingresoLineaId: devComun.ingresoLineaId, cantidad:'1', motivo:'Baja devolución' }
+        expect(await api('inventario/conteos-ajustes/disposiciones','POST',devBaja),201)
+        const devActual = expect(await api(`inventario/conteos-ajustes/pendientes/${devComun.ingresoLineaId}`),200)
+        const devRec = { ...devBaja, clave: randomUUID(), revision: devActual.revision, accion:'recuperacion', evidencia:'Aptitud devolución' }
+        const devRecConfirmada = expect(await api('inventario/conteos-ajustes/disposiciones','POST',devRec),201)
+        const devDerivada = expect(await api(`inventario/conteos-ajustes/${devRecConfirmada.id}`),200).lineas[0].ingresoDerivadoLineaId
+        expect(await api('inventario/salidas-internas','POST',{clave:randomUUID(),equipo:'Equipo de prueba',ordenTrabajo:'OT-0306',
+          motivo:'Uso sintético',responsable:'Operador',lineas:[{ingresoLineaId:devDerivada,cantidad:'1'}]}),201)
+        const devTrasUso = expect(await api(`inventario/conteos-ajustes/pendientes/${devComun.ingresoLineaId}`),200)
+        assert.equal(expect(await api(`inventario/conteos-ajustes/${devRecConfirmada.id}/inverso`,'POST',{
+          ...revertir,clave:randomUUID(),revision:devTrasUso.revision }),409).codigo,'DISPOSICION_REVISION')
+        const competir = { ...devBaja, clave:randomUUID(), revision:devTrasUso.revision, cantidad:'0.6' }
+        const bajasConcurrentes = await Promise.all([api('inventario/conteos-ajustes/disposiciones','POST',competir),
+          api('inventario/conteos-ajustes/disposiciones','POST',{...competir,clave:randomUUID()})])
+        assert.deepEqual(bajasConcurrentes.map(x=>x.status).sort(),[201,409],JSON.stringify(bajasConcurrentes))
+        if (process.env.ERP0306_CONTEO === '1') {
+          sql(`INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,lote,caducidad,unidad)
+            SELECT empresa_id,ingreso_id,producto_id,bodega_id,estante_id,'LOTE',6,0.98765432,lote,caducidad,unidad
+            FROM lineas_ingreso_inventario WHERE id=${origenReintegro}`)
+          const rutaConteo = `inventario/conteos-ajustes/estantes/${estanteId}`
+          const vista = expect(await api(rutaConteo),200)
+          expect(await api(rutaConteo,'GET',undefined,'compras-b'),404)
+          expect(await api(rutaConteo,'GET',undefined,'compras-revisor'),403)
+          const lineaA = vista.lineas.find(x => x.productoId === productoReintegro)
+          const lineaB = vista.lineas.find(x => x.productoId === producto)
+          assert(lineaA && lineaB && Number(lineaB.fisico) > 0)
+          assert.equal(Number(lineaA.fisico),10)
+          assert(lineaA.origenes.some(x=>x.costoUnitario==='0.12345678') && lineaA.origenes.some(x=>x.costoUnitario==='0.98765432'))
+          const conteo = { clave: randomUUID(), revision: vista.revision, estanteId, motivo:'Conteo de prueba', responsable:'Operador',
+            lineas:[{productoId:lineaA.productoId,unidad:lineaA.unidad,contado:null,origenes:[]},
+              {productoId:lineaB.productoId,unidad:lineaB.unidad,contado:'0',origenes:[]},
+              ...(process.env.ERP0306_SOBRANTE_NUEVO === '1' ? [{productoId:nuevo.id,unidad:'1',contado:'2',origenes:[]}] : [])] }
+          const kardexAntesConteo = expect(await api(`inventario/kardex?productoId=${producto}`),200)
+          expect(await api('inventario/conteos-ajustes/conteos','POST',conteo,'compras-revisor'),403)
+          const intentosConteo = await Promise.all([api('inventario/conteos-ajustes/conteos','POST',conteo),api('inventario/conteos-ajustes/conteos','POST',conteo)])
+          assert.deepEqual(intentosConteo.map(x=>x.status).sort(),[200,201],JSON.stringify(intentosConteo))
+          const confirmado = intentosConteo[0].data
+          assert.equal(intentosConteo[1].data.id,confirmado.id)
+          const resultados = expect(await api(`inventario/conteos-ajustes/${confirmado.id}`),200).conteos
+          assert.equal(resultados.find(x=>x.productoId===lineaA.productoId).estado,'sin_contar')
+          if (process.env.ERP0306_DIFERENCIA === '1') assert.equal(resultados.find(x=>x.productoId===lineaA.productoId).diferencia,null)
+          assert.equal(resultados.find(x=>x.productoId===lineaB.productoId).estado,'por_conciliar')
+          assert.equal(resultados.find(x=>x.productoId===lineaB.productoId).contado,'0')
+          if (process.env.ERP0306_SOBRANTE_NUEVO === '1') {
+            assert.equal(resultados.find(x=>x.productoId===nuevo.id).estado,'por_conciliar')
+            assert.equal(resultados.find(x=>x.productoId===nuevo.id).fisicoReferencia,'0')
+            if (process.env.ERP0306_DIFERENCIA === '1') assert.equal(resultados.find(x=>x.productoId===nuevo.id).diferencia,'2')
+            assert(expect(await api(`inventario/conteos-ajustes?pagina=1&tamano=20&tipo=conteo&productoId=${nuevo.id}`),200).items.some(x=>x.id===confirmado.id))
+          }
+          if (process.env.ERP0306_ROLLBACK === '1') {
+            const revisionRollback = expect(await api(rutaConteo),200).revision
+            const cantidadOperaciones = sql(`SELECT count(*) FROM operaciones_inventario WHERE empresa_id=${empresa}`)
+            const erroneo = { ...conteo, clave:randomUUID(),revision:revisionRollback,
+              lineas:[{productoId:lineaA.productoId,unidad:lineaA.unidad,contado:null,origenes:[]},
+                {productoId:lineaB.productoId,unidad:lineaB.unidad,contado:'0',origenes:[{ingresoLineaId:999999999,cantidad:'1'}]}] }
+            expect(await api('inventario/conteos-ajustes/conteos','POST',erroneo),400)
+            assert.equal(sql(`SELECT count(*) FROM operaciones_inventario WHERE empresa_id=${empresa}`),cantidadOperaciones)
+          }
+          assert.deepEqual(expect(await api(`inventario/kardex?productoId=${producto}`),200),kardexAntesConteo)
+          const parcialVista = expect(await api(rutaConteo),200)
+          const parcialLinea = parcialVista.lineas.find(x=>x.productoId===productoReintegro)
+          const parcialOrigen = parcialLinea.origenes.find(x=>!x.pendiente && Number(x.cantidad)>=0.5)
+          const parcial = { ...conteo, clave:randomUUID(), revision:parcialVista.revision,
+            lineas:[{productoId:parcialLinea.productoId,unidad:parcialLinea.unidad,contado:'9',
+              origenes:[{ingresoLineaId:parcialOrigen.ingresoLineaId,cantidad:'0.5'}]}] }
+          const kardexAntesParcial = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200)
+          const parcialConfirmado = expect(await api('inventario/conteos-ajustes/conteos','POST',parcial),201)
+          assert.equal(expect(await api(`inventario/conteos-ajustes/${parcialConfirmado.id}`),200).conteos[0].estado,'por_conciliar')
+          assert.deepEqual(expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200),kardexAntesParcial)
+          const vistaVieja = expect(await api(rutaConteo),200)
+          const aVieja = vistaVieja.lineas.find(x=>x.productoId===productoReintegro)
+          const disponible = aVieja.origenes.find(x=>!x.pendiente && Number(x.cantidad)>=2)
+          assert(disponible)
+          expect(await api('inventario/salidas-internas','POST',{clave:randomUUID(),equipo:'Equipo',ordenTrabajo:'OT-CONTEO',motivo:'Consumo',
+            responsable:'Operador',lineas:[{ingresoLineaId:disponible.ingresoLineaId,cantidad:'2'}]}),201)
+          const obsoleto = { ...conteo, clave:randomUUID(), revision:vistaVieja.revision,
+            lineas:[{productoId:aVieja.productoId,unidad:aVieja.unidad,contado:'9',origenes:[]}] }
+          assert.equal(expect(await api('inventario/conteos-ajustes/conteos','POST',obsoleto),409).codigo,'CONTEO_CAMBIO')
+          const actual = expect(await api(rutaConteo),200)
+          const aActual = actual.lineas.find(x=>x.productoId===productoReintegro)
+          assert.equal(Number(aActual.fisico),8)
+          const origenActual = aActual.origenes.find(x=>!x.pendiente && Number(x.cantidad)>=0.1)
+          assert(origenActual)
+          const ajuste = { ...obsoleto, clave:randomUUID(), revision:actual.revision,
+            lineas:[{productoId:aActual.productoId,unidad:aActual.unidad,contado:(Number(aActual.fisico)-0.1).toFixed(4),
+              origenes:[{ingresoLineaId:origenActual.ingresoLineaId,cantidad:'0.1'}]}] }
+          const ajustado = expect(await api('inventario/conteos-ajustes/conteos','POST',ajuste),201)
+          assert.equal(expect(await api(`inventario/conteos-ajustes/${ajustado.id}`),200).conteos[0].estado,'ajustado')
+          if (process.env.ERP0306_CONTEO_INVERSO_V2 === '1') {
+          const previaInversa = expect(await api(rutaConteo),200)
+          const deshacerConteo = { ...revertir, clave:randomUUID(), revision:previaInversa.revision, motivo:'Corrección del conteo' }
+          const corregido = expect(await api(`inventario/conteos-ajustes/${ajustado.id}/inverso`,'POST',deshacerConteo),201)
+          assert.equal(expect(await api(`inventario/conteos-ajustes/${ajustado.id}/inverso`,'POST',deshacerConteo),200).id,corregido.id)
+          const despuesInversa = expect(await api(rutaConteo),200).lineas.find(x=>x.productoId===productoReintegro)
+          assert.equal(Number(despuesInversa.fisico),Number(aActual.fisico))
+          const antesIdaVuelta = expect(await api(rutaConteo),200)
+          const pendienteActual = expect(await api(rutaPosicion),200)
+          const bajaIda = { ...solicitud, clave:randomUUID(), revision:pendienteActual.revision, cantidad:'0.1' }
+          const movimientoIda = expect(await api('inventario/conteos-ajustes/disposiciones','POST',bajaIda),201)
+          const pendienteTrasIda = expect(await api(rutaPosicion),200)
+          expect(await api(`inventario/conteos-ajustes/${movimientoIda.id}/inverso`,'POST',{
+            ...revertir,clave:randomUUID(),revision:pendienteTrasIda.revision }),201)
+          const trasIdaVuelta = expect(await api(rutaConteo),200)
+          assert.equal(Number(trasIdaVuelta.lineas.find(x=>x.productoId===productoReintegro).fisico),Number(despuesInversa.fisico))
+          assert.equal(expect(await api('inventario/conteos-ajustes/conteos','POST',{
+            ...ajuste,clave:randomUUID(),revision:antesIdaVuelta.revision }),409).codigo,'CONTEO_CAMBIO')
+          for (let iteracion=0; iteracion<5; iteracion++) {
+            const revisionBaja = expect(await api(rutaPosicion),200).revision
+            const bajaPagina = expect(await api('inventario/conteos-ajustes/disposiciones','POST',{
+              ...solicitud,clave:randomUUID(),revision:revisionBaja,cantidad:'0.1' }),201)
+            const revisionInversa = expect(await api(rutaPosicion),200).revision
+            expect(await api(`inventario/conteos-ajustes/${bajaPagina.id}/inverso`,'POST',{
+              ...revertir,clave:randomUUID(),revision:revisionInversa }),201)
+          }
+          let paginaKardex = expect(await api(`inventario/kardex?productoId=${productoReintegro}&porPagina=10`),200)
+          const primeraPagina = paginaKardex
+          let numeroPaginas = 1
+          while (paginaKardex.siguiente != null) {
+            paginaKardex = expect(await api(`inventario/kardex?productoId=${productoReintegro}&porPagina=10&despuesDe=${paginaKardex.siguiente}`),200)
+            assert(++numeroPaginas < 10)
+          }
+          assert(numeroPaginas > 1)
+          const saldoFinal = expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0]
+          assert.equal(Number(primeraPagina.saldoCierre),Number(saldoFinal.fisico))
+          assert.equal(Number(paginaKardex.movimientos.at(-1).saldo),Number(saldoFinal.fisico))
+          assert.equal(Number(paginaKardex.movimientos.at(-1).pendienteDisposicion),Number(saldoFinal.pendienteDisposicion))
+          const manana = new Date(`${hoy}T12:00:00Z`); manana.setUTCDate(manana.getUTCDate()+1)
+          const historico = expect(await api(`inventario/kardex?productoId=${productoReintegro}&desde=${manana.toISOString().slice(0,10)}`),200)
+          assert.equal(Number(historico.saldoInicial),Number(saldoFinal.fisico))
+          if (process.env.ERP0306_HISTORICO === '1') {
+            sql(`UPDATE ventas_presupuesto SET seguimiento_despacho=false WHERE id=${infoReintegro.ventaId}`)
+            const sinSeguimiento = expect(await api(rutaConteo),200)
+            assert(sinSeguimiento.noEntregados.some(x=>x.ventaId===infoReintegro.ventaId && x.seguimiento===false && x.cantidad===null))
+            const filaHistorica = sinSeguimiento.lineas.find(x=>x.productoId===productoReintegro)
+            const origenIdentificado = filaHistorica.origenes.find(x=>!x.pendiente && Number(x.cantidad)>=0.1)
+            const sinTrazabilidad = { ...ajuste,clave:randomUUID(),revision:sinSeguimiento.revision,
+              lineas:[{productoId:filaHistorica.productoId,unidad:filaHistorica.unidad,contado:(Number(filaHistorica.fisico)-0.1).toFixed(4),
+                origenes:[{ingresoLineaId:origenIdentificado.ingresoLineaId,cantidad:'0.1'}]}] }
+            const antesHistorico = expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200)
+            const resultadoHistorico = expect(await api('inventario/conteos-ajustes/conteos','POST',sinTrazabilidad),201)
+            assert.equal(expect(await api(`inventario/conteos-ajustes/${resultadoHistorico.id}`),200).conteos[0].estado,'por_conciliar')
+            assert.deepEqual(expect(await api(`inventario/kardex?productoId=${productoReintegro}`),200),antesHistorico)
+          }
+          }
+          console.log('ERP-03-06: blanco, cero, por conciliar, revisión obsoleta y faltante identificado por API.')
+        }
+        if (process.env.ERP0306_CASOS === '1') {
+          const serieCaso = await prepararOrigenReintegro('SERIE',190)
+          const ingresoSerie = expect(await api(serieCaso.ruta,'POST',{clave:randomUUID(),revision:serieCaso.detalle.revision,
+            verificacionFisica:true,motivo:'Serie dañada',referenciaVerificacion:'Revisión física',
+            lineas:[{descargoId:serieCaso.descargoId,cantidad:'1',estanteId,condicion:'danada'}]}),201)
+          const pendienteSerie = expect(await api('inventario/reintegros/pendientes?pagina=1&tamano=50'),200).items.find(x=>x.ingresoLineaId && x.descargoId===serieCaso.descargoId)
+          assert(pendienteSerie && ingresoSerie.ingresoId)
+          const posicionSerie = expect(await api(`inventario/conteos-ajustes/pendientes/${pendienteSerie.ingresoLineaId}`),200)
+          const capturaSerieRec = { ...recuperar, clave:randomUUID(), revision:posicionSerie.revision,
+            ingresoLineaId:pendienteSerie.ingresoLineaId, cantidad:'0.5' }
+          assert.equal(expect(await api('inventario/conteos-ajustes/disposiciones','POST',capturaSerieRec),409).codigo,'DISPOSICION_SALDO')
+          const serieRec = expect(await api('inventario/conteos-ajustes/disposiciones','POST',{
+            ...capturaSerieRec,clave:randomUUID(),cantidad:'1' }),201)
+          assert(serieRec.id)
+          const vencidoCaso = await prepararOrigenReintegro('LOTE',191)
+          sql(`UPDATE lineas_ingreso_inventario SET caducidad='${hoy}'::date-1 WHERE id=${vencidoCaso.origenId}`)
+          expect(await api(vencidoCaso.ruta,'POST',{clave:randomUUID(),revision:vencidoCaso.detalle.revision,
+            verificacionFisica:true,motivo:'Lote vencido',referenciaVerificacion:'Revisión física',
+            lineas:[{descargoId:vencidoCaso.descargoId,cantidad:'1',estanteId,condicion:'vencida'}]}),201)
+          const pendienteVencido = expect(await api('inventario/reintegros/pendientes?pagina=1&tamano=50'),200).items.find(x=>x.descargoId===vencidoCaso.descargoId)
+          const posicionVencida = expect(await api(`inventario/conteos-ajustes/pendientes/${pendienteVencido.ingresoLineaId}`),200)
+          const capturaVencida = { ...recuperar, clave:randomUUID(), revision:posicionVencida.revision,
+            ingresoLineaId:pendienteVencido.ingresoLineaId, cantidad:'1' }
+          assert.equal(expect(await api('inventario/conteos-ajustes/disposiciones','POST',capturaVencida),409).codigo,'DISPOSICION_VENCIDA')
+          const stockPendienteVencido = expect(await api(`inventario/existencias?productoId=${vencidoCaso.productoId}`),200)[0]
+          assert.equal(Number(stockPendienteVencido.fisico),1)
+          assert.equal(Number(stockPendienteVencido.pendienteDisposicion),1)
+          assert.equal(Number(stockPendienteVencido.cantidad),0)
+          assert(!expect(await api('inventario/salidas-internas/origenes'),200).some(x=>x.productoId===vencidoCaso.productoId))
+          expect(await api('inventario/conteos-ajustes/disposiciones','POST',{...capturaVencida,clave:randomUUID(),accion:'baja'}),201)
+          console.log('ERP-03-06: serie completa y lote vencido no disponible, mediante API.')
+        }
+        console.log('ERP-03-06: recuperación con posición derivada, PEPS y reverso por API.')
+      }
+    }
+    assert.deepEqual(expect(await api(`dte/${ventaReintegro.documentoId}/cobros/resumen`),200),fiscalReintegro)
+    console.log('ERP-03-06: baja real, revisión, reintento, Kardex, saldo y permisos.')
+    process.exit(0)
+  }
+  if (process.env.ERP0306_PENDIENTES === '1') {
+    const comunes = expect(await api('inventario/conteos-ajustes/pendientes?pagina=1&tamano=50'),200)
+    assert(comunes.items.some(x => x.origen === 'devolucion' && x.origenId === devDanadaId))
+    assert(comunes.items.some(x => x.origen === 'reintegro' && x.origenId === pendientesAcceso[0].reintegroId))
+    assert.equal(expect(await api('inventario/conteos-ajustes/pendientes?pagina=1&tamano=50','GET',undefined,'compras-b'),200).items.some(x => x.origenId === pendientesAcceso[0].reintegroId && x.origen === 'reintegro'),false)
+    expect(await api('inventario/conteos-ajustes/pendientes','GET',undefined,'compras-revisor'),403)
+    if (process.env.ERP0306_SALDO === '1') {
+      const lineaId = pendientesAcceso[0].ingresoLineaId
+      const consultar = async () => expect(await api(`inventario/existencias?productoId=${productoReintegro}`),200)[0]
+      const antesSaldo = await consultar()
+      const movimientoId = Number(sql(`INSERT INTO operaciones_inventario(empresa_id,clave,huella,tipo,motivo,responsable,actor_id,fecha,confirmado_en_utc)
+        VALUES(${empresa},gen_random_uuid(),'TEST','baja','Prueba sintética','Responsable','compras-a','${hoy}',now()) RETURNING id`))
+      sql(`INSERT INTO operacion_inventario_lineas(empresa_id,operacion_id,ingreso_linea_id,cantidad) VALUES(${empresa},${movimientoId},${lineaId},0.4000)`)
+      const despuesSaldo = await consultar()
+      assert.equal(Number(despuesSaldo.fisico), Number(antesSaldo.fisico) - 0.4)
+      assert.equal(Number(despuesSaldo.pendienteDisposicion), Number(antesSaldo.pendienteDisposicion) - 0.4)
+      const pendienteParcial = expect(await api('inventario/conteos-ajustes/pendientes?pagina=1&tamano=50'),200).items.find(x => x.ingresoLineaId === lineaId)
+      assert.equal(Number(pendienteParcial.pendiente), 0.6)
+      const inversa = Number(sql(`INSERT INTO operaciones_inventario(empresa_id,clave,huella,tipo,motivo,responsable,actor_id,fecha,confirmado_en_utc,inversa_de_id)
+        VALUES(${empresa},gen_random_uuid(),'TEST2','inverso','Prueba sintética','Responsable','compras-a','${hoy}',now(),${movimientoId}) RETURNING id`))
+      sql(`INSERT INTO operacion_inventario_lineas(empresa_id,operacion_id,ingreso_linea_id,cantidad) VALUES(${empresa},${inversa},${lineaId},0.4000)`)
+      assert.deepEqual(await consultar(), antesSaldo)
+      console.log('ERP-03-06: proyección de saldo con movimientos sintéticos de baja e inverso.')
+    }
+    console.log('ERP-03-06: consulta común de pendientes de devolución y reintegro, aislamiento y permisos.')
+  }
   assert.equal(pendientesAcceso[0].ventaId,infoReintegro.ventaId)
   assert.equal(expect(await api('inventario/reintegros/pendientes','GET',undefined,'compras-b'),200).items.some(x=>x.descargoId===descargoReintegro),false)
   expect(await api('inventario/reintegros/pendientes','GET',undefined,'compras-revisor'),403)

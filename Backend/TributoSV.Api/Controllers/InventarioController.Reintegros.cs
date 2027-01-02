@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Domain.Entities;
 using TributoSV.Domain.Exceptions;
+using TributoSV.Infrastructure.Persistence;
 
 namespace TributoSV.Api.Controllers;
 
@@ -17,16 +18,21 @@ public sealed partial class InventarioController
     public async Task<IActionResult> PendientesReintegro(int pagina, int tamano, CancellationToken ct)
     {
         var empresa = await EmpresaAsync(ct);
+        await using var tx = await db.IniciarTransaccionAsync(ct, IsolationLevel.RepeatableRead);
+        var saldos = db.Existencias(empresa).ConSaldoCalculado().Where(x => x.Fisico > 0m);
         var consulta = db.Set<LineaReintegroInvalidacion>().AsNoTracking()
-            .Where(l => l.EmpresaId == empresa && l.IngresoLinea.PendienteDisposicion);
+            .Where(l => l.EmpresaId == empresa && l.IngresoLinea.PendienteDisposicion &&
+                saldos.Any(x => x.Linea.Id == l.IngresoLineaId));
         var total = await consulta.CountAsync(ct);
         (pagina, tamano) = PaginaDevolucion(pagina, tamano, total);
         var filas = await consulta.OrderByDescending(l => l.Reintegro.ConfirmadoEnUtc).ThenByDescending(l => l.Id)
             .Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(l => new { l.ReintegroId, l.VentaId, lineaId = l.Id, l.IngresoLineaId, l.DescargoId, l.Cantidad, l.Condicion,
+            .Select(l => new { l.ReintegroId, l.VentaId, lineaId = l.Id, l.IngresoLineaId, l.DescargoId,
+                Cantidad = saldos.Where(i => i.Linea.Id == l.IngresoLineaId).Select(i => i.Fisico).Single(), l.Condicion,
                 l.IngresoLinea.Unidad, l.IngresoLinea.Lote, l.IngresoLinea.Serie, l.IngresoLinea.Caducidad,
                 codigo = l.IngresoLinea.Producto.Codigo, nombre = l.IngresoLinea.Producto.Nombre,
                 bodega = l.IngresoLinea.Estante.Bodega.Nombre, estante = l.IngresoLinea.Estante.Codigo }).ToArrayAsync(ct);
+        await tx.CommitAsync(ct);
         return Ok(new { items = filas.Select(x => new { x.ReintegroId, x.VentaId, x.lineaId, x.IngresoLineaId, x.DescargoId,
             cantidad = Abastecimiento.Exacta(x.Cantidad), x.Condicion, x.Unidad, x.Lote, x.Serie, x.Caducidad,
             x.codigo, x.nombre, x.bodega, x.estante }), total, pagina, tamano });

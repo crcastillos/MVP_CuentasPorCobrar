@@ -15,6 +15,8 @@ import { IngresoGuardado } from './InventarioPanel'
 import { formatMoney } from '../../shared/format'
 import { SelectInput } from '../ui/SelectInput'
 import { DateInput } from '../ui/DateInput'
+import { detalleOperacion } from '../../infrastructure/http/conteos'
+import { OperacionVista } from './ConteosPanel'
 
 const vacio: FiltroKardex = { productoId: '', bodegaId: '', estanteId: '', desde: '', hasta: '' }
 const campo = controlFinanciero + ' min-w-0 w-full'
@@ -117,13 +119,19 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
   const consulta = useLecturaFinanciera(leer)
   const [ingreso, setIngreso] = useState<number>()
   const [vale, setVale] = useState<number>()
+  const [operacion, setOperacion] = useState<number>()
   if (consulta.error) return <ErrorState message="No pudimos consultar el Kardex. Vuelve a intentarlo." onRetry={consulta.recargar} />
   if (!consulta.data) return <LoadingState label="Consultando Kardex…" />
   const datos = consulta.data
   return <>
+    <Card className="space-y-2 p-5">
+      <p className="text-sm font-semibold text-slate">Disponible operativo actual · {fecha(datos.fechaDisponibilidadActual)}</p>
+      <p className="text-3xl font-extrabold tabular-nums text-navy">{datos.disponibleOperativoActual}</p>
+      <p className="text-sm text-slate">Según producto y ubicación seleccionados, para todas las fechas. Los vencimientos reducen la disponibilidad sin generar un movimiento.</p>
+    </Card>
     <Card className="flex flex-row flex-wrap items-end justify-between gap-x-8 gap-y-3 p-5">
-      <p className="text-sm text-slate">Saldo inicial <strong className="block text-xl font-semibold tabular-nums text-navy">{datos.saldoInicial}</strong></p>
-      <p className="text-right text-sm font-semibold text-slate">Saldo al cierre <strong className="block text-3xl font-extrabold tabular-nums tracking-tight text-navy sm:text-4xl">{datos.saldoCierre}</strong></p>
+      <p className="text-sm text-slate">Físico inicial del período <strong className="block text-xl font-semibold tabular-nums text-navy">{datos.saldoInicial}</strong></p>
+      <p className="text-right text-sm font-semibold text-slate">Físico al cierre del período <strong className="block text-3xl font-extrabold tabular-nums tracking-tight text-navy sm:text-4xl">{datos.saldoCierre}</strong></p>
     </Card>
     <ListadoRegistros etiqueta="Movimientos de Kardex" total={datos.total}
       encabezados={['Código', 'Producto', 'Movimiento', 'Tipo']}
@@ -131,25 +139,26 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
       filas={datos.movimientos.map(x => ({
         id: x.id, codigo: x.codigo, titulo: x.producto, datos: <>
           <p>{fecha(x.fechaRecepcion)} · {x.bodega} · {x.estante}</p>
-          <p>{x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'salida_interna' || x.tipoMovimiento === 'descargo_venta' ? 'Salida' : 'Entrada'} <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
+          <p>{x.tipoMovimiento === 'recuperacion' || x.tipoMovimiento === 'inverso_recuperacion' ? 'Cantidad' : x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'salida_interna' || x.tipoMovimiento === 'descargo_venta' ? 'Salida' : 'Entrada'} <strong>{x.cantidad}</strong> · Saldo después del movimiento <strong>{x.saldo}</strong></p>
           <p>Costo unitario <strong>{formatMoney(x.costoUnitario)}</strong></p>
           {x.tipoMovimiento === 'reintegro_invalidacion' && <p>Reintegro {x.reintegroId} · Documento {x.documentoReintegradoId}</p>}
           {(x.tipoMovimiento === 'devolucion_cliente' || x.tipoMovimiento === 'reintegro_invalidacion') && <p>Condición: {x.condicion === 'apta' ? 'Apta' : x.condicion === 'danada' ? 'Dañada' : 'Vencida'}</p>}
-          {x.disponible != null && <p>Disponible {x.disponible}</p>}
+          {(x.disponiblePorMovimientos ?? x.disponible) != null && <p>Disponible acumulado por movimientos {x.disponiblePorMovimientos ?? x.disponible}</p>}
           {x.pendienteDisposicion != null && <p>Pendiente de baja o recuperación {x.pendienteDisposicion}</p>}
           {x.lote && <p>Lote {x.lote}{x.caducidad && ' · Caducidad ' + fecha(x.caducidad)}</p>}
           {x.serie && <p>Serie {x.serie}</p>}
         </>,
-        estado: x.tipoMovimiento === 'reintegro_invalidacion' ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Reintegro por invalidación</InsigniaEstado> : x.tipoMovimiento === 'devolucion_cliente' ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Devolución de cliente</InsigniaEstado> : x.valeId || x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'descargo_venta'
+        estado: x.operacionInventarioId ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>{x.tipoMovimiento === 'recuperacion' ? 'Recuperación' : x.tipoMovimiento === 'inverso_recuperacion' ? 'Corrección de recuperación' : 'Ajuste de inventario'}</InsigniaEstado> : x.tipoMovimiento === 'reintegro_invalidacion' ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Reintegro por invalidación</InsigniaEstado> : x.tipoMovimiento === 'devolucion_cliente' ? <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Devolución de cliente</InsigniaEstado> : x.valeId || x.tipoMovimiento === 'compensacion' || x.tipoMovimiento === 'descargo_venta'
           ? <InsigniaEstado tono="atencion" icono={ArrowUpFromLine}>{x.tipoMovimiento === 'descargo_venta' ? 'Salida por venta' : x.valeId ? 'Salida por uso interno' : 'Salida por cambio de destino'}</InsigniaEstado>
           : <InsigniaEstado tono="neutro" icono={ArrowDownToLine}>Ingreso</InsigniaEstado>,
-        acciones: x.reintegroId || x.devolucionId ? null : x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId ?? undefined) }}>Ver vale {x.valeId}</Button>
+        acciones: x.operacionInventarioId ? <Button size="sm" variant="secondary" onClick={()=>setOperacion(x.operacionInventarioId??undefined)}>Ver operación</Button> : x.reintegroId || x.devolucionId ? null : x.valeId ? <Button size="sm" variant="secondary" onClick={() => { setIngreso(undefined); setVale(x.valeId ?? undefined) }}>Ver vale {x.valeId}</Button>
             : <Button size="sm" variant="secondary" onClick={() => { setVale(undefined); setIngreso(x.ingresoId) }}>Ver ingreso {x.ingresoId}</Button>,
       }))} />
     {vale !== undefined && <div className="space-y-2">
       <Button size="sm" variant="secondary" onClick={() => setVale(undefined)}>Cerrar vale</Button>
       <ValeSalidaGuardado key={vale} id={vale} />
     </div>}
+    {operacion !== undefined && <OperacionKardex id={operacion} cerrar={()=>setOperacion(undefined)}/>}
     {ingreso !== undefined && <Card className="space-y-3 p-4">
       <h2 className="font-semibold">Detalle del ingreso {ingreso}</h2>
       <Button size="sm" variant="secondary" onClick={() => setIngreso(undefined)}>Cerrar detalle</Button>
@@ -162,4 +171,11 @@ function Pagina({ filtro, cursor, tamano, anterior, siguiente }: {
       }}>Siguiente</Button>
     </nav>}
   </>
+}
+
+function OperacionKardex({id,cerrar}:{id:number;cerrar:()=>void}) {
+  const leer=useCallback((s:AbortSignal)=>detalleOperacion(id,s),[id])
+  const consulta=useLecturaFinanciera(leer)
+  return <Card className="space-y-3 p-4"><Button variant="secondary" onClick={cerrar}>Cerrar operación</Button>
+    {consulta.error?<ErrorState message="No pudimos consultar la operación." onRetry={consulta.recargar}/>:!consulta.data?<LoadingState label="Consultando operación…"/>:<OperacionVista dato={consulta.data} actualizado={()=>{cerrar();consulta.recargar()}}/>}</Card>
 }

@@ -81,26 +81,32 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
     [HttpGet("existencias")]
     public async Task<IActionResult> Existencias(long? productoId, long? estanteId, CancellationToken ct)
     {
+        var hoy = FechaSalidaInterna(DateTime.UtcNow);
         var consulta = db.ConSaldoFisico(await EmpresaAsync(ct));
         if (productoId is { } p) consulta = consulta.Where(x => x.ProductoId == p);
         if (estanteId is { } e) consulta = consulta.Where(x => x.EstanteId == e);
-        var saldos = await consulta
-            .GroupBy(x => new { x.ProductoId, x.Producto.Codigo, Producto = x.Producto.Nombre, x.EstanteId,
-                Estante = x.Estante.Codigo, Bodega = x.Estante.Bodega.Nombre })
+        var saldos = await consulta.ConSaldoCalculado()
+            .GroupBy(x => new { x.Linea.ProductoId, x.Linea.Producto.Codigo, Producto = x.Linea.Producto.Nombre, x.Linea.EstanteId,
+                Estante = x.Linea.Estante.Codigo, Bodega = x.Linea.Estante.Bodega.Nombre })
             .OrderBy(x => x.Key.Codigo).ThenBy(x => x.Key.Bodega).ThenBy(x => x.Key.Estante)
             .Select(x => new { x.Key.ProductoId, x.Key.Codigo, x.Key.Producto, x.Key.EstanteId, x.Key.Estante,
                 x.Key.Bodega,
-                Fisico = x.Sum(l => l.Cantidad - l.SalidasInternas.Sum(s => s.Cantidad) - l.DescargosVenta.Sum(s => s.Cantidad)),
-                PendienteDisposicion = x.Sum(l => l.PendienteDisposicion ? l.Cantidad - l.SalidasInternas.Sum(s => s.Cantidad) - l.DescargosVenta.Sum(s => s.Cantidad) : 0m),
-                Cantidad = x.Sum(l => !l.PendienteDisposicion ? l.Cantidad - l.SalidasInternas.Sum(s => s.Cantidad) - l.DescargosVenta.Sum(s => s.Cantidad) : 0m) }).ToListAsync(ct);
+                Fisico = x.Sum(l => l.Fisico),
+                PendienteDisposicion = x.Sum(l => l.Linea.PendienteDisposicion ? l.Fisico : 0m),
+                Vencido = x.Sum(l => !l.Linea.PendienteDisposicion && l.Linea.Caducidad < hoy ? l.Fisico : 0m),
+                Cantidad = x.Sum(l => !l.Linea.PendienteDisposicion && (l.Linea.Caducidad == null || l.Linea.Caducidad >= hoy) ? l.Fisico : 0m) }).ToListAsync(ct);
         return Ok(saldos.Select(x => new { x.ProductoId, x.Codigo, x.Producto, x.EstanteId, x.Estante, x.Bodega,
-            x.Cantidad, fisico = Abastecimiento.Exacta(x.Fisico), pendienteDisposicion = Abastecimiento.Exacta(x.PendienteDisposicion) }));
+            x.Cantidad, fisico = Abastecimiento.Exacta(x.Fisico), pendienteDisposicion = Abastecimiento.Exacta(x.PendienteDisposicion),
+            vencido = Abastecimiento.Exacta(x.Vencido) }));
     }
 
     [HttpGet("existencias/detalle")]
-    public async Task<IActionResult> DetalleExistencias(long productoId, long estanteId, CancellationToken ct) =>
-        Ok(await Detalles(db.ConSaldo(await EmpresaAsync(ct))
-            .Where(x => x.ProductoId == productoId && x.EstanteId == estanteId), saldo: true).ToListAsync(ct));
+    public async Task<IActionResult> DetalleExistencias(long productoId, long estanteId, CancellationToken ct)
+    {
+        var hoy = FechaSalidaInterna(DateTime.UtcNow);
+        return Ok(await Detalles(db.ConSaldo(await EmpresaAsync(ct))
+            .Where(x => x.ProductoId == productoId && x.EstanteId == estanteId && (x.Caducidad == null || x.Caducidad >= hoy)), saldo: true).ToListAsync(ct));
+    }
 
     [HttpGet("kardex/filtros")]
     public async Task<IActionResult> FiltrosKardex(CancellationToken ct)
@@ -135,7 +141,12 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
         var alcance = db.LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.ProductoId == productoId);
         if (bodegaId is { } bodega) alcance = alcance.Where(x => x.BodegaId == bodega);
         if (estanteId is { } estante) alcance = alcance.Where(x => x.EstanteId == estante);
-        var entradas = alcance.Select(x => new
+        var hoy = FechaSalidaInterna(DateTime.UtcNow);
+        var posicionesActuales = db.ConSaldo(empresa).Where(x => x.ProductoId == productoId && (x.Caducidad == null || x.Caducidad >= hoy));
+        if (bodegaId is { } bodegaActual) posicionesActuales = posicionesActuales.Where(x => x.BodegaId == bodegaActual);
+        if (estanteId is { } estanteActual) posicionesActuales = posicionesActuales.Where(x => x.EstanteId == estanteActual);
+        var disponibleActual = await posicionesActuales.ConSaldoCalculado().SumAsync(x => x.Fisico, ct);
+        var entradas = alcance.Where(x => !x.EsRecuperacion).Select(x => new
         {
             x.Id, x.IngresoId, x.Ingreso.CompraId, x.Ingreso.FechaRecepcion, x.Ingreso.ConfirmadoEnUtc,
             x.Producto.Codigo, Producto = x.Producto.Nombre, Bodega = x.Estante.Bodega.Nombre, Estante = x.Estante.Codigo,
@@ -146,6 +157,7 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             DescargoReintegradoId = x.ReintegroInvalidacion == null ? 0L : x.ReintegroInvalidacion.DescargoId,
             DocumentoReintegradoId = x.ReintegroInvalidacion == null ? 0L : x.ReintegroInvalidacion.Reintegro.Venta.DocumentoId,
             Condicion = x.DevolucionCliente != null ? x.DevolucionCliente.Condicion : x.ReintegroInvalidacion == null ? null : x.ReintegroInvalidacion.Condicion,
+            OperacionId = 0L, PendienteDelta = x.PendienteDisposicion ? x.Cantidad : 0m, TipoAjuste = (string?)null,
         });
         var compensaciones = alcance.Where(x => x.Compensacion != null).Select(x => new
         {
@@ -155,6 +167,7 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             Cantidad = -x.Cantidad, x.CostoUnitario, x.Lote, x.Caducidad, x.Serie,
             IngresoLineaId = x.Id, EdicionCompraId = x.Compensacion.EdicionCompraId, ValeId = 0L, DocumentoId = 0L,
             DevolucionId = 0L, ReintegroId = 0L, DescargoReintegradoId = 0L, DocumentoReintegradoId = 0L, Condicion = (string?)null,
+            OperacionId = 0L, PendienteDelta = 0m, TipoAjuste = (string?)null,
         });
         var salidas = alcance.SelectMany(x => x.SalidasInternas.Select(l => new
         {
@@ -164,6 +177,7 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             Cantidad = -l.Cantidad, x.CostoUnitario, x.Lote, x.Caducidad, x.Serie,
             IngresoLineaId = x.Id, EdicionCompraId = 0L, ValeId = l.ValeId, DocumentoId = 0L,
             DevolucionId = 0L, ReintegroId = 0L, DescargoReintegradoId = 0L, DocumentoReintegradoId = 0L, Condicion = (string?)null,
+            OperacionId = 0L, PendienteDelta = 0m, TipoAjuste = (string?)null,
         }));
         var ventas = alcance.SelectMany(x => x.DescargosVenta.Select(l => new
         {
@@ -174,16 +188,32 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             Cantidad = -l.Cantidad, x.CostoUnitario, x.Lote, x.Caducidad, x.Serie,
             IngresoLineaId = x.Id, EdicionCompraId = 0L, ValeId = 0L, DocumentoId = l.Venta.DocumentoId,
             DevolucionId = 0L, ReintegroId = 0L, DescargoReintegradoId = 0L, DocumentoReintegradoId = 0L, Condicion = (string?)null,
+            OperacionId = 0L, PendienteDelta = 0m, TipoAjuste = (string?)null,
         }));
-        var movimientosBodega = entradas.Concat(compensaciones).Concat(salidas).Concat(ventas);
+        var ajustes = alcance.SelectMany(x => x.OperacionesInventario.Where(l => l.Cantidad > 0m && !l.EsContrapartidaDerivada).Select(l => new
+        {
+            Id = -6000000000000000L - l.Id, x.IngresoId, x.Ingreso.CompraId,
+            FechaRecepcion = l.Operacion.Fecha, ConfirmadoEnUtc = l.Operacion.ConfirmadoEnUtc,
+            x.Producto.Codigo, Producto = x.Producto.Nombre, Bodega = x.Estante.Bodega.Nombre, Estante = x.Estante.Codigo,
+            Cantidad = l.Operacion.Tipo == "recuperacion" || (l.Operacion.Tipo == "inverso" && l.Operacion.InversaDe!.Tipo == "recuperacion")
+                ? 0m : l.Operacion.Tipo == "inverso" ? l.Cantidad : -l.Cantidad, x.CostoUnitario, x.Lote, x.Caducidad, x.Serie,
+            IngresoLineaId = x.Id, EdicionCompraId = 0L, ValeId = 0L, DocumentoId = 0L,
+            DevolucionId = x.DevolucionCliente == null ? 0L : x.DevolucionCliente.DevolucionId,
+            ReintegroId = x.ReintegroInvalidacion == null ? 0L : x.ReintegroInvalidacion.ReintegroId,
+            DescargoReintegradoId = x.ReintegroInvalidacion == null ? 0L : x.ReintegroInvalidacion.DescargoId,
+            DocumentoReintegradoId = x.ReintegroInvalidacion == null ? 0L : x.ReintegroInvalidacion.Reintegro.Venta.DocumentoId,
+            Condicion = x.DevolucionCliente != null ? x.DevolucionCliente.Condicion : x.ReintegroInvalidacion == null ? null : x.ReintegroInvalidacion.Condicion,
+            OperacionId = l.OperacionId, PendienteDelta = x.PendienteDisposicion ? (l.Operacion.Tipo == "inverso" ? l.Cantidad : -l.Cantidad) : 0m,
+            TipoAjuste = (string?)(l.Operacion.Tipo == "inverso" && l.Operacion.InversaDe!.Tipo == "recuperacion" ? "inverso_recuperacion" : l.Operacion.Tipo),
+        }));
+        var movimientosBodega = entradas.Concat(compensaciones).Concat(salidas).Concat(ventas).Concat(ajustes);
         var periodo = movimientosBodega;
         var saldoInicial = 0m;
         var pendienteInicial = 0m;
         if (desde is { } inicial)
         {
             saldoInicial = await movimientosBodega.Where(x => x.FechaRecepcion < inicial).SumAsync(x => x.Cantidad, ct);
-            pendienteInicial = await movimientosBodega.Where(x => x.FechaRecepcion < inicial && (x.DevolucionId != 0 || x.ReintegroId != 0) &&
-                x.Condicion != "apta").SumAsync(x => x.Cantidad, ct);
+            pendienteInicial = await movimientosBodega.Where(x => x.FechaRecepcion < inicial).SumAsync(x => x.PendienteDelta, ct);
             periodo = periodo.Where(x => x.FechaRecepcion >= inicial);
         }
         if (hasta is { } final) periodo = periodo.Where(x => x.FechaRecepcion <= final);
@@ -203,9 +233,7 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
                 || (x.ConfirmadoEnUtc == limite.ConfirmadoEnUtc && (x.IngresoId > limite.IngresoId
                 || (x.IngresoId == limite.IngresoId && x.Id > limite.Id))))));
             acumulado = saldoCierre - await pagina.SumAsync(x => x.Cantidad, ct);
-            pendienteAcumulado = pendienteInicial + await periodo.Where(x => (x.DevolucionId != 0 || x.ReintegroId != 0) && x.Condicion != "apta")
-                .SumAsync(x => x.Cantidad, ct) - await pagina.Where(x => (x.DevolucionId != 0 || x.ReintegroId != 0) && x.Condicion != "apta")
-                .SumAsync(x => x.Cantidad, ct);
+            pendienteAcumulado = pendienteInicial + await periodo.SumAsync(x => x.PendienteDelta, ct) - await pagina.SumAsync(x => x.PendienteDelta, ct);
         }
 
         var tamano = porPagina is 10 or 20 or 50 ? porPagina.Value : 25;
@@ -214,15 +242,17 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
             .ThenBy(x => x.IngresoId).ThenBy(x => x.Id).Take(tamano + 1).ToListAsync(ct);
         var movimientos = filas.Take(tamano).Select(x => {
             acumulado += x.Cantidad;
-            if ((x.DevolucionId != 0 || x.ReintegroId != 0) && x.Condicion != "apta") pendienteAcumulado += x.Cantidad;
+            pendienteAcumulado += x.PendienteDelta;
             return new {
             x.Id, x.IngresoId, x.CompraId, x.FechaRecepcion, x.Codigo, x.Producto, x.Bodega, x.Estante,
             Cantidad = DecimalTexto(x.Cantidad), CostoUnitario = DecimalTexto(x.CostoUnitario),
             Saldo = DecimalTexto(acumulado), disponible = DecimalTexto(acumulado - pendienteAcumulado),
-            pendienteDisposicion = DecimalTexto(pendienteAcumulado), x.Lote, x.Caducidad, x.Serie,
-            tipoMovimiento = x.DocumentoId != 0 ? "descargo_venta" : x.ValeId != 0 ? "salida_interna" : x.EdicionCompraId != 0 ? "compensacion" : x.DevolucionId != 0 ? "devolucion_cliente" : x.ReintegroId != 0 ? "reintegro_invalidacion" : "ingreso",
+            disponiblePorMovimientos = DecimalTexto(acumulado - pendienteAcumulado),
+            pendienteDisposicion = Abastecimiento.Exacta(pendienteAcumulado), x.Lote, x.Caducidad, x.Serie,
+            tipoMovimiento = x.TipoAjuste is "recuperacion" or "inverso_recuperacion" ? x.TipoAjuste : x.TipoAjuste != null ? "ajuste_inventario" : x.DocumentoId != 0 ? "descargo_venta" : x.ValeId != 0 ? "salida_interna" : x.EdicionCompraId != 0 ? "compensacion" : x.DevolucionId != 0 ? "devolucion_cliente" : x.ReintegroId != 0 ? "reintegro_invalidacion" : "ingreso",
             DevolucionId = x.DevolucionId == 0 ? (long?)null : x.DevolucionId, x.Condicion,
             ReintegroId = x.ReintegroId == 0 ? (long?)null : x.ReintegroId,
+            OperacionInventarioId = x.OperacionId == 0 ? (long?)null : x.OperacionId,
             DescargoReintegradoId = x.DescargoReintegradoId == 0 ? (long?)null : x.DescargoReintegradoId,
             DocumentoReintegradoId = x.DocumentoReintegradoId == 0 ? (long?)null : x.DocumentoReintegradoId,
             x.IngresoLineaId, EdicionCompraId = x.EdicionCompraId == 0 ? (long?)null : x.EdicionCompraId,
@@ -231,7 +261,8 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
         }; }).ToList();
         return Ok(new
         {
-            SaldoInicial = DecimalTexto(saldoInicial), SaldoCierre = DecimalTexto(saldoCierre), movimientos, total,
+            SaldoInicial = DecimalTexto(saldoInicial), SaldoCierre = DecimalTexto(saldoCierre),
+            disponibleOperativoActual = DecimalTexto(disponibleActual), fechaDisponibilidadActual = hoy, movimientos, total,
             Siguiente = filas.Count > tamano ? movimientos[^1].Id : (long?)null,
         });
     }
@@ -502,10 +533,10 @@ public sealed partial class InventarioController(AppDbContext db, AccesoCuenta a
     }
 
     private static IQueryable<DetalleLinea> Detalles(IQueryable<LineaIngresoInventario> q, bool saldo = false) =>
-        q.OrderBy(x => x.Id).Select(x => new DetalleLinea(x.Id, x.IngresoId, x.Ingreso.FechaRecepcion, x.Ingreso.CompraId,
-            x.Producto.Codigo, x.Producto.Nombre, x.Estante.Bodega.Nombre, x.Estante.Codigo, saldo ? x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad) - x.DescargosVenta.Sum(l => l.Cantidad) : x.Cantidad,
-            x.CostoUnitario, x.Lote, x.Caducidad, x.Serie, x.Pais == null ? null : x.Pais.Nombre,
-            x.CompraLinea == null ? null : x.CompraLinea.Numero, x.Unidad, x.Compensacion != null));
+        q.OrderBy(x => x.Id).ConSaldoCalculado().Select(s => new DetalleLinea(s.Linea.Id, s.Linea.IngresoId, s.Linea.Ingreso.FechaRecepcion, s.Linea.Ingreso.CompraId,
+            s.Linea.Producto.Codigo, s.Linea.Producto.Nombre, s.Linea.Estante.Bodega.Nombre, s.Linea.Estante.Codigo, saldo ? s.Fisico : s.Linea.Cantidad,
+            s.Linea.CostoUnitario, s.Linea.Lote, s.Linea.Caducidad, s.Linea.Serie, s.Linea.Pais == null ? null : s.Linea.Pais.Nombre,
+            s.Linea.CompraLinea == null ? null : s.Linea.CompraLinea.Numero, s.Linea.Unidad, s.Linea.Compensacion != null));
 
     public sealed record DetalleLinea(long Id, long IngresoId, DateOnly FechaRecepcion, long? CompraId, string Codigo,
         string Producto, string Bodega, string Estante, decimal Cantidad,

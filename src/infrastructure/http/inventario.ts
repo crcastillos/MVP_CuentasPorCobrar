@@ -29,7 +29,7 @@ export interface RevisionIngreso {
   diferencias: { linea: number; lote: string; capturada: string; registradas: string[] }[]
 }
 export interface SaldoIngreso {
-  productoId: number; estanteId: number; codigo: string; producto: string; bodega: string; estante: string; cantidad: number; fisico?: string; pendienteDisposicion?: string
+  productoId: number; estanteId: number; codigo: string; producto: string; bodega: string; estante: string; cantidad: number; fisico?: string; pendienteDisposicion?: string; vencido?:string
 }
 export interface DetalleIngreso {
   id: number; ingresoId: number; fechaRecepcion: string; compraId: number | null; codigo: string; producto: string; bodega: string
@@ -105,7 +105,8 @@ export const consultarIngreso = (id: number, signal: AbortSignal) =>
 type OpcionKardex = { id: number; codigo: string; nombre: string | null }
 export type FiltroKardex = { productoId: string; bodegaId: string; estanteId: string; desde: string; hasta: string }
 type MovimientoKardex = Omit<DetalleIngreso, 'cantidad' | 'pais'> & {
-  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna' | 'descargo_venta' | 'devolucion_cliente' | 'reintegro_invalidacion'; reintegroId?: number | null; descargoReintegradoId?: number | null; documentoReintegradoId?: number | null; valeId?: number | null; documentoId?: number | null; devolucionId?: number | null; condicion?: string | null; disponible?: string | null; pendienteDisposicion?: string | null
+  operacionInventarioId?: number | null; disponiblePorMovimientos?:string;
+  cantidad: string; saldo: string; tipoMovimiento?: 'ingreso' | 'compensacion' | 'salida_interna' | 'descargo_venta' | 'devolucion_cliente' | 'reintegro_invalidacion' | 'recuperacion' | 'inverso_recuperacion' | 'ajuste_inventario'; reintegroId?: number | null; descargoReintegradoId?: number | null; documentoReintegradoId?: number | null; valeId?: number | null; documentoId?: number | null; devolucionId?: number | null; condicion?: string | null; disponible?: string | null; pendienteDisposicion?: string | null
 }
 export const filtrosKardex = (signal: AbortSignal) =>
   apiFetch<{ productos: OpcionKardex[]; bodegas: OpcionKardex[]; estantes: (OpcionKardex & { bodegaId: number })[] }>(
@@ -115,7 +116,7 @@ export function consultarKardex(filtro: FiltroKardex, despuesDe: number | undefi
   const parametros = new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor))
   if (despuesDe !== undefined) parametros.set('despuesDe', String(despuesDe))
   if (porPagina !== undefined) parametros.set('porPagina', String(porPagina))
-  return apiFetch<{ saldoInicial: string; saldoCierre: string; movimientos: MovimientoKardex[]; siguiente: number | null; total: number }>(
+  return apiFetch<{ saldoInicial: string; saldoCierre: string; disponibleOperativoActual: string; fechaDisponibilidadActual: string; movimientos: MovimientoKardex[]; siguiente: number | null; total: number }>(
     raiz + '/kardex?' + parametros, {}, signal)
 }
 

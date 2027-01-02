@@ -140,6 +140,44 @@ FROM documentos d CROSS JOIN formas_pago f WHERE d.total_letras='EMITIDO-LEGADO'
     dotnet ef database update 20261229041132_RegistrarReintegroInvalidacion @ef
     dotnet ef database update 20261229050445_RegistrarAjusteRetorno @ef
     if ($LASTEXITCODE) { throw 'Falló la migración de reintegro de invalidación.' }
+    if ($env:ERP0306_MODELO -eq '1') {
+      dotnet ef database update 20270101232740_OperacionesInventario @ef
+      if ($LASTEXITCODE) { throw 'Falló la migración local del modelo de operaciones de inventario.' }
+      dotnet ef database update 20270102001012_TrazabilidadRecuperacionInventario @ef
+      if ($LASTEXITCODE) { throw 'Falló la migración local de trazabilidad de recuperación.' }
+      dotnet ef database update 20270102002038_RegistrarConteosInventario @ef
+      if ($LASTEXITCODE) { throw 'Falló la migración local de conteos.' }
+      dotnet ef database update 20270102003907_ReforzarIntegridadConteos @ef
+      if ($LASTEXITCODE) { throw 'Falló reforzar la integridad local de conteos.' }
+      if ($env:ERP0306_HIST_MIG -eq '1') {
+        @'
+DO $$
+DECLARE emp bigint; ingreso bigint; producto bigint; origen bigint; derivado bigint; operacion bigint;
+BEGIN
+  SELECT i.empresa_id, i.id INTO emp, ingreso FROM ingresos_inventario i
+    JOIN pertenencias_empresa p ON p.empresa_id=i.empresa_id AND p.usuario_id='compras-a' ORDER BY i.id LIMIT 1;
+  IF ingreso IS NULL THEN RAISE EXCEPTION 'Falta ingreso sintético'; END IF;
+  INSERT INTO productos(empresa_id,codigo,nombre,tipo_item_codigo,tipo_control_inventario,unidad_codigo)
+    VALUES(emp,'FECHA-ORIGEN-UPGRADE','Origen histórico sintético','1','NINGUNO','59') RETURNING id INTO producto;
+  INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad)
+    SELECT emp,ingreso,producto,bodega_id,estante_id,'NINGUNO',1,0.12345678,'59' FROM lineas_ingreso_inventario WHERE empresa_id=emp ORDER BY id LIMIT 1 RETURNING id INTO origen;
+  INSERT INTO lineas_ingreso_inventario(empresa_id,ingreso_id,producto_id,bodega_id,estante_id,control,cantidad,costo_unitario,unidad,es_recuperacion)
+    SELECT emp,ingreso,producto,bodega_id,estante_id,'NINGUNO',1,0.12345678,'59',true FROM lineas_ingreso_inventario WHERE id=origen RETURNING id INTO derivado;
+  INSERT INTO operaciones_inventario(empresa_id,clave,huella,tipo,motivo,responsable,actor_id,fecha,confirmado_en_utc)
+    VALUES(emp,gen_random_uuid(),'UPGRADE','recuperacion','Prueba','Operador','compras-a',current_date,now()) RETURNING id INTO operacion;
+  INSERT INTO operacion_inventario_lineas(empresa_id,operacion_id,ingreso_linea_id,ingreso_derivado_linea_id,cantidad)
+    VALUES(emp,operacion,origen,derivado,1);
+END $$;
+'@ | & $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -v ON_ERROR_STOP=1 -q
+        if ($LASTEXITCODE) { throw 'Falló preparar recuperación histórica sintética.' }
+      }
+      dotnet ef database update 20270102005834_ConservarFechaOrigenRecuperado @ef
+      if ($LASTEXITCODE) { throw 'Falló conservar la fecha de origen de recuperación.' }
+      if ($env:ERP0306_HIST_MIG -eq '1') {
+        $verificado=& $env:COMPRAS_PRUEBAS_PSQL $env:COMPRAS_PRUEBAS_DB -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM lineas_ingreso_inventario d JOIN productos p ON p.id=d.producto_id JOIN ingresos_inventario i ON i.id=d.ingreso_id WHERE p.codigo='FECHA-ORIGEN-UPGRADE' AND d.es_recuperacion AND d.fecha_ingreso_original=i.fecha_recepcion"
+        if ($LASTEXITCODE -or $verificado -ne '1') { throw 'La fecha histórica sintética no se conservó.' }
+      }
+    }
   } else {
     dotnet ef database update 20261224073119_RegistrarObligacionesCompras @ef
     if ($LASTEXITCODE) { throw 'Falló la migración de la base descartable.' }

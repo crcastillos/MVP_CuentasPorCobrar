@@ -41,6 +41,7 @@ const SalidaInternaPanel = lazy(() => import('../presentation/inventario/SalidaI
 const KardexPanel = lazy(() => import('../presentation/inventario/KardexPanel').then(m => ({ default: m.KardexPanel })))
 const DespachosPanel = lazy(() => import('../presentation/inventario/DespachosPanel').then(m => ({ default: m.DespachosPanel })))
 const DevolucionesPanel = lazy(() => import('../presentation/inventario/DevolucionesPanel').then(m => ({ default: m.DevolucionesPanel })))
+const ConteosPanel = lazy(() => import('../presentation/inventario/ConteosPanel').then(m => ({ default: m.ConteosPanel })))
 const PresupuestosPanel = lazy(() => import('../presentation/presupuestos/PresupuestosPanel').then(m => ({ default: m.PresupuestosPanel })))
 const FacturacionPanel = lazy(() => import('../presentation/presupuestos/FacturacionPanel').then(m => ({ default: m.FacturacionPanel })))
 
@@ -196,6 +197,7 @@ function AppShell({ email }: { email: string }) {
                       revisarCompra={id => { setDetalleCompraInicial(id); seleccionarVista('registroCompras') }}
                       cambiarVista={siguiente => setVista(siguiente === 'ingreso' ? 'ingresos' : 'inventario')} />}
                   {vistaActual === 'salidaInterna' && <SalidaInternaPanel />}
+                  {vistaActual === 'conteosAjustes' && <ConteosPanel />}
                   {vistaActual === 'kardex' && <KardexPanel />}
                   {vistaActual === 'despachos' && <DespachosPanel devolver={id => { setVentaDevolucion(id); seleccionarVista('devoluciones') }} />}
                   {vistaActual === 'devoluciones' && <DevolucionesPanel ventaInicial={ventaDevolucion} />}

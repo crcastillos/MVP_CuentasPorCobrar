@@ -22,6 +22,7 @@ public sealed class IngresoInventario
 
 public sealed class LineaIngresoInventario
 {
+    public List<LineaOperacionInventario> OperacionesInventario { get; set; } = [];
     public List<DescargoVenta> DescargosVenta { get; set; } = [];
     public List<LineaSalidaInterna> SalidasInternas { get; set; } = [];
     public CompensacionCompra? Compensacion { get; set; }
@@ -29,6 +30,7 @@ public sealed class LineaIngresoInventario
     public bool PendienteDisposicion { get; set; }
     public bool EsDevolucionCliente { get; set; }
     public bool EsReintegroInvalidacion { get; set; }
+    public bool EsRecuperacion { get; set; }
     public LineaReintegroInvalidacion? ReintegroInvalidacion { get; set; }
     public DateOnly? FechaIngresoOriginal { get; set; }
     public long? CompraLineaId { get; set; }

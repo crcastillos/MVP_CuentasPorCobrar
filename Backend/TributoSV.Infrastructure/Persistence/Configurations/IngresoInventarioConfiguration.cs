@@ -46,7 +46,8 @@ public sealed class LineaIngresoInventarioConfiguration : IEntityTypeConfigurati
             t.HasCheckConstraint("ck_ingreso_cantidad", "cantidad > 0 AND cantidad < 100000000000000 AND scale(cantidad) <= 4");
             t.HasCheckConstraint("ck_ingreso_costo", "costo_unitario > 0 AND costo_unitario < 1000000000000 AND scale(costo_unitario) <= 8");
             t.HasCheckConstraint("ck_ingreso_disposicion", "NOT pendiente_disposicion OR es_devolucion_cliente OR es_reintegro_invalidacion");
-            t.HasCheckConstraint("ck_ingreso_devolucion_origen", "(es_devolucion_cliente OR es_reintegro_invalidacion) = (fecha_ingreso_original IS NOT NULL) AND NOT (es_devolucion_cliente AND es_reintegro_invalidacion)");
+            t.HasCheckConstraint("ck_ingreso_recuperacion", "NOT es_recuperacion OR (NOT pendiente_disposicion AND NOT es_devolucion_cliente AND NOT es_reintegro_invalidacion)");
+            t.HasCheckConstraint("ck_ingreso_devolucion_origen", "(es_devolucion_cliente OR es_reintegro_invalidacion OR es_recuperacion) = (fecha_ingreso_original IS NOT NULL) AND NOT (es_devolucion_cliente AND es_reintegro_invalidacion)");
             t.HasCheckConstraint("ck_ingreso_trazabilidad", """
                 (control = 'NINGUNO' AND lote IS NULL AND caducidad IS NULL AND serie IS NULL AND pais_codigo IS NULL)
                 OR (control = 'LOTE' AND lote IS NOT NULL AND lote <> '' AND caducidad IS NOT NULL AND serie IS NULL)

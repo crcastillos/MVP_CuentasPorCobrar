@@ -107,7 +107,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, ApplicationRole, 
         LineasIngresoInventario.AsNoTracking().Where(x => x.EmpresaId == empresa && x.Compensacion == null);
 
     public IQueryable<LineaIngresoInventario> ConSaldoFisico(long empresa) =>
-        Existencias(empresa).Where(x => x.Cantidad > x.SalidasInternas.Sum(s => s.Cantidad) + x.DescargosVenta.Sum(s => s.Cantidad));
+        Existencias(empresa).ConSaldoCalculado().Where(x => x.Fisico > 0m).Select(x => x.Linea);
 
     public IQueryable<LineaIngresoInventario> ConSaldo(long empresa) =>
         ConSaldoFisico(empresa).Where(x => !x.PendienteDisposicion);

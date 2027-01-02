@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Domain.Entities;
+using TributoSV.Infrastructure.Persistence;
 
 namespace TributoSV.Api.Controllers;
 
@@ -16,8 +17,10 @@ public sealed partial class InventarioController
         if (condicion is not (null or "" or "danada" or "vencida"))
             throw Error("condicion", "Selecciona una condición válida.");
         await using var tx = await db.IniciarTransaccionAsync(ct, IsolationLevel.RepeatableRead);
+        var saldos = db.Existencias(empresa).ConSaldoCalculado().Where(x => x.Fisico > 0m);
         var consulta = db.Set<LineaDevolucionCliente>().AsNoTracking().Where(l =>
-            l.EmpresaId == empresa && l.IngresoLinea.PendienteDisposicion);
+            l.EmpresaId == empresa && l.IngresoLinea.PendienteDisposicion &&
+            saldos.Any(x => x.Linea.Id == l.IngresoLineaId));
         if (condicion is { Length: > 0 }) consulta = consulta.Where(x => x.Condicion == condicion);
         if (fechaDesde is { } desde) consulta = consulta.Where(x => x.Devolucion.Fecha >= desde);
         if (fechaHasta is { } hasta) consulta = consulta.Where(x => x.Devolucion.Fecha <= hasta);
@@ -36,7 +39,8 @@ public sealed partial class InventarioController
         var filas = await consulta.OrderByDescending(x => x.Devolucion.Fecha).ThenByDescending(x => x.Id)
             .Skip((pagina - 1) * tamano).Take(tamano).Select(x => new {
                 x.DevolucionId, LineaId = x.Id, x.IngresoLineaId, x.Devolucion.Fecha, x.IngresoLinea.Producto.Codigo,
-                x.IngresoLinea.Producto.Nombre, x.Cantidad, x.IngresoLinea.Unidad, x.Condicion,
+                x.IngresoLinea.Producto.Nombre, Cantidad = saldos.Where(i => i.Linea.Id == x.IngresoLineaId)
+                    .Select(i => i.Fisico).Single(), x.IngresoLinea.Unidad, x.Condicion,
                 Bodega = x.IngresoLinea.Estante.Bodega.Nombre, Estante = x.IngresoLinea.Estante.Codigo,
                 x.IngresoLinea.Serie, x.IngresoLinea.Lote, x.IngresoLinea.Caducidad, x.IngresoLinea.CostoUnitario,
             }).ToArrayAsync(ct);

@@ -5,7 +5,7 @@ import {
 import type { AccesoCuenta } from '../../infrastructure/http/empresas'
 
 export type Vista = 'inicio' | 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'clientes' | 'empresas' | 'presupuestos'
-  | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones'
+  | 'compras' | 'proveedores' | 'registroCompras' | 'cuentasPorPagar' | 'bodega' | 'productos' | 'bodegas' | 'inventario' | 'ingresos' | 'kardex' | 'salidaInterna' | 'despachos' | 'devoluciones' | 'conteosAjustes'
 export type PestanaCobros = 'leer' | 'registrados' | 'reportes'
 export type VistaModulo = 'ventas' | 'facturacion' | 'cobros' | 'configuraciones' | 'empresas' | 'compras' | 'bodega' | 'presupuestos' | 'cuentasPorPagar'
 
@@ -55,6 +55,7 @@ export const titulosVista: Record<Exclude<Vista, 'inicio'>, string> = {
   inventario: 'Existencias',
   salidaInterna: 'Salida por uso interno',
   kardex: 'Kardex',
+  conteosAjustes: 'Conteos y ajustes',
   configuraciones: 'Configuraciones',
   empresas: 'Administración INNOVASAL',
 }
@@ -80,6 +81,7 @@ export const grupoPadre: Partial<Record<Vista, VistaModulo>> = {
   devoluciones: 'bodega',
   kardex: 'bodega',
   salidaInterna: 'bodega',
+  conteosAjustes: 'bodega',
 }
 
 export interface Destino {
@@ -154,7 +156,7 @@ export function seccionesNavegacion(acceso: AccesoCuenta): SeccionNavegacion[] {
   if (puedeVerModulo('bodega', acceso)) {
     operacion.push({
       id: 'bodega', titulo: titulosVista.bodega, Icono: iconos.bodega, modulo: 'bodega', destino: { vista: 'bodega' },
-      hijos: [hijo('productos'), hijo('bodegas'), hijo('ingresos'), hijo('inventario'), hijo('despachos'), hijo('devoluciones'), hijo('salidaInterna'), hijo('kardex')],
+      hijos: [hijo('productos'), hijo('bodegas'), hijo('ingresos'), hijo('inventario'), hijo('despachos'), hijo('devoluciones'), hijo('salidaInterna'), hijo('conteosAjustes'), hijo('kardex')],
     })
   }
   const administracion: ItemNavegacion[] = []

@@ -513,8 +513,9 @@ function ExistenciasPanel() {
       && (!estanteId || String(x.estanteId) === estanteId)).map(x => ({
       id: x.productoId + ':' + x.estanteId, codigo: x.codigo, titulo: x.producto,
       texto: `${x.codigo} ${x.producto} ${x.bodega} ${x.estante}`,
-      datos: <><p>{x.bodega} · {x.estante}</p><p>Disponible <strong>{x.cantidad}</strong></p>
+      datos: <><p>{x.bodega} · {x.estante}</p><p>Disponible operativo <strong>{x.cantidad}</strong></p>
         {x.fisico != null && <p>Físico <strong>{x.fisico}</strong></p>}
+        {x.vencido != null && <p>Vencido <strong>{x.vencido}</strong></p>}
         {x.pendienteDisposicion != null && <p>Pendiente de baja o recuperación <strong>{x.pendienteDisposicion}</strong></p>}</>,
       acciones: <Button size="sm" variant="secondary" onClick={() => { setDetalle(x); setIngresoId(undefined) }}>Ver detalle</Button>,
     }))} />}

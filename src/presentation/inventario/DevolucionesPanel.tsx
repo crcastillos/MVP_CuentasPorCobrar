@@ -18,6 +18,8 @@ import type { Respaldo } from '../../infrastructure/http/respaldoFiscal'
 import { listarReintegrosPendientes } from '../../infrastructure/http/reintegros'
 import { EntregaContextual } from './EntregaContextual'
 import { ayudaDisposicion, etiquetaDisposicion } from './disposicionTexto'
+import { PendientesConteo } from './PendientesConteo'
+import { FormDialog } from '../ui/FormDialog'
 
 const etiquetas = { apta: 'Disponible', pendiente_disposicion: etiquetaDisposicion, mixta: 'Mixta' } as const
 const fecha = (s: string) => s.slice(0, 10).split('-').reverse().join('/')
@@ -26,6 +28,7 @@ function Estado({ valor }: { valor: keyof typeof etiquetas }) {
   return <Badge tone={valor === 'apta' ? 'success' : 'warn'}>{etiquetas[valor]}</Badge>
 }
 export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
+  const [verPendientesConteo, setVerPendientesConteo] = useState(false)
   const [buscar, setBuscar] = useState(''), [estado, setEstado] = useState(''), [desde, setDesde] = useState(''), [hasta, setHasta] = useState('')
   const [pagina, setPagina] = useState(1), [tamano, setTamano] = useState(20)
   const [condicion, setCondicion] = useState(''), [bodegaId, setBodega] = useState(''), [estanteId, setEstante] = useState('')
@@ -46,7 +49,8 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
   function cambiar(v: typeof vista) { setVista(v); setPagina(1); setBuscar(''); setEstado(''); setDesde(''); setHasta(''); setCondicion(''); setBodega(''); setEstante('') }
   if (vista === 'reintegros') return <section className="space-y-4">
     <PageHeader title="Reintegros pendientes de baja o recuperación" description={ayudaDisposicion}
-      actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => cambiar('pendientes')}>Volver a pendientes</Button><Button variant="secondary" onClick={reintegros.recargar}>Actualizar</Button></div>} />
+      actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setVerPendientesConteo(true)}>Ver pendientes de baja o recuperación</Button><Button variant="secondary" onClick={() => cambiar('pendientes')}>Volver a pendientes</Button><Button variant="secondary" onClick={reintegros.recargar}>Actualizar</Button></div>} />
+    {verPendientesConteo && <FormDialog open title="Conteos y ajustes" size="xl" onClose={() => setVerPendientesConteo(false)} footer={<Button variant="secondary" onClick={() => setVerPendientesConteo(false)}>Volver</Button>}><PendientesConteo /></FormDialog>}
     {reintegros.error ? <ErrorState message="No pudimos consultar los reintegros." onRetry={reintegros.recargar} /> : !reintegros.data ? <LoadingState label="Consultando reintegros…" /> : <>
       <ListadoRegistros etiqueta="Reintegros por invalidación" total={reintegros.data.total} encabezados={['Reintegro', 'Producto', 'Cantidad y ubicación', 'Estado']}
         vacio={<EmptyState title="No hay reintegros pendientes de baja o recuperación." />}
@@ -94,8 +98,9 @@ export function DevolucionesPanel({ ventaInicial }: { ventaInicial?: number }) {
       actions={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={recargar}>Actualizar</Button>{vista === 'lista' ? <>
         <Button variant="secondary" onClick={() => cambiar('pendientes')}>Pendientes de baja o recuperación</Button>
         <Button onClick={() => cambiar('ventas')}>Registrar devolución</Button></> : <>
-          {vista === 'pendientes' && <Button variant="secondary" onClick={() => cambiar('reintegros')}>Ver reintegros pendientes</Button>}
+          {vista === 'pendientes' && <><Button variant="secondary" onClick={() => setVerPendientesConteo(true)}>Ver pendientes de baja o recuperación</Button><Button variant="secondary" onClick={() => cambiar('reintegros')}>Ver reintegros pendientes</Button></>}
           <Button variant="secondary" onClick={() => cambiar('lista')}>Volver a devoluciones</Button></>}</div>} />
+    {verPendientesConteo && <FormDialog open title="Conteos y ajustes" size="xl" onClose={() => setVerPendientesConteo(false)} footer={<Button variant="secondary" onClick={() => setVerPendientesConteo(false)}>Volver</Button>}><PendientesConteo /></FormDialog>}
     <BarraListado etiqueta="Buscar" buscar={buscar} alBuscar={v => { setBuscar(v); setPagina(1) }} placeholder={vista === 'pendientes' ? 'Producto, bodega, estante, serie o lote' : 'Venta, DTE o cliente'}
       activo={Boolean(estado || desde || hasta || condicion || bodegaId || estanteId)} limpiar={() => { setBuscar(''); setEstado(''); setDesde(''); setHasta(''); setCondicion(''); setBodega(''); setEstante(''); setPagina(1) }}
       filtros={vista !== 'ventas' && <div className="grid gap-3 sm:grid-cols-3">

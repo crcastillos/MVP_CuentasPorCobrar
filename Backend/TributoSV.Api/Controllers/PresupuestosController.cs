@@ -291,7 +291,7 @@ public sealed partial class PresupuestosController(AppDbContext db, AccesoCuenta
 
     private async Task<string?> Saldo(long empresa, Producto p, CancellationToken ct) =>
         p.TipoControlInventario is "NINGUNO" or "LOTE" or "SERIE"
-            ? (await db.ConSaldo(empresa).Where(x => x.ProductoId == p.Id).SumAsync(x => x.Cantidad - x.SalidasInternas.Sum(s => s.Cantidad) - x.DescargosVenta.Sum(s => s.Cantidad), ct)).ToString(CultureInfo.InvariantCulture)
+            ? (await db.ConSaldo(empresa).Where(x => x.ProductoId == p.Id).ConSaldoCalculado().SumAsync(x => x.Fisico, ct)).ToString(CultureInfo.InvariantCulture)
             : null;
     private async Task<long?> Empresa(CancellationToken ct) =>
         await acceso.ConsultarAsync(ct) is { Empresa: { } empresa, Presupuestos: true } ? empresa.Id : null;

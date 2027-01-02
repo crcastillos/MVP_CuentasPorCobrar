@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Domain.Entities;
+using TributoSV.Infrastructure.Persistence;
 
 namespace TributoSV.Api.Controllers;
 
@@ -17,9 +18,8 @@ public sealed partial class PresupuestosController
         if (origenes is not null) consulta = consulta.Where(x => origenes.Contains(x.Id));
         return consulta.OrderBy(x => x.Ingreso.FechaRecepcion).ThenBy(x => x.Ingreso.ConfirmadoEnUtc)
             .ThenBy(x => x.IngresoId).ThenBy(x => x.Id)
-            .Select(x => new OrigenFiscal(x.Id, x.ProductoId, x.Estante.Bodega.Nombre, x.Estante.Codigo,
-                x.Lote, x.Serie, x.Caducidad, x.Unidad,
-                x.Cantidad - x.SalidasInternas.Sum(s => s.Cantidad) - x.DescargosVenta.Sum(s => s.Cantidad)))
+            .ConSaldoCalculado().Select(s => new OrigenFiscal(s.Linea.Id, s.Linea.ProductoId, s.Linea.Estante.Bodega.Nombre, s.Linea.Estante.Codigo,
+                s.Linea.Lote, s.Linea.Serie, s.Linea.Caducidad, s.Linea.Unidad, s.Fisico))
             .ToListAsync(ct);
     }
 

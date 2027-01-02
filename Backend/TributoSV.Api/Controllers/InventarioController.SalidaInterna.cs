@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TributoSV.Domain.Entities;
 using TributoSV.Domain.Exceptions;
+using TributoSV.Infrastructure.Persistence;
 
 namespace TributoSV.Api.Controllers;
 
@@ -28,6 +29,8 @@ public sealed partial class InventarioController
                     x.DevolucionCliente.Devolucion.EmpresaId == empresa)
                 || (x.EsReintegroInvalidacion && x.ReintegroInvalidacion != null &&
                     x.ReintegroInvalidacion.Reintegro.EmpresaId == empresa)
+                || (x.EsRecuperacion && db.Set<LineaOperacionInventario>().Any(l => l.EmpresaId == empresa &&
+                    l.IngresoDerivadoLineaId == x.Id && l.Operacion.Tipo == "recuperacion"))
                 || db.Set<AsignacionConciliacion>().Any(a => a.Activa && a.IngresoLineaId == x.Id
                     && a.Conciliacion.EmpresaId == empresa && a.Conciliacion.IngresoId == x.IngresoId
                     && db.Set<LineaCompra>().Any(l => l.Id == a.CompraLineaId &&
@@ -40,11 +43,11 @@ public sealed partial class InventarioController
         var filas = await OrigenesSalidaInterna(empresa, FechaSalidaInterna(DateTime.UtcNow))
             .OrderBy(x => x.Ingreso.FechaRecepcion).ThenBy(x => x.Ingreso.ConfirmadoEnUtc)
             .ThenBy(x => x.IngresoId).ThenBy(x => x.Id)
-            .Select(x => new {
-                x.Id, x.IngresoId, x.ProductoId, x.Producto.Codigo, Producto = x.Producto.Nombre,
-                x.EstanteId, Estante = x.Estante.Codigo, Bodega = x.Estante.Bodega.Nombre,
-                x.Ingreso.FechaRecepcion, x.Control, x.Unidad, x.Lote, x.Caducidad, x.Serie, x.CostoUnitario,
-                Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad) - x.DescargosVenta.Sum(l => l.Cantidad),
+            .ConSaldoCalculado().Select(s => new {
+                s.Linea.Id, s.Linea.IngresoId, s.Linea.ProductoId, s.Linea.Producto.Codigo, Producto = s.Linea.Producto.Nombre,
+                s.Linea.EstanteId, Estante = s.Linea.Estante.Codigo, Bodega = s.Linea.Estante.Bodega.Nombre,
+                s.Linea.Ingreso.FechaRecepcion, s.Linea.Control, s.Linea.Unidad, s.Linea.Lote, s.Linea.Caducidad, s.Linea.Serie, s.Linea.CostoUnitario,
+                Disponible = s.Fisico,
             }).ToListAsync(ct);
         return Ok(filas.Select(x => new {
             x.Id, x.IngresoId, x.ProductoId, x.Codigo, x.Producto, x.EstanteId, x.Estante, x.Bodega,
@@ -96,7 +99,7 @@ public sealed partial class InventarioController
         var ahora = DateTime.UtcNow;
         var hoy = FechaSalidaInterna(ahora);
         var saldos = await OrigenesSalidaInterna(empresa, hoy).Where(x => ids.Contains(x.Id))
-            .Select(x => new { x.Id, Disponible = x.Cantidad - x.SalidasInternas.Sum(l => l.Cantidad) - x.DescargosVenta.Sum(l => l.Cantidad), x.Serie })
+            .ConSaldoCalculado().Select(s => new { s.Linea.Id, Disponible = s.Fisico, s.Linea.Serie })
             .ToDictionaryAsync(x => x.Id, ct);
         foreach (var linea in lineas)
             if (!saldos.TryGetValue(linea.IngresoLineaId, out var saldo) || saldo.Disponible < linea.Cantidad
